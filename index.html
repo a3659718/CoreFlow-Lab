@@ -7,7 +7,7 @@
   <meta name="description" content="CoreFlow: SoC, Interface &amp; OS Architecture Lab - interactive simulator for embedded, storage, edge-AI and AI-cluster interfaces, OS driver stacks, boot flow and fault injection.">
   <meta name="theme-color" content="#070b16">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1527'/%3E%3Cpath d='M6 16h6l3-7 4 14 3-7h4' fill='none' stroke='%2322d3ee' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="assets/app.css?v=1.6.0">
+  <link rel="stylesheet" href="assets/app.css?v=1.7.0">
 </head>
 <body>
   <header class="topbar">
@@ -43,9 +43,10 @@
     <section class="panel diagram-panel" id="diagramPanel" aria-labelledby="diagramTitle">
       <div class="panel-head">
         <h2 id="diagramTitle"><span data-i18n="panel.diagram">System Block Diagram</span> · <span id="productName"></span></h2>
-        <span class="hint" data-i18n="hint.diagram">Click any bus / interface line to zoom in · hover any block for an explanation</span>
+        <span class="hint" data-i18n="hint.diagram">Click any bus / interface line to zoom in · hover (or tap) any block for an explanation</span>
       </div>
-      <svg id="diagram" viewBox="0 0 960 400" role="group" aria-label="System block diagram"></svg>
+      <p class="swipe-hint" data-i18n="hint.swipe">← swipe sideways to see the whole picture →</p>
+      <div class="scroll-x"><svg id="diagram" viewBox="0 0 960 400" role="group" aria-label="System block diagram"></svg></div>
       <div class="legend">
         <span><i class="lg-dot"></i><span data-i18n="legend.packet">data packet</span></span>
         <span><i class="lg-line sel"></i><span data-i18n="legend.selected">selected interface</span></span>
@@ -71,6 +72,7 @@
           <button id="vizPause" type="button" class="btn ghost" aria-pressed="false" data-i18n="btn.pause">Pause</button>
         </div>
       </div>
+      <p class="swipe-hint" data-i18n="hint.swipe">← swipe sideways to see the whole picture →</p>
       <div class="canvas-wrap"><canvas id="vizCanvas" aria-label="Protocol and timing visualizer"></canvas></div>
       <p id="vizCaption" class="caption"></p>
     </section>
@@ -130,17 +132,18 @@
   </footer>
 
   <noscript><p class="noscript">CoreFlow Lab needs JavaScript enabled to run the simulation.</p></noscript>
-  <script src="js/i18n.js?v=1.6.0" defer></script>
-  <script src="js/products.js?v=1.6.0" defer></script>
-  <script src="assets/app.js?v=1.6.0" defer></script>
-  <script src="js/vizEmbedded.js?v=1.6.0" defer></script>
-  <script src="js/glossary.js?v=1.6.0" defer></script>
-  <script src="js/logicAnalyzer.js?v=1.6.0" defer></script>
-  <script src="js/coherencyThermal.js?v=1.6.0" defer></script>
-  <script src="js/challengeMode.js?v=1.6.0" defer></script>
-  <script src="js/sandbox.js?v=1.6.0" defer></script>
-  <script src="js/staffLab.js?v=1.6.0" defer></script>
-  <script src="js/bootFlow.js?v=1.6.0" defer></script>
-  <script src="js/interviewBank.js?v=1.6.0" defer></script>
+  <script src="js/i18n.js?v=1.7.0" defer></script>
+  <script src="js/products.js?v=1.7.0" defer></script>
+  <script src="assets/app.js?v=1.7.0" defer></script>
+  <script src="js/vizEmbedded.js?v=1.7.0" defer></script>
+  <script src="js/glossary.js?v=1.7.0" defer></script>
+  <script src="js/logicAnalyzer.js?v=1.7.0" defer></script>
+  <script src="js/coherencyThermal.js?v=1.7.0" defer></script>
+  <script src="js/challengeMode.js?v=1.7.0" defer></script>
+  <script src="js/sandbox.js?v=1.7.0" defer></script>
+  <script src="js/staffLab.js?v=1.7.0" defer></script>
+  <script src="js/bootFlow.js?v=1.7.0" defer></script>
+  <script src="js/specRefs.js?v=1.7.0" defer></script>
+  <script src="js/interviewBank.js?v=1.7.0" defer></script>
 </body>
 </html>

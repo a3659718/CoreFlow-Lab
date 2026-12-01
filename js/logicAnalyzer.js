@@ -497,6 +497,8 @@
       }
       LA.dirty = true;
     });
+    // touch: if the browser takes over the gesture, drop the drag (otherwise it stays stuck and redraws every frame)
+    canvas.addEventListener('pointercancel', () => { LA.drag = null; LA.dirty = true; });
     canvas.addEventListener('dblclick', () => { LA.cursors = []; LA.dirty = true; });
   }
 
@@ -537,10 +539,11 @@
 
     // grid + time axis
     g.strokeStyle = '#141e36'; g.lineWidth = 1;
+    const labelEvery = Math.max(1, Math.ceil(58 / (v.plotW / DIVS)));   // keep axis labels apart on narrow screens
     for (let d = 0; d <= DIVS; d++) {
       const x = GUTTER + (d / DIVS) * v.plotW;
       g.beginPath(); g.moveTo(x, top); g.lineTo(x, H); g.stroke();
-      txt(g, fmtT(v.startNs + (d / DIVS) * v.widthNs), x, 9, C.dim, 9, d === 0 ? 'left' : d === DIVS ? 'right' : 'center');
+      if (d % labelEvery === 0) txt(g, fmtT(v.startNs + (d / DIVS) * v.widthNs), x, 9, C.dim, 9, d === 0 ? 'left' : d === DIVS ? 'right' : 'center');
     }
     const trigX = xOf(v, 0);
     if (trigX >= GUTTER && trigX <= W) {

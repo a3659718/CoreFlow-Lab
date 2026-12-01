@@ -9,6 +9,22 @@
 
 ![中文介面總覽](docs/screenshots/24-overview-zh.png)
 
+### v1.7 新增：規格章節對照 + 手機版修正
+- **規格章節對照（除錯時查哪本規格、哪一章）**：涵蓋 19 份規格／文件，包括 I²C（NXP UM10204）、SMBus/PMBus、SPI、UART、CAN（ISO 11898）、USB 2.0、HID over I²C、PCIe Base、NVMe、SATA/AHCI、ONFI、MIPI CSI-2/D-PHY、DDR/HBM（JEDEC）、IEEE 802.3/CMIS/RoCE、CUDA、ADC、UEFI/ACPI/Devicetree、AMBA AXI，以及 Linux DMA/IRQ 文件。每份都列出「章節標題 → 什麼情況要查」。
+  - **視覺化面板**：選任何介面，下方會出現「📖 這個介面除錯時要查的規格章節」。廠商專有的連結（例如 HDD 伺服）會直接說明沒有公開標準。
+  - **故障題卡**：每張都會標出「📖 查規格：」最相關的章節。
+  - **知識庫**：新增「規格章節速查」分類（21 張，含一張「除錯時怎麼查規格」）。
+  - 章節以標題為主；編號只在該版本穩定時才標，查詢時請用標題搜尋 PDF。`?spec=1` 會讓清單預設展開。
+- **手機版修正**：
+  - 方塊圖與視覺化畫布在手機上原本被縮到字只剩約 4 px、文字互相重疊。現在保留最小寬度並可左右滑動，並加上「← 左右滑動看完整畫面 →」提示。
+  - 滑鼠提示改成手機點一下就固定顯示，點別處或捲動時收起。原本手指一放開提示就消失。
+  - 按鈕與輸入框在手機上加大成適合手指點的尺寸。
+  - 邏輯分析儀的時間軸標籤在窄螢幕不再重疊。
+- **另修一個隱藏 bug**：邏輯分析儀在觸控時若手勢被瀏覽器接手（捲動），拖曳狀態會卡住，之後每一幀都重畫、持續吃 CPU。
+
+![規格章節對照（視覺化面板 + 故障卡）](docs/screenshots/38-spec-refs.png)
+![規格章節速查（知識庫）](docs/screenshots/39-kb-spec-map.png)
+
 ### v1.6 新增：電源、安全、網路虛擬化、控制與訊號處理、行為面試（知識庫共 111 張、17 類）
 - **電源管理（5 張）**：Linux 休眠/恢復逐步拆解、runtime PM 與 autosuspend、CPU 閒置狀態損益平衡試算、MCU 低功耗模式（含「睡眠電流 400 µA」除錯追問）、喚醒來源與「休眠時電池掉很快」追問鏈。
 - **安全（6 張）**：安全開機信任鏈、TrustZone / TEE、韌體記憶體安全漏洞（含錯誤與正確的長度檢查程式）、旁通道與故障注入（常數時間比較）、金鑰/除錯埠/安全更新、「USB 解析器當機」資安事件追問鏈。
@@ -354,7 +370,8 @@ python -m http.server 8080
 | `lang` | `zh` / `en` | 介面語言（也可按右上角按鈕） |
 | `tip` | `node.ssd.ctrl` | 開頁就把滑鼠提示釘在某個方塊上 |
 | `boot` | `x86` `arm:dtb` `mcu:vtor` | 開機流程平台（可加 `:故障`），搭配 `settle=1` 直接跑到故障點 |
-| `kb` | `linux` `os` `gpu` `embedded` `design` `debug` `quant` `cprog` `concur` `arch` `bus` `power` `security` `netvirt` `control` `behavior` `company` | 知識庫預先篩選並展開題卡 |
+| `kb` | `linux` `os` `gpu` `embedded` `design` `debug` `quant` `cprog` `concur` `arch` `bus` `power` `security` `netvirt` `control` `behavior` `spec` `company` | 知識庫預先篩選並展開題卡 |
+| `spec` | `1` | 視覺化面板下方的「規格章節對照」預設展開 |
 | `tier` | `mcu` `touch` `hdd` `ssd` `edge` `ai` | 產品層級（舊連結 `storage` 會自動轉成 `ssd` / `hdd`） |
 | `iface` | `ain` `scan` `vcm` `onfi` `c2h` `csi` `canlink` `optical`… | 預設開啟的介面視覺化 |
 | `os` | `linux` | OS 堆疊 |
@@ -389,7 +406,8 @@ CoreFlow-Lab/
 │   ├── sandbox.js
 │   ├── staffLab.js
 │   ├── bootFlow.js             開機流程（x86 UEFI / ARM / Cortex-M）
-│   └── interviewBank.js        面試知識庫（111 張題卡、試算機、死結 / 記憶體順序 / PID 小工具）
+│   ├── specRefs.js             規格章節對照（介面 / 故障 / 知識庫共用）
+│   └── interviewBank.js        面試知識庫（132 張題卡、試算機、死結 / 記憶體順序 / PID 小工具）
 └── docs/screenshots/
 ```
 

@@ -2182,6 +2182,8 @@
         const gi = f.fixes.findIndex((x) => x.correct);
         card.append(htmlEl('p', { class: 'resolution' }, '✔ ' + ft.fixes[gi].explain));
       }
+      const spec = window.CoreFlow.specRefs && window.CoreFlow.specRefs.faultEl(id);   // js/specRefs.js
+      if (spec) card.append(spec);
       box.append(card);
     }
   }
@@ -2320,7 +2322,7 @@
   function ready(fn) { if (booted) fn(); else readyQueue.push(fn); }
 
   window.CoreFlow = {
-    version: '1.6.0',
+    version: '1.7.0',
     S, PRODUCTS, FAULTS, NAND, HDD, C, calc, CATALOG,
     util: { clamp, rand, randInt, fmtSI, fmtRate, fmtUs, hex, txt, roundRect, wrapLines, htmlEl, svgEl, gauss, smooth, erfc, MONO, SANS, TAU },
     viz: { WaveViz, BusViz, i2cOps, drawHdd, drawNand },

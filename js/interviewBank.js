@@ -37,6 +37,7 @@
     netvirt: L('Networking & virtualization', '網路與虛擬化'),
     control: L('Control & signal processing', '控制與訊號處理'),
     behavior: L('Behavioral interviews', '行為面試'),
+    spec: L('Spec chapter map', '規格章節速查'),
     company: L('How top companies interview', '頂尖大廠怎麼考'),
   };
 
@@ -2073,6 +2074,7 @@ angle = k * (angle + gyro_rate * dt) + (1.0f - k) * atan2f(acc_y, acc_z);`,
     if (kq) [...grid.querySelectorAll('details')].slice(0, 3).forEach((d) => { d.open = true; });
   }
 
+  if (CF.specRefs && CF.specRefs.cards) CARDS.push(...CF.specRefs.cards);   // js/specRefs.js
   CF.interviewBank = { CARDS, CATS };
   CF.ready(init);
 })();

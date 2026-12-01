@@ -193,12 +193,21 @@
     tip = document.getElementById('tooltip');
     if (!tip) return;
     document.addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'touch') return;          // touch is handled on pointerdown below
       const el = e.target.closest && e.target.closest('[data-tip],[data-tip-text]');
       if (el && el !== current) show(el, e.clientX, e.clientY);
       else if (!el && current) hide();
     });
-    document.addEventListener('pointermove', (e) => { if (current && !tip.hidden) place(e.clientX, e.clientY); });
-    document.addEventListener('pointerout', (e) => { if (current && !current.contains(e.relatedTarget)) hide(); });
+    // touch: a tap shows the explanation and keeps it until the next tap elsewhere or a scroll
+    document.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      if (tip.contains(e.target)) { hide(); return; }
+      const el = e.target.closest && e.target.closest('[data-tip],[data-tip-text]');
+      if (el && el !== current) show(el, e.clientX, e.clientY);
+      else if (current) hide();
+    });
+    document.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' && current && !tip.hidden) place(e.clientX, e.clientY); });
+    document.addEventListener('pointerout', (e) => { if (e.pointerType !== 'touch' && current && !current.contains(e.relatedTarget)) hide(); });
     document.addEventListener('focusin', (e) => {
       const el = e.target.closest && e.target.closest('[data-tip]');
       if (el) { const r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.bottom); }
