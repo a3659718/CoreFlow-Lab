@@ -512,18 +512,18 @@
       if (!s) return;
       pill(s.miss ? `${tr('DEADLINE MISS', '錯過 DEADLINE')} · H t=${s.hFinish}` : `${tr('H meets deadline', 'H 趕上 deadline')} · t=${s.hFinish}`, s.miss ? 'bad' : 'ok');
       pill(PI.lock === 'spin' ? tr('spinlock: preemption disabled while held', 'spinlock：持鎖期間關閉搶占') : PI.inherit ? tr('priority inheritance ON', '優先權繼承：開') : tr('no inheritance', '沒有優先權繼承'), PI.inherit || PI.lock === 'spin' ? 'ok' : 'warn');
-      pill('H: deadline t=12 · M: CPU-bound 9 ticks · L: 4-tick critical section');
+      pill(tr('H: deadline t=12 · M: CPU-bound 9 ticks · L: 4-tick critical section', 'H：deadline t=12 · M：吃 CPU 9 tick · L：4 tick 臨界區'));
     } else if (LAB.scenario === 'rb') {
       const pct = RB.msgs ? (RB.bad / RB.msgs) * 100 : 0;
       pill(`${tr('messages', '訊息')} ${RB.msgs} · ${tr('corrupted', '損壞')} ${RB.bad} (${pct.toFixed(0)}%)`, RB.bad ? 'bad' : 'ok');
-      pill(RB.arch === 'arm' ? (RB.wmb ? 'producer: DMB ISHST' : 'producer: NO barrier') : 'x86 TSO: stores already ordered', RB.arch === 'x86' || RB.wmb ? 'ok' : 'bad');
-      pill(RB.rmb ? 'consumer: smp_rmb()' : 'consumer: NO barrier', RB.rmb || RB.arch === 'x86' ? 'ok' : 'warn');
-      pill('Alternative: smp_store_release() / smp_load_acquire()');
+      pill(RB.arch === 'arm' ? (RB.wmb ? tr('producer: DMB ISHST', '生產者：DMB ISHST') : tr('producer: NO barrier', '生產者：沒有屏障')) : tr('x86 TSO: stores already ordered', 'x86 TSO：寫入本來就有序'), RB.arch === 'x86' || RB.wmb ? 'ok' : 'bad');
+      pill(RB.rmb ? tr('consumer: smp_rmb()', '消費者：smp_rmb()') : tr('consumer: NO barrier', '消費者：沒有屏障'), RB.rmb || RB.arch === 'x86' ? 'ok' : 'warn');
+      pill(tr('Alternative: smp_store_release() / smp_load_acquire()', '替代做法：smp_store_release() / smp_load_acquire()'));
     } else {
-      pill(SG.iommu ? 'IOMMU: ON (DMA remapping)' : 'IOMMU: OFF', SG.iommu ? 'ok' : 'bad');
-      pill(`frame pages ${SG.filled.length}/8`, SG.filled.length === 8 ? 'ok' : '');
+      pill(SG.iommu ? tr('IOMMU: ON (DMA remapping)', 'IOMMU：開（DMA 重新映射）') : tr('IOMMU: OFF', 'IOMMU：關'), SG.iommu ? 'ok' : 'bad');
+      pill(`${tr('frame pages', 'frame 分頁')} ${SG.filled.length}/8`, SG.filled.length === 8 ? 'ok' : '');
       pill(SG.panic ? tr('kernel memory CORRUPTED', '核心記憶體已損壞') : tr('kernel memory intact', '核心記憶體完好'), SG.panic ? 'bad' : 'ok');
-      pill(`IOMMU faults ${SG.faults}`, SG.faults ? 'warn' : '');
+      pill(`${tr('IOMMU faults', 'IOMMU 錯誤')} ${SG.faults}`, SG.faults ? 'warn' : '');
     }
   }
 

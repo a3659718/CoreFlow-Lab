@@ -499,3 +499,7 @@ a.btn { text-decoration: none; color: var(--text); display: inline-flex; align-i
 /* v1.5: memory-ordering litmus widget */
 .kb-canvas.wide { max-width: 560px; }
 .kb-reorder-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+
+/* v1.6: 17 knowledge-base categories wrap instead of overflowing */
+.kb-tools .seg { flex-wrap: wrap; }
+.kb-pid-out dd { white-space: nowrap; }

@@ -411,8 +411,8 @@
     add(`fs / f_bus = ${ratio.toFixed(1)}×`, ratio < 2 ? 'bad' : ratio < 4 ? 'warn' : 'ok');
     if (ratio < 4) add(ratio < 2 ? tr('Below Nyquist: edges alias, decode unreliable', '低於 Nyquist：邊緣混疊，解碼不可靠') : tr('Under 4× oversampling: edge jitter of one sample', '不到 4 倍過取樣：邊緣有一個樣本的抖動'), ratio < 2 ? 'bad' : 'warn');
     if (LA.protocol === 'spi') {
-      add(`Master/decoder mode ${LA.masterMode}`, '');
-      add('Slave datasheet: ' + (LA.mismatch ? `latches MOSI on ${((LA.deviceMode & 1) === 0) === ((LA.deviceMode >> 1) === 0) ? 'rising' : 'falling'} edge, SCLK idle ${LA.deviceMode >> 1 ? 'high' : 'low'}` : 'matches master'), LA.mismatch && !ok ? 'warn' : '');
+      add(`${tr('Master/decoder mode', 'Master/解碼器模式')} ${LA.masterMode}`, '');
+      add(tr('Slave datasheet: ', 'Slave 資料手冊：') + (LA.mismatch ? (((LA.deviceMode & 1) === 0) === ((LA.deviceMode >> 1) === 0) ? tr('latches MOSI on rising edge', '在上升緣鎖存 MOSI') : tr('latches MOSI on falling edge', '在下降緣鎖存 MOSI')) + ', ' + (LA.deviceMode >> 1 ? tr('SCLK idle high', 'SCLK 閒置為高') : tr('SCLK idle low', 'SCLK 閒置為低')) : tr('matches master', '與 master 相同')), LA.mismatch && !ok ? 'warn' : '');
       if (LA.mismatch) {
         const rx = LA.raw.deviceRx[0] || [];
         add(`slave latched cmd ${rx.length ? hex(rx[0]) : '—'} (sent 0x9F)`, rx[0] === 0x9f ? 'ok' : 'bad');

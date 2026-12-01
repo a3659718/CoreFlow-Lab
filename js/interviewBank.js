@@ -32,6 +32,11 @@
     concur: L('Concurrency & memory model', '並行與記憶體模型'),
     arch: L('Computer architecture', '計算機架構'),
     bus: L('Bus protocols in practice', '匯流排協定實務'),
+    power: L('Power management', '電源管理'),
+    security: L('Security', '安全'),
+    netvirt: L('Networking & virtualization', '網路與虛擬化'),
+    control: L('Control & signal processing', '控制與訊號處理'),
+    behavior: L('Behavioral interviews', '行為面試'),
     company: L('How top companies interview', '頂尖大廠怎麼考'),
   };
 
@@ -1151,6 +1156,7 @@ i2c_controller_reinit();`,
         { k: 'tsu', label: L('controller setup (ns)', '控制器 setup（ns）'), v: 5, min: 0, max: 1000, step: 0.1 }],
         out: (v) => {
           const half = 2 * (v.cm * v.pd + v.buf) + v.tco + v.tsu;
+          if (half <= 0) return [[L('round-trip budget', '來回時間預算'), '0 ns'], [L('max read clock', '最高讀取時脈'), tr('no timing limit (all delays are 0)', '沒有時序限制（所有延遲為 0）'), 'warn']];
           return [[L('round-trip budget', '來回時間預算'), `${half.toFixed(1)} ns`], [L('max read clock (normal sampling)', '最高讀取時脈（一般取樣）'), `${(1000 / (2 * half)).toFixed(1)} MHz`],
             [L('with one-period delayed sampling', '延後一個週期取樣'), `${(1000 / half).toFixed(1)} MHz`]];
         } },
@@ -1235,6 +1241,409 @@ i2c_controller_reinit();`,
         [L('Edges look fine, but NAKs correlate with a motor turning on.', '邊緣正常，但 NAK 跟馬達啟動同時出現。'), L('Ground bounce or coupled noise: check ground return, add series resistors / RC, use the controller glitch filter, route away from the motor and consider a differential bus for long runs.', '地彈或耦合雜訊：檢查回流地、加串聯電阻 / RC、啟用控制器的 glitch filter、走線遠離馬達，長距離考慮差動匯流排。')],
         [L('How do you make the driver robust regardless?', '不論原因，怎麼把驅動寫穩？'), L('Timeouts on every wait, bounded retries, bus recovery (9 clocks + STOP), error counters exposed in logs or sysfs, never an unbounded while (!(SR & TXE)).', '每個等待都有逾時、有限次數重試、匯流排救援（9 個 clock + STOP）、錯誤計數器顯示在 log 或 sysfs，絕不寫沒有上限的 while (!(SR & TXE))。')]],
       followups: [L('How would you prove the fix worked?', '你怎麼證明修好了？')], tryIt: { la: 'i2c' } }),
+    /* ---------------- power management ---------------- */
+    xcard({ cat: 'power', title: L('Linux suspend / resume, step by step', 'Linux 休眠 / 恢復流程逐步拆解'),
+      points: [
+        L('System sleep states: s2idle (freeze), S3 suspend-to-RAM (ACPI) / PSCI SYSTEM_SUSPEND (ARM), hibernate (suspend-to-disk).', '系統睡眠狀態：s2idle（freeze）、S3 suspend-to-RAM（ACPI）/ PSCI SYSTEM_SUSPEND（ARM）、hibernate（存到磁碟）。'),
+        L('Device callbacks run in phases, children before parents on suspend and the reverse on resume.', '裝置 callback 分階段執行；休眠時先子裝置後父裝置，恢復時順序相反。'),
+        L('Debug knobs: /sys/power/pm_test, no_console_suspend, initcall_debug, pm_print_times, rtcwake loops.', '除錯工具：/sys/power/pm_test、no_console_suspend、initcall_debug、pm_print_times、rtcwake 迴圈。')],
+      steps: [
+        [L('What happens when you write "mem" to /sys/power/state?', '寫「mem」到 /sys/power/state 會發生什麼？'), L('Sync filesystems, freeze user tasks and freezable kernel threads, then call device callbacks: prepare → suspend → suspend_late → suspend_noirq.', '同步檔案系統、凍結使用者行程與可凍結的 kernel thread，接著呼叫裝置 callback：prepare → suspend → suspend_late → suspend_noirq。')],
+        [L('Then?', '然後呢？'), L('Disable non-boot CPUs, run syscore_ops, and hand over to the platform (ACPI _PTS + S3, or PSCI). DRAM goes into self-refresh; only wake sources stay powered.', '關掉非開機 CPU、執行 syscore_ops，交給平台（ACPI _PTS + S3，或 PSCI）。DRAM 進入 self-refresh，只有喚醒來源保持供電。')],
+        [L('A wake event arrives. Walk me back.', '喚醒事件來了，倒回去說一遍。'), L('Firmware restores the CPU and jumps to the kernel resume vector → CPUs online → resume_noirq → resume_early → resume → complete → thaw tasks.', '韌體恢復 CPU 並跳到 kernel 的 resume 向量 → CPU 上線 → resume_noirq → resume_early → resume → complete → 解凍行程。')],
+        [L('Your driver\'s suspend callback, what must it do?', '你的驅動 suspend callback 必須做什麼？'), L('Stop new I/O, drain or cancel in-flight DMA, save hardware state that will be lost, disable the IRQ (or arm it as a wake source), and put the device in its low-power state.', '停止新的 I/O、完成或取消進行中的 DMA、保存會遺失的硬體狀態、關中斷（或設成喚醒來源），然後讓裝置進入低功耗狀態。')]],
+      code: `static int mydev_suspend(struct device *dev)
+{
+    struct mydev *p = dev_get_drvdata(dev);
+
+    mydev_stop_queue(p);                 /* no new requests */
+    mydev_wait_dma_idle(p);              /* drain in-flight DMA */
+    p->saved_ctrl = readl(p->base + CTRL);
+    if (device_may_wakeup(dev))
+        enable_irq_wake(p->irq);
+    clk_disable_unprepare(p->clk);
+    return 0;
+}
+
+static DEFINE_SIMPLE_DEV_PM_OPS(mydev_pm_ops, mydev_suspend, mydev_resume);`,
+      followups: [L('Why must the resume path re-program registers even if the device "kept power"?', '為什麼裝置「有保持供電」，resume 時仍要重寫暫存器？')], tryIt: { boot: 'x86' } }),
+    xcard({ cat: 'power', title: L('Runtime PM and autosuspend', 'Runtime PM 與 autosuspend'),
+      points: [
+        L('Runtime PM powers a device down while the system is running: usage counter reaches 0 → idle → (after autosuspend delay) runtime_suspend.', 'Runtime PM 在系統運作時關掉閒置裝置：使用計數歸零 → idle →（autosuspend 延遲後）runtime_suspend。'),
+        L('Every pm_runtime_get must be balanced by a put on every path, including errors; unbalanced counts keep the device on forever or turn it off mid-use.', '每個 pm_runtime_get 都要在所有路徑（包含錯誤路徑）配一個 put；計數不平衡會讓裝置永遠開著，或在使用中被關掉。'),
+        L('Touching registers while runtime-suspended returns 0xFFFFFFFF on PCIe or causes a bus fault on SoCs.', 'runtime suspend 期間存取暫存器，在 PCIe 上會讀到 0xFFFFFFFF，在 SoC 上會造成 bus fault。'),
+        L('Choose the autosuspend delay from the break-even time: too short wastes energy on transitions, too long wastes idle power.', 'autosuspend 延遲依損益平衡時間選：太短浪費在切換上，太長浪費在閒置功耗上。')],
+      code: `static int mydev_xfer(struct mydev *p, void *buf, size_t len)
+{
+    int ret = pm_runtime_resume_and_get(p->dev);  /* powers up if needed */
+    if (ret < 0)
+        return ret;                               /* count already dropped */
+    ret = mydev_do_xfer(p, buf, len);
+    pm_runtime_mark_last_busy(p->dev);
+    pm_runtime_put_autosuspend(p->dev);           /* balanced on all paths */
+    return ret;
+}`,
+      followups: [L('An interrupt arrives while the device is runtime-suspended. What do you do in the handler?', '裝置在 runtime suspend 時來了中斷，handler 裡要怎麼處理？')] }),
+    xcard({ cat: 'power', title: L('CPU idle states and break-even time', 'CPU 閒置狀態與損益平衡時間'),
+      points: [
+        L('Idle states trade power for exit latency: WFI (clock gated) → retention → power collapse (core / cluster off).', '閒置狀態用退出延遲換功耗：WFI（關時脈）→ retention → power collapse（關核心 / 叢集電源）。'),
+        L('Each state has a target residency: entering it only saves energy if you sleep longer than the break-even time.', '每個狀態都有目標駐留時間：睡得比損益平衡時間久，進入它才會省電。'),
+        L('cpuidle governors (menu, teo) predict the idle length from timers and history; PM QoS limits exit latency for real-time devices.', 'cpuidle governor（menu、teo）依計時器與歷史預測閒置時間；PM QoS 為即時裝置限制退出延遲。'),
+        L('DVFS (cpufreq / schedutil, OPP tables) picks frequency and voltage; thermal throttling caps it.', 'DVFS（cpufreq / schedutil、OPP 表）選擇頻率與電壓；thermal throttling 會設上限。')],
+      calc: { inputs: [
+        { k: 'ps', label: L('shallow state power (mW)', '淺層狀態功耗（mW）'), v: 50, min: 0.001, max: 100000, step: 0.001 },
+        { k: 'pd', label: L('deep state power (mW)', '深層狀態功耗（mW）'), v: 2, min: 0, max: 100000, step: 0.001 },
+        { k: 'et', label: L('enter + exit energy (µJ)', '進入 + 退出能量（µJ）'), v: 60, min: 0, max: 1e7, step: 0.1 },
+        { k: 'lat', label: L('exit latency (µs)', '退出延遲（µs）'), v: 300, min: 0, max: 1e7, step: 1 },
+        { k: 'idle', label: L('expected idle (ms)', '預期閒置（ms）'), v: 5, min: 0.001, max: 1e6, step: 0.001 }],
+        out: (v) => {
+          if (v.ps <= v.pd) return [[L('error', '錯誤'), tr('deep state must use less power', '深層狀態功耗必須較低'), 'bad']];
+          const be = v.et / (v.ps - v.pd);            // µJ / mW = ms
+          const save = (v.ps - v.pd) * v.idle - v.et; // µJ
+          const ok = v.idle > be && v.lat < v.idle * 1000;
+          return [[L('break-even residency', '損益平衡駐留時間'), `${be.toFixed(2)} ms`], [L('energy saved this idle', '這次閒置省下能量'), `${save.toFixed(1)} µJ`, save > 0 ? 'ok' : 'bad'],
+            [L('verdict', '判斷'), ok ? tr('enter the deep state', '進入深層狀態') : tr('stay shallow', '留在淺層狀態'), ok ? 'ok' : 'warn']];
+        } },
+      followups: [L('Audio glitches appear after enabling a deeper idle state. Why, and what is the fix?', '開啟更深的閒置狀態後音訊開始斷斷續續，為什麼？怎麼修？')], tryIt: { dvfs: 1 } }),
+    xcard({ cat: 'power', title: L('MCU low-power modes and wake-up', 'MCU 低功耗模式與喚醒'),
+      points: [
+        L('Pick the deepest mode whose wake-up time and retained state still meet the requirement.', '在喚醒時間與保留狀態仍符合需求的前提下，挑最深的模式。'),
+        L('Typical leaks in sleep: floating GPIO inputs, pull-ups fighting external drivers, peripherals left clocked, an attached debugger keeping clocks on, LDO quiescent current.', '睡眠時常見漏電：浮接的 GPIO 輸入、上拉跟外部驅動對抗、周邊時脈沒關、接著除錯器讓時脈保持開啟、LDO 靜態電流。'),
+        L('Wake sources: RTC alarm, EXTI pin, LPUART / LPTIM, watchdog; re-initialise clocks after deep modes because the PLL is off.', '喚醒來源：RTC 鬧鐘、EXTI 腳位、LPUART / LPTIM、watchdog；深層模式醒來後 PLL 是關的，要重新初始化時脈。')],
+      table: [[L('Mode (STM32-style)', '模式（STM32 類）'), L('Typical current', '典型電流'), L('Wake time', '喚醒時間'), L('What is kept', '保留內容')],
+        ['Run', '~100 µA/MHz', '-', tr('everything', '全部')],
+        ['Sleep (WFI)', tr('~30–50% of run', '約運行的 30–50%'), tr('~cycles', '數個週期'), tr('CPU state, RAM, peripherals', 'CPU 狀態、RAM、周邊')],
+        ['Stop / Deep sleep', '~1–10 µA', '~5–50 µs', tr('RAM, registers; clocks off', 'RAM、暫存器；時脈關閉')],
+        ['Standby', '~0.2–2 µA', '~50 µs – ms', tr('backup registers, RTC only', '只有備份暫存器與 RTC')],
+        ['Shutdown / VBAT', '~10–100 nA', tr('like reset', '如同重開機'), tr('RTC (optional)', 'RTC（可選）')]],
+      steps: [
+        [L('Sleep current measures 400 µA instead of 5 µA. Where do you start?', '睡眠電流量到 400 µA，而不是 5 µA，從哪裡開始？'), L('Remove the debugger, then measure with a proper low-current meter (shunt + INA, Joulescope / Otii) at a high sample rate to see whether it is constant or bursty.', '先拔掉除錯器，再用適合的小電流量測工具（分流電阻 + INA、Joulescope / Otii）以高取樣率量，看是固定的還是一陣一陣的。')],
+        [L('It is a constant 400 µA.', '是固定的 400 µA。'), L('Something is powered or leaking: bisect by putting peripherals into reset one by one, setting every unused GPIO to analog, and lifting external parts (sensor, LDO, level shifter).', '有東西沒關或在漏電：逐一讓周邊進 reset、把所有未使用 GPIO 設成類比模式、拆掉外部元件（感測器、LDO、電平轉換器）來二分。')],
+        [L('It is bursty: short 3 mA peaks every 10 ms.', '是一陣一陣的：每 10 ms 有短暫 3 mA 尖峰。'), L('Something wakes the CPU: a SysTick or RTOS tick still running, a timer interrupt, or a noisy EXTI line. Use tickless idle and check the wake-up flag register after each wake.', '有東西在喚醒 CPU：SysTick 或 RTOS tick 還在跑、計時器中斷、或有雜訊的 EXTI 線。改用 tickless idle，每次醒來後檢查喚醒旗標暫存器。')]],
+      followups: [L('How do you keep a UART able to receive while in Stop mode?', '在 Stop 模式下怎麼讓 UART 還能接收？')] }),
+    xcard({ cat: 'power', title: L('Wakeup sources and "battery drains in suspend"', '喚醒來源與「休眠時電池掉很快」'),
+      points: [
+        L('Kernel side: device_init_wakeup(), enable_irq_wake(), pm_wakeup_event(); user-visible as wakeup_sources in debugfs.', 'Kernel 端：device_init_wakeup()、enable_irq_wake()、pm_wakeup_event()；在 debugfs 的 wakeup_sources 可看到。'),
+        L('A pending wakeup event aborts or immediately ends suspend: one noisy IRQ can keep a phone awake all night.', '有待處理的喚醒事件會中止休眠或立刻醒來：一個有雜訊的中斷就能讓手機整晚醒著。')],
+      steps: [
+        [L('Users report 20%/night battery drain. What do you collect?', '使用者回報每晚掉 20% 電量，你收集什麼？'), L('Suspend statistics (/sys/power/suspend_stats), wakeup_sources (active_count, wakeup_count, prevent_suspend_time), /sys/power/pm_wakeup_irq and kernel logs with timestamps.', '休眠統計（/sys/power/suspend_stats）、wakeup_sources（active_count、wakeup_count、prevent_suspend_time）、/sys/power/pm_wakeup_irq，以及有時間戳的 kernel log。')],
+        [L('One GPIO IRQ wakes the system every 30 seconds.', '某個 GPIO 中斷每 30 秒喚醒一次系統。'), L('Find the device behind it (DT / ACPI mapping). Check whether it is a real event (sensor data ready) or noise: edge vs level config, missing pull, debounce.', '找出它對應的裝置（DT / ACPI 對應）。確認是真的事件（感測器資料就緒）還是雜訊：邊緣/準位設定、少了上拉、去彈跳。')],
+        [L('It is a sensor that should be idle in suspend.', '是一個休眠時應該閒置的感測器。'), L('Its driver never put it into low-power mode or left its interrupt armed as a wake source. Fix the suspend callback, disable wake unless the user needs it, and add a regression test for suspend current.', '它的驅動沒讓它進低功耗模式，或讓它的中斷保持為喚醒來源。修正 suspend callback、除非使用者需要否則關掉喚醒，並加入休眠電流的回歸測試。')]],
+      followups: [L('What is the difference between a wakeup source and a wake IRQ?', 'wakeup source 和 wake IRQ 有什麼差別？')] }),
+
+    /* ---------------- security ---------------- */
+    xcard({ cat: 'security', title: L('Secure boot and the chain of trust', '安全開機與信任鏈'),
+      points: [
+        L('Root of trust: immutable boot ROM + a public-key hash burned in OTP fuses. Each stage verifies the signature of the next before jumping to it.', '信任根：不可修改的 boot ROM + 燒在 OTP fuse 的公鑰雜湊。每一階段在跳過去之前，先驗證下一階段的簽章。'),
+        L('Verified boot refuses to run unsigned code; measured boot hashes every stage into TPM PCRs so a remote party can attest what ran.', 'Verified boot 拒絕執行未簽章的程式；measured boot 把每一階段的雜湊記錄進 TPM PCR，讓遠端可以驗證跑了什麼。'),
+        L('Anti-rollback: a monotonic counter (fuses / RPMB) stops an attacker from installing an older, signed but vulnerable image.', 'Anti-rollback：單調遞增計數器（fuse / RPMB）防止攻擊者安裝較舊、有簽章但有漏洞的映像。'),
+        L('Beyond the kernel: dm-verity / fs-verity protect the root filesystem; lock JTAG / SWD in production.', 'Kernel 之後：dm-verity / fs-verity 保護根檔案系統；量產時要鎖住 JTAG / SWD。')],
+      followups: [L('Where exactly is the signature checked, and what happens if the check itself is glitched?', '簽章到底在哪裡被檢查？如果檢查本身被 glitch 攻擊會怎樣？'), L('How do you rotate a compromised signing key on devices already in the field?', '已出貨的裝置，簽章金鑰外洩時怎麼更換？')], tryIt: { boot: 'x86' } }),
+    xcard({ cat: 'security', title: L('TrustZone and TEEs', 'TrustZone 與 TEE'),
+      points: [
+        L('Cortex-A: two worlds; the secure world (EL3 monitor, OP-TEE / trusted OS at S-EL1) is entered with SMC; memory and peripherals are partitioned by the TZASC / TZPC.', 'Cortex-A：兩個世界；用 SMC 進入安全世界（EL3 monitor、S-EL1 的 OP-TEE / trusted OS）；記憶體與周邊由 TZASC / TZPC 切分。'),
+        L('Cortex-M (ARMv8-M): SAU / IDAU mark regions secure; non-secure code calls in only through non-secure-callable veneers (SG instruction).', 'Cortex-M（ARMv8-M）：SAU / IDAU 標記安全區域；非安全程式只能透過 non-secure-callable veneer（SG 指令）呼叫進來。'),
+        L('Put keys, crypto, secure storage and attestation in the TEE; keep its attack surface (number of SMC calls, parsers) tiny.', '把金鑰、加解密、安全儲存與認證放進 TEE；讓它的攻擊面（SMC 呼叫數、解析器）盡量小。'),
+        L('A TEE does not protect against physical attacks or side channels by itself.', 'TEE 本身不能防物理攻擊或旁通道攻擊。')],
+      followups: [L('A secure-world function takes a pointer from the normal world. What must it check?', '安全世界的函式從一般世界拿到一個指標，它必須檢查什麼？')] }),
+    xcard({ cat: 'security', title: L('Memory-safety bugs in firmware and drivers', '韌體與驅動的記憶體安全漏洞'),
+      points: [
+        L('Most firmware CVEs are untrusted length fields: a descriptor, packet or ioctl says "length = 300" and the code copies into a 256-byte buffer.', '大多數韌體 CVE 都是信任了外部長度欄位：描述符、封包或 ioctl 寫「長度 = 300」，程式就複製進 256 bytes 的緩衝。'),
+        L('Integer overflow in the check itself (offset + len wraps), signed/unsigned confusion and off-by-one are the usual bypasses.', '檢查本身的整數溢位（offset + len 繞回）、有號/無號混淆、差一錯誤，是最常見的繞過方式。'),
+        L('Double fetch (TOCTOU): reading a length from shared or DMA memory twice lets the other side change it between check and use.', 'Double fetch（TOCTOU）：從共享或 DMA 記憶體讀長度兩次，對方可以在檢查與使用之間改掉它。'),
+        L('Mitigations: stack canaries, MPU no-execute for RAM, W^X, CFI, bounds-checked helpers, fuzzing (libFuzzer, syzkaller), memory-safe languages (Rust) for parsers.', '緩解：stack canary、用 MPU 讓 RAM 不可執行、W^X、CFI、有邊界檢查的工具函式、fuzzing（libFuzzer、syzkaller）、解析器用記憶體安全語言（Rust）。')],
+      code: `/* BAD: len comes from the wire; offset + len can wrap */
+if (offset + len > sizeof(buf))
+    return -EINVAL;
+memcpy(buf + offset, pkt->data, len);
+
+/* GOOD: copy the header once, check without overflow */
+struct hdr h;
+memcpy(&h, shared, sizeof(h));            /* single fetch */
+if (h.offset > sizeof(buf) || h.len > sizeof(buf) - h.offset)
+    return -EINVAL;
+memcpy(buf + h.offset, shared + sizeof(h), h.len);`,
+      followups: [L('Write a libFuzzer harness for a USB descriptor parser.', '為 USB 描述符解析器寫一個 libFuzzer harness。')] }),
+    xcard({ cat: 'security', title: L('Side channels and fault injection', '旁通道與故障注入攻擊'),
+      points: [
+        L('Timing: memcmp returns at the first mismatch, so the response time leaks how many bytes of a MAC or password were correct.', '時間：memcmp 遇到第一個不同就返回，回應時間會洩漏 MAC 或密碼對了幾個 byte。'),
+        L('Power / EM analysis (SPA, DPA) recovers keys from current traces; countermeasures are masking, constant-time code and hardware crypto with protections.', '功耗 / 電磁分析（SPA、DPA）可從電流波形還原金鑰；對策是遮罩、常數時間程式與有防護的硬體加密。'),
+        L('Voltage / clock glitching skips instructions, e.g. the branch after a signature check. Use redundant checks, non-trivial success values, random delays and glitch detectors.', '電壓 / 時脈 glitch 可以跳過指令，例如簽章檢查後的分支。對策：重複檢查、不容易湊到的成功值、隨機延遲與 glitch 偵測器。')],
+      code: `/* constant-time compare: time does not depend on where bytes differ */
+int ct_memeq(const uint8_t *a, const uint8_t *b, size_t n)
+{
+    uint8_t diff = 0;
+    for (size_t i = 0; i < n; i++)
+        diff |= a[i] ^ b[i];
+    return diff == 0;
+}
+
+/* glitch-hardened decision: two independent checks, no 0/1 booleans */
+#define SECURE_OK 0x5A3C96E1u
+if (verify(img) == SECURE_OK && verify_again(img) == SECURE_OK)
+    jump_to(img);`,
+      followups: [L('Why can the compiler break your constant-time code, and how do you stop it?', '為什麼編譯器可能破壞你的常數時間程式？怎麼防止？')] }),
+    xcard({ cat: 'security', title: L('Keys, debug ports and secure firmware updates', '金鑰、除錯埠與安全韌體更新'),
+      points: [
+        L('Never store private keys in firmware. Devices hold only public keys or keys derived from a hardware unique key (HUK, PUF, secure element).', '絕不在韌體裡放私鑰。裝置只存公鑰，或從硬體唯一金鑰（HUK、PUF、secure element）衍生的金鑰。'),
+        L('Update images: sign (ECDSA P-256 / Ed25519) for authenticity, optionally encrypt for confidentiality, include a version for anti-rollback.', '更新映像：簽章（ECDSA P-256 / Ed25519）確保真實性，可選加密確保機密性，並帶版本號防降版。'),
+        L('Debug: lock JTAG / SWD (readout protection levels, authenticated debug) before shipping; a forgotten UART console is a common way in.', '除錯：出貨前鎖 JTAG / SWD（讀出保護等級、認證除錯）；忘記關的 UART console 是常見的入侵管道。'),
+        L('Plan for key revocation and a signed recovery path before the first device ships.', '在第一台裝置出貨前就規劃好金鑰撤銷與有簽章的救援路徑。')],
+      followups: [L('An attacker can read your flash. What can they still not do if the design is right?', '攻擊者能讀出你的 flash。設計正確的話，他還有哪些事做不到？')], tryIt: { boot: 'arm' } }),
+    xcard({ cat: 'security', title: L('"A researcher reports a crash in your USB parser"', '「研究人員回報你的 USB 解析器會當機」'),
+      points: [L('Security incident follow-up chain: triage, root cause, fix, prevent, disclose.', '資安事件追問鏈：分級、根因、修正、預防、揭露。')],
+      steps: [
+        [L('You receive a crash report with a malformed descriptor. First step?', '你收到一個含畸形描述符的當機報告，第一步？'), L('Reproduce it in a controlled setup, then assess impact: crash only (DoS) or control of memory (code execution)? Which products and versions ship this parser?', '在受控環境重現，再評估影響：只是當機（DoS）還是能控制記憶體（執行任意程式）？哪些產品和版本有這個解析器？')],
+        [L('Root cause is a trusted bLength field.', '根因是信任了 bLength 欄位。'), L('Fix with a bounds check against the remaining buffer, then search the codebase for the same pattern (variant analysis): other descriptor and TLV parsers.', '用「剩餘緩衝長度」做邊界檢查修正，接著在整個程式碼裡找同樣的模式（variant analysis）：其他描述符與 TLV 解析器。')],
+        [L('How do you make sure this class of bug does not come back?', '怎麼確保這類 bug 不再出現？'), L('Add a fuzz harness to CI, keep the crashing input as a regression test, use a shared safe parsing helper, and consider rewriting parsers in Rust.', '在 CI 加入 fuzz harness、把會當機的輸入保留為回歸測試、改用共用的安全解析函式，並考慮把解析器改寫成 Rust。')],
+        [L('And the process side?', '流程面呢？'), L('Coordinate disclosure with the reporter, request a CVE, ship a signed update with anti-rollback, publish an advisory, and thank the researcher.', '與回報者協調揭露時程、申請 CVE、發佈有簽章且防降版的更新、公告安全通報，並致謝研究人員。')]],
+      followups: [L('How do you prioritise this against a feature deadline?', '這件事跟功能時程衝突時，怎麼排優先順序？')] }),
+    /* ---------------- networking & virtualization ---------------- */
+    xcard({ cat: 'netvirt', title: L('Linux packet receive path and NAPI', 'Linux 封包接收路徑與 NAPI'),
+      points: [
+        L('NIC DMAs the frame into an RX ring buffer → interrupt → driver masks the IRQ and schedules NAPI → poll() processes up to a budget (64) per call in softirq.', '網卡把訊框 DMA 進 RX 環 → 中斷 → 驅動遮蔽中斷並排程 NAPI → 在 softirq 中 poll() 每次最多處理 budget（64）個。'),
+        L('Then GRO merges segments → netif_receive_skb → IP → TCP/UDP → socket queue → wake the reader → copy to user.', '接著 GRO 合併封包 → netif_receive_skb → IP → TCP/UDP → socket 佇列 → 喚醒讀取者 → 複製到使用者空間。'),
+        L('Scaling: RSS (hardware queues per CPU), RPS / RFS (software steering), IRQ affinity, interrupt coalescing (ethtool -C).', '擴展：RSS（每顆 CPU 一個硬體佇列）、RPS / RFS（軟體導流）、IRQ affinity、中斷合併（ethtool -C）。'),
+        L('Small packets are the hard case: the per-packet budget at 10–100 GbE is only tens of nanoseconds.', '小封包最難：10–100 GbE 下每個封包的預算只有數十奈秒。')],
+      calc: { inputs: [
+        { k: 'gbps', label: L('link (Gbit/s)', '連結（Gbit/s）'), v: 10, min: 0.001, max: 1600, step: 0.001 },
+        { k: 'size', label: L('frame size (B)', '訊框大小（B）'), v: 64, min: 64, max: 9216, step: 1 },
+        { k: 'ghz', label: L('CPU clock (GHz)', 'CPU 時脈（GHz）'), v: 3, min: 0.1, max: 10, step: 0.1 },
+        { k: 'cores', label: L('cores processing', '處理用核心數'), v: 1, min: 1, max: 1024, step: 1 }],
+        out: (v) => {
+          const pps = v.gbps * 1e9 / ((v.size + 20) * 8);  // + preamble/SFD 8 B + IFG 12 B
+          const ns = 1e9 / pps * v.cores;
+          return [[L('packets per second', '每秒封包數'), `${(pps / 1e6).toFixed(2)} Mpps`], [L('time budget per packet per core', '每核心每封包時間預算'), `${ns.toFixed(1)} ns`],
+            [L('cycles per packet per core', '每核心每封包週期數'), (ns * v.ghz).toFixed(0), ns * v.ghz < 300 ? 'bad' : ns * v.ghz < 1000 ? 'warn' : 'ok']];
+        } },
+      followups: [L('Why is the 64-byte case quoted as 14.88 Mpps on 10 GbE?', '為什麼 10 GbE 的 64 bytes 封包常說是 14.88 Mpps？'), L('What does NAPI budget exhaustion look like in /proc/net/softnet_stat?', 'NAPI budget 用完時在 /proc/net/softnet_stat 會看到什麼？')], tryIt: { tier: 'ai', iface: 'swnic' } }),
+    xcard({ cat: 'netvirt', title: L('sk_buff, offloads and zero copy', 'sk_buff、硬體卸載與零拷貝'),
+      points: [
+        L('sk_buff: head / data / tail / end pointers; skb_push / skb_pull move data for headers without copying; clones share data, frags hold page fragments.', 'sk_buff：head / data / tail / end 指標；skb_push / skb_pull 移動 data 來加減 header，不用複製；clone 共用資料，frags 放分頁片段。'),
+        L('Offloads: checksum, TSO / GSO (segmentation), GRO / LRO (aggregation), VLAN, hardware timestamps for PTP.', '硬體卸載：checksum、TSO / GSO（切段）、GRO / LRO（合併）、VLAN、PTP 用的硬體時間戳。'),
+        L('Fewer copies and syscalls: sendfile, MSG_ZEROCOPY, io_uring; kernel bypass with AF_XDP / DPDK; drop or redirect early with XDP (eBPF) in the driver.', '減少複製與系統呼叫：sendfile、MSG_ZEROCOPY、io_uring；用 AF_XDP / DPDK 繞過 kernel；用 XDP（eBPF）在驅動裡提早丟棄或轉送。')],
+      table: [[L('Technique', '技術'), L('Where it runs', '執行位置'), L('Good for', '適用')],
+        ['XDP', tr('driver, before skb allocation', '驅動內，配置 skb 之前'), tr('DDoS drop, load balancing', 'DDoS 丟棄、負載平衡')],
+        ['AF_XDP', tr('user space via shared UMEM rings', '使用者空間，透過共享 UMEM 環'), tr('fast packet I/O, still kernel-managed NIC', '高速封包 I/O，網卡仍由 kernel 管理')],
+        ['DPDK', tr('user-space poll-mode driver', '使用者空間輪詢模式驅動'), tr('max pps, dedicated cores', '最高 pps、專用核心')],
+        ['RDMA (RoCE / IB)', tr('NIC moves memory directly', '網卡直接搬記憶體'), tr('µs latency, AI clusters, storage', 'µs 級延遲、AI 叢集、儲存')],
+        ['io_uring', tr('kernel, batched async syscalls', 'kernel 內，批次非同步系統呼叫'), tr('general high-rate I/O', '一般高速 I/O')]],
+      followups: [L('When does GRO hurt latency?', 'GRO 什麼時候會傷害延遲？')], tryIt: { tier: 'ai', iface: 'p2p', fault: 'gpuDirectOff' } }),
+    xcard({ cat: 'netvirt', title: L('CPU virtualization basics', 'CPU 虛擬化基礎'),
+      points: [
+        L('Trap-and-emulate: the guest runs natively; sensitive instructions and device accesses cause a VM exit to the hypervisor (VT-x / AMD-V / ARM EL2).', 'Trap-and-emulate：guest 直接在硬體上跑；敏感指令與裝置存取會造成 VM exit 回到 hypervisor（VT-x / AMD-V / ARM EL2）。'),
+        L('Two-stage address translation (EPT / NPT / stage-2): guest virtual → guest physical → host physical; a TLB miss can cost up to 24 memory references.', '兩階段位址轉換（EPT / NPT / stage-2）：guest 虛擬 → guest 實體 → host 實體；一次 TLB miss 最多要 24 次記憶體存取。'),
+        L('VM exits cost ~1 µs or more: reduce them with paravirtual devices, posted interrupts and huge pages.', 'VM exit 成本約 1 µs 以上：用半虛擬化裝置、posted interrupt 與 huge page 減少它。'),
+        L('Type 1 (bare-metal: Xen, Hyper-V, ESXi, KVM as part of Linux) vs type 2 (hosted); embedded uses partitioning hypervisors (Jailhouse, ACRN) for mixed criticality.', 'Type 1（裸機：Xen、Hyper-V、ESXi，以及屬於 Linux 一部分的 KVM）vs type 2（寄宿型）；嵌入式用分區型 hypervisor（Jailhouse、ACRN）做混合關鍵性系統。')],
+      followups: [L('Why does a guest with 4 KB pages suffer more from TLB misses than bare metal?', '為什麼用 4 KB 頁的 guest 比裸機更受 TLB miss 影響？')] }),
+    xcard({ cat: 'netvirt', title: L('Device virtualization: virtio, VFIO, SR-IOV', '裝置虛擬化：virtio、VFIO、SR-IOV'),
+      points: [
+        L('Know the ladder and the trade-off at each step: performance vs isolation vs live migration.', '要知道每一階的取捨：效能、隔離、熱遷移。'),
+        L('virtio: guest and host share virtqueues (descriptor table + available / used rings), like a DMA ring between two drivers; vhost moves the backend into the kernel or another process.', 'virtio：guest 與 host 共享 virtqueue（描述符表 + available / used 環），就像兩個驅動之間的 DMA 環；vhost 把後端搬進 kernel 或另一個行程。'),
+        L('VFIO passthrough relies on the IOMMU so the guest-programmed DMA addresses can only reach that guest\'s memory.', 'VFIO 直通靠 IOMMU，讓 guest 設定的 DMA 位址只能存取該 guest 的記憶體。')],
+      table: [[L('Method', '方式'), L('Performance', '效能'), L('Live migration', '熱遷移'), L('Notes', '備註')],
+        [tr('Full emulation (QEMU e1000)', '完整模擬（QEMU e1000）'), tr('low', '低'), tr('easy', '容易'), tr('every register access traps', '每次暫存器存取都 trap')],
+        ['virtio + vhost', tr('good', '好'), tr('easy', '容易'), tr('needs guest virtio drivers', '需要 guest 的 virtio 驅動')],
+        [tr('VFIO passthrough', 'VFIO 直通'), tr('near native', '接近原生'), tr('hard', '困難'), tr('one device per VM, IOMMU required', '一個裝置給一台 VM，需要 IOMMU')],
+        ['SR-IOV (PF / VF)', tr('near native', '接近原生'), tr('hard', '困難'), tr('one card exposes many VFs', '一張卡提供多個 VF')],
+        ['vDPA', tr('near native', '接近原生'), tr('possible', '可行'), tr('virtio data path in hardware', 'virtio 資料路徑做在硬體')]],
+      followups: [L('A VF is passed to a VM and DMA faults appear in dmesg. What do you check?', 'VF 直通給 VM 後 dmesg 出現 DMA fault，你檢查什麼？')], tryIt: { staff: 'sg' } }),
+    xcard({ cat: 'netvirt', title: L('"Packets drop at 40% of line rate"', '「線速 40% 就開始掉封包」'),
+      points: [L('Classic performance deep-dive: find which stage drops, then fix the bottleneck at that stage.', '經典效能深度題：先找出哪一段在掉，再修那一段的瓶頸。')],
+      steps: [
+        [L('Where do you look first?', '你先看哪裡？'), L('ethtool -S counters: rx_missed / rx_no_buffer / rx_fifo_errors mean the NIC had no free descriptors (host too slow); drops in /proc/net/softnet_stat or netstat -s point to the stack or socket.', 'ethtool -S 計數器：rx_missed / rx_no_buffer / rx_fifo_errors 代表網卡沒有空的描述符（主機太慢）；/proc/net/softnet_stat 或 netstat -s 的丟棄則指向協定堆疊或 socket。')],
+        [L('rx_no_buffer is climbing, and one CPU shows 100% softirq.', 'rx_no_buffer 一直增加，一顆 CPU 的 softirq 是 100%。'), L('All traffic hashes to one queue: check RSS (ethtool -x), whether the flows differ (one big flow cannot be spread), IRQ affinity, and that irqbalance is not piling queues on one core.', '所有流量都被雜湊到同一個佇列：檢查 RSS（ethtool -x）、流量是否不同（單一大流量無法分散）、IRQ affinity，以及 irqbalance 是否把佇列都堆在同一顆核心。')],
+        [L('Spread over 8 cores now, but still dropping in bursts.', '現在分散到 8 顆核心，但還是一陣一陣掉。'), L('Bursts exceed ring size: increase RX ring (ethtool -G), tune coalescing, raise the NAPI budget / netdev_budget, and check that the application drains its socket fast enough (rcvbuf, busy polling).', '突發超過環大小：加大 RX 環（ethtool -G）、調整中斷合併、提高 NAPI budget / netdev_budget，並確認應用程式夠快把 socket 讀完（rcvbuf、busy polling）。')],
+        [L('How do you prove the fix?', '怎麼證明修好了？'), L('Reproduce with a traffic generator (pktgen, TRex) at the failing rate and packet sizes, graph drops vs rate before and after, and keep the test in CI or the lab regression suite.', '用流量產生器（pktgen、TRex）以出問題的速率和封包大小重現，畫出修正前後「丟包 vs 速率」的圖，並把測試放進 CI 或實驗室回歸測試。')]],
+      followups: [L('How does this change if the traffic is a single 40 Gbit/s TCP flow?', '如果流量是單一條 40 Gbit/s 的 TCP 連線，做法有什麼不同？')] }),
+
+    /* ---------------- control & signal processing ---------------- */
+    xcard({ cat: 'control', title: L('PID control and integrator windup', 'PID 控制與積分飽和（windup）'),
+      points: [
+        L('u = Kp·e + Ki·∫e dt + Kd·de/dt. P reacts to the present error, I removes steady-state error, D adds damping but amplifies noise.', 'u = Kp·e + Ki·∫e dt + Kd·de/dt。P 反應當下誤差，I 消除穩態誤差，D 增加阻尼但會放大雜訊。'),
+        L('Windup: while the actuator is saturated the integrator keeps growing, so the output overshoots badly once the error changes sign.', 'Windup：致動器飽和時積分器還在一直累加，等誤差變號後輸出就嚴重過衝。'),
+        L('Fixes: conditional integration (clamping), back-calculation, or limiting the integrator; take the derivative of the measurement, not the error, to avoid setpoint kicks.', '解法：條件式積分（clamping）、back-calculation 或限制積分值；對量測值而不是誤差取微分，避免設定值跳動造成衝擊。'),
+        L('Run the widget: change the gains and the output limit; red = no anti-windup, green = clamping. Compare the overshoot.', '操作小工具：改增益與輸出上限；紅線 = 沒有 anti-windup，綠線 = 條件式積分。比較兩者的過衝。')],
+      widget: 'pid',
+      code: `typedef struct {
+    float kp, ki, kd, umin, umax;
+    float integ, prev_meas;
+} pid_t;
+
+float pid_step(pid_t *c, float setpoint, float meas, float dt)
+{
+    float e = setpoint - meas;
+    float d = -(meas - c->prev_meas) / dt;      /* derivative on measurement */
+    c->prev_meas = meas;
+
+    float u = c->kp * e + c->ki * c->integ + c->kd * d;
+    float sat = u > c->umax ? c->umax : (u < c->umin ? c->umin : u);
+
+    /* conditional integration: freeze when saturated in the same direction */
+    if (sat == u || (u > c->umax && e < 0) || (u < c->umin && e > 0))
+        c->integ += e * dt;
+    return sat;
+}`,
+      followups: [L('How do you tune a loop on real hardware without a model?', '沒有模型的情況下，怎麼在真實硬體上調參？'), L('The derivative term makes the motor buzz. Why, and what do you change?', '微分項讓馬達發出嗡嗡聲，為什麼？要改什麼？')], tryIt: { tier: 'hdd', iface: 'vcm', fault: 'servoPid' } }),
+    xcard({ cat: 'control', title: L('Fixed-point arithmetic (Q formats)', '定點數運算（Q 格式）'),
+      points: [
+        L('Qm.n: n fractional bits, value = integer / 2ⁿ. Q15 in int16 covers [−1, 1 − 2⁻¹⁵]; Q31 in int32 covers the same range with more precision.', 'Qm.n：n 個小數位元，數值 = 整數 / 2ⁿ。int16 的 Q15 範圍是 [−1, 1 − 2⁻¹⁵]；int32 的 Q31 範圍相同但精度更高。'),
+        L('Multiply: widen to 32/64 bits, add the rounding constant, shift right by n, saturate. Add / subtract need saturation too.', '乘法：擴展到 32/64 位元、加上捨入常數、右移 n 位、飽和處理。加減也需要飽和。'),
+        L('Use it on MCUs without an FPU, for deterministic timing, or with DSP instructions (SMLAD, QADD, CMSIS-DSP).', '用在沒有 FPU 的 MCU、需要確定性時間，或搭配 DSP 指令（SMLAD、QADD、CMSIS-DSP）。')],
+      calc: { inputs: [
+        { k: 'x', label: L('real value', '實數值'), v: 0.7071, min: -1e9, max: 1e9, step: 0.0001 },
+        { k: 'n', label: L('fractional bits n', '小數位元 n'), v: 15, min: 0, max: 31, step: 1 },
+        { k: 'w', label: L('word size (bits)', '字長（位元）'), v: 16, min: 8, max: 32, step: 8 }],
+        out: (v) => {
+          const w = Math.round(v.w / 8) * 8, n = Math.min(Math.round(v.n), w - 1);
+          const lo = -Math.pow(2, w - 1), hi = Math.pow(2, w - 1) - 1;
+          const raw = Math.round(v.x * Math.pow(2, n));
+          const q = Math.min(hi, Math.max(lo, raw));
+          const back = q / Math.pow(2, n);
+          const hex = '0x' + (q < 0 ? Math.pow(2, w) + q : q).toString(16).toUpperCase().padStart(w / 4, '0');
+          return [[L('format', '格式'), `Q${w - 1 - n}.${n} (int${w})`], [L('stored integer', '儲存的整數'), `${q} = ${hex}`, raw !== q ? 'bad' : 'ok'],
+            [L('decoded value', '解碼後數值'), back.toPrecision(10)], [L('quantization error', '量化誤差'), raw !== q ? tr('saturated!', '已飽和！') : (v.x - back).toExponential(2), raw !== q ? 'bad' : ''],
+            [L('range', '範圍'), `${(lo / Math.pow(2, n)).toPrecision(6)} … ${(hi / Math.pow(2, n)).toPrecision(6)}`], [L('resolution', '解析度'), Math.pow(2, -n).toExponential(3)]];
+        } },
+      code: `static inline int16_t q15_mul(int16_t a, int16_t b)
+{
+    int32_t p = (int32_t)a * b;           /* Q30 */
+    p = (p + (1 << 14)) >> 15;            /* round, back to Q15 */
+    if (p > INT16_MAX) p = INT16_MAX;     /* only -1 * -1 overflows */
+    if (p < INT16_MIN) p = INT16_MIN;
+    return (int16_t)p;
+}`,
+      followups: [L('Why does (−1) × (−1) overflow in Q15?', '為什麼 (−1) × (−1) 在 Q15 會溢位？'), L('Pick a Q format for a temperature from −40 to 125 °C with 0.01 °C resolution.', '為 −40 到 125 °C、解析度 0.01 °C 的溫度挑一個 Q 格式。')] }),
+    xcard({ cat: 'control', title: L('FIR vs IIR filters and the one-line low-pass', 'FIR vs IIR 濾波與一行低通濾波器'),
+      points: [
+        L('FIR: always stable, linear phase possible, but needs many taps for sharp cut-offs. IIR: few coefficients, sharp, but non-linear phase and can go unstable with quantised coefficients.', 'FIR：一定穩定、可做到線性相位，但陡峭截止需要很多 tap。IIR：係數少、陡峭，但相位非線性，係數量化後可能不穩定。'),
+        L('Implement higher-order IIRs as cascaded biquads (second-order sections) to stay numerically stable.', '高階 IIR 要拆成串接的 biquad（二階節）來保持數值穩定。'),
+        L('The single-pole low-pass (exponential moving average) y += α(x − y) is the most used filter in firmware; α = 1 − e^(−2π·fc/fs).', '單極點低通（指數移動平均）y += α(x − y) 是韌體最常用的濾波器；α = 1 − e^(−2π·fc/fs)。'),
+        L('Moving average: great for white noise, terrible frequency response; median filters remove spikes.', '移動平均：對白雜訊很好、頻率響應很差；中值濾波可去除尖峰。')],
+      calc: { inputs: [
+        { k: 'fs', label: L('sample rate (Hz)', '取樣率（Hz）'), v: 1000, min: 0.001, max: 1e9, step: 0.001 },
+        { k: 'fc', label: L('cut-off (Hz)', '截止頻率（Hz）'), v: 10, min: 0.0001, max: 1e9, step: 0.0001 }],
+        out: (v) => {
+          if (v.fc >= v.fs / 2) return [[L('error', '錯誤'), tr('cut-off must be below fs / 2', '截止頻率必須低於 fs / 2'), 'bad']];
+          const a = 1 - Math.exp(-2 * Math.PI * v.fc / v.fs);
+          const n99 = Math.log(100) / -Math.log(1 - a);
+          return [[L('α', 'α'), a.toFixed(6)], [L('α × 65536 (Q16)', 'α × 65536（Q16）'), String(Math.round(a * 65536))], [L('time constant', '時間常數'), `${(1 / (2 * Math.PI * v.fc) * 1000).toFixed(2)} ms`],
+            [L('samples to settle 99%', '收斂到 99% 需要的樣本數'), n99.toFixed(0)], [L('shift-only approximation', '只用移位的近似'), `α ≈ 1/${Math.pow(2, Math.max(0, Math.round(Math.log2(1 / a))))}`]];
+        } },
+      code: `/* EMA low-pass: state keeps 16 extra fractional bits, no overflow */
+static int64_t y;                          /* output << 16 */
+int16_t lpf(int16_t x, uint32_t alpha_q16) /* alpha * 65536 */
+{
+    int64_t err = ((int64_t)x << 16) - y;
+    y += (err * alpha_q16) >> 16;          /* arithmetic shift assumed */
+    return (int16_t)(y >> 16);
+}`,
+      followups: [L('Your filtered sensor value lags too much for the control loop. What are your options?', '濾波後的感測值對控制迴路來說延遲太大，你有哪些選擇？')] }),
+    xcard({ cat: 'control', title: L('Sampling, aliasing and ADC resolution', '取樣、混疊與 ADC 解析度'),
+      points: [
+        L('Sample above twice the highest frequency present (not just the one you care about), with an analog anti-alias filter in front of the ADC.', '取樣率要高於訊號中「實際存在」的最高頻率的兩倍（不只是你關心的頻率），ADC 前面要有類比抗混疊濾波器。'),
+        L('Ideal SNR = 6.02·N + 1.76 dB; ENOB = (SINAD − 1.76) / 6.02 tells you how many bits are real.', '理想 SNR = 6.02·N + 1.76 dB；ENOB = (SINAD − 1.76) / 6.02 告訴你實際有效幾個位元。'),
+        L('Oversampling by 4× and averaging gains 1 bit (6 dB) when the noise is white and ≥ 1 LSB (dither); it does nothing for a clean, constant signal.', '過取樣 4 倍再平均可多 1 bit（6 dB），前提是雜訊是白雜訊且 ≥ 1 LSB（dither）；訊號很乾淨又固定時沒有用。'),
+        L('Jitter limits SNR at high input frequency: SNR = −20·log10(2π·f·tj).', '高輸入頻率時，時脈抖動會限制 SNR：SNR = −20·log10(2π·f·tj)。')],
+      calc: { inputs: [
+        { k: 'n', label: L('ADC bits', 'ADC 位元數'), v: 12, min: 1, max: 32, step: 1 },
+        { k: 'osr', label: L('oversampling ratio', '過取樣倍數'), v: 16, min: 1, max: 1e6, step: 1 },
+        { k: 'sinad', label: L('measured SINAD (dB)', '實測 SINAD（dB）'), v: 68, min: 0, max: 200, step: 0.1 },
+        { k: 'f', label: L('input frequency (kHz)', '輸入頻率（kHz）'), v: 100, min: 0.001, max: 1e7, step: 0.001 },
+        { k: 'tj', label: L('clock jitter (ps rms)', '時脈抖動（ps rms）'), v: 50, min: 0.001, max: 1e6, step: 0.001 }],
+        out: (v) => {
+          const snr = 6.02 * v.n + 1.76, gain = 10 * Math.log10(v.osr);
+          const jit = -20 * Math.log10(2 * Math.PI * v.f * 1e3 * v.tj * 1e-12);
+          return [[L('ideal SNR', '理想 SNR'), `${snr.toFixed(1)} dB`], [L('ENOB from measured SINAD', '由實測 SINAD 得 ENOB'), `${((v.sinad - 1.76) / 6.02).toFixed(2)} bits`],
+            [L('gain from oversampling', '過取樣增益'), `+${gain.toFixed(1)} dB (+${(gain / 6.02).toFixed(2)} bits)`], [L('jitter-limited SNR', '抖動限制的 SNR'), `${jit.toFixed(1)} dB`, jit < snr ? 'warn' : 'ok']];
+        } },
+      followups: [L('A 50 Hz hum appears at 10 Hz in your data. Explain.', '資料裡 50 Hz 的市電雜訊出現在 10 Hz，解釋原因。')], tryIt: { tier: 'mcu', iface: 'ain', fault: 'adcSettling' } }),
+    xcard({ cat: 'control', title: L('Real-time control loop timing', '即時控制迴路的時序'),
+      points: [
+        L('Run the loop 10–20× faster than the desired closed-loop bandwidth; jitter and latency matter as much as the average rate.', '迴路頻率要比期望的閉迴路頻寬快 10–20 倍；抖動與延遲和平均頻率一樣重要。'),
+        L('Every microsecond of sensor-to-actuator delay costs phase: lag = 360° × f_c × delay, eating into the phase margin.', '感測到致動之間每一微秒的延遲都會吃掉相位：落後 = 360° × f_c × 延遲，直接減少相位裕度。'),
+        L('Structure: timer-triggered ADC + DMA, control in the DMA-complete ISR or a top-priority task, PWM updated with shadow registers at a fixed point in the period.', '架構：計時器觸發 ADC + DMA，控制運算放在 DMA 完成中斷或最高優先權任務，PWM 用影子暫存器在週期中固定位置更新。'),
+        L('Measure it: toggle a GPIO at loop start/end and look at it on a scope (period, jitter, execution time).', '量測：在迴路開始/結束時切換 GPIO，用示波器看週期、抖動與執行時間。')],
+      calc: { inputs: [
+        { k: 'fc', label: L('crossover frequency (Hz)', '交越頻率（Hz）'), v: 500, min: 0.01, max: 1e6, step: 0.01 },
+        { k: 'fs', label: L('loop rate (Hz)', '迴路頻率（Hz）'), v: 10000, min: 1, max: 1e8, step: 1 },
+        { k: 'comp', label: L('compute + I/O delay (µs)', '運算 + I/O 延遲（µs）'), v: 40, min: 0, max: 1e6, step: 0.1 },
+        { k: 'pm', label: L('designed phase margin (°)', '設計相位裕度（°）'), v: 50, min: 0, max: 90, step: 1 }],
+        out: (v) => {
+          const delay = v.comp * 1e-6 + 0.5 / v.fs;   // compute + ZOH half sample
+          const lag = 360 * v.fc * delay;
+          const left = v.pm - lag;
+          return [[L('rate / crossover', '迴路頻率 / 交越頻率'), `${(v.fs / v.fc).toFixed(1)} ×`, v.fs / v.fc < 10 ? 'warn' : 'ok'], [L('effective delay (incl. ZOH)', '等效延遲（含 ZOH）'), `${(delay * 1e6).toFixed(1)} µs`],
+            [L('phase lost', '損失的相位'), `${lag.toFixed(1)}°`], [L('phase margin left', '剩餘相位裕度'), `${left.toFixed(1)}°`, left < 30 ? 'bad' : left < 45 ? 'warn' : 'ok']];
+        } },
+      followups: [L('The loop is stable at 10 kHz but oscillates after adding logging. Why?', '迴路在 10 kHz 穩定，加了 log 之後開始振盪，為什麼？')], tryIt: { tier: 'hdd', iface: 'vcm' } }),
+    xcard({ cat: 'control', title: L('Sensor fusion: complementary and Kalman filters', '感測融合：互補濾波與卡爾曼濾波'),
+      points: [
+        L('Gyro: accurate short-term, drifts long-term. Accelerometer: absolute tilt, noisy and disturbed by motion. Fuse them.', '陀螺儀：短期準、長期飄移。加速度計：有絕對傾角，但雜訊大且受運動干擾。所以要融合。'),
+        L('Complementary filter: high-pass the gyro integral, low-pass the accelerometer angle; one tuning constant.', '互補濾波：陀螺積分做高通、加速度角度做低通；只有一個調整參數。'),
+        L('Kalman filter: predict with the model (covariance grows by Q), update with the measurement weighted by the Kalman gain (depends on R). Too small Q → sluggish; too small R → noisy.', '卡爾曼濾波：用模型預測（共變異數加上 Q），用量測更新並以卡爾曼增益加權（取決於 R）。Q 太小 → 反應遲鈍；R 太小 → 雜訊大。'),
+        L('Practical issues: time-stamp alignment between sensors, calibration (bias, scale, axis alignment), magnetometer disturbances.', '實務問題：感測器之間的時間戳對齊、校正（偏移、比例、軸對齊）、磁力計受干擾。')],
+      code: `/* complementary filter, dt in seconds, angles in radians */
+const float k = 0.98f;                  /* tau = k * dt / (1 - k) */
+angle = k * (angle + gyro_rate * dt) + (1.0f - k) * atan2f(acc_y, acc_z);`,
+      followups: [L('How do you choose k for a 1 kHz loop if you want a 0.5 s time constant?', '1 kHz 迴路、想要 0.5 s 時間常數，k 怎麼選？')] }),
+    /* ---------------- behavioral interviews ---------------- */
+    xcard({ cat: 'behavior', title: L('The STAR method for engineers', '工程師版 STAR 回答法'),
+      points: [
+        L('Situation (1–2 sentences of context) → Task (what you owned) → Action (most of the time: what YOU did and why, with technical depth) → Result (numbers, and what you learned).', 'Situation（1–2 句背景）→ Task（你負責什麼）→ Action（時間花最多：「你」做了什麼、為什麼，要有技術深度）→ Result（數字，以及你學到什麼）。'),
+        L('Say "I", not "we", for your part; interviewers are scoring your decisions, not the team\'s.', '講自己的部分要用「我」而不是「我們」；面試官評的是你的決策，不是團隊的。'),
+        L('Keep each story at about 2–3 minutes and expect 3–5 follow-ups that dig into one decision.', '每個故事控制在約 2–3 分鐘，並預期會有 3–5 個追問深挖其中一個決定。'),
+        L('Prepare 6–8 stories that each cover several themes, then map them to the question you get.', '準備 6–8 個能涵蓋多種主題的故事，面試時再對應到被問的題目。')],
+      table: [[L('Story to prepare', '要準備的故事'), L('Questions it answers', '可以回答的題目')],
+        [tr('Hardest bug you found', '你抓過最難的 bug'), tr('dive deep, persistence, technical depth', '深入研究、堅持、技術深度')],
+        [tr('A disagreement on a design', '一次設計上的意見分歧'), tr('conflict, backbone, influence without authority', '衝突、堅持立場、沒有職權時的影響力')],
+        [tr('A failure or a bug you shipped', '一次失敗或你放出去的 bug'), tr('ownership, learning, honesty', '當責、學習、誠實')],
+        [tr('A deadline you almost missed', '一個差點趕不上的期限'), tr('prioritisation, trade-offs, delivering results', '排優先順序、取捨、交付成果')],
+        [tr('Something you improved without being asked', '一件沒人要求你卻主動改善的事'), tr('ownership, bias for action, invent and simplify', '當責、行動導向、創新與簡化')],
+        [tr('Helping a teammate or customer', '幫助隊友或客戶'), tr('collaboration, customer focus, mentoring', '合作、以客戶為中心、指導他人')],
+        [tr('An ambiguous problem', '一個定義不清楚的問題'), tr('dealing with ambiguity, judgement', '處理模糊情境、判斷力')]],
+      followups: [L('Tell me about a time you were wrong about a technical decision.', '講一次你在技術決策上判斷錯誤的經驗。')] }),
+    xcard({ cat: 'behavior', title: L('Worked example: a firmware STAR story', '示範：一個韌體工程師的 STAR 故事'),
+      points: [L('A complete story you can adapt, plus the follow-ups an interviewer is likely to ask.', '一個可以改寫成自己版本的完整故事，以及面試官可能追問的問題。')],
+      steps: [
+        [L('Situation', 'Situation（情境）'), L('Our SSD controller showed silent data corruption on about 1 in 10⁹ writes, only in the 64-drive burn-in rack, three weeks before a customer qualification.', '我們的 SSD 控制器在約 10⁹ 次寫入中出現 1 次無聲資料錯誤，只發生在 64 顆碟的燒機機櫃，而離客戶認證只剩三週。')],
+        [L('Task', 'Task（任務）'), L('I owned the DMA and NAND scheduling firmware, so I took the root-cause investigation and the fix.', '我負責 DMA 與 NAND 排程韌體，所以由我負責找根因並修正。')],
+        [L('Action', 'Action（行動）'), L('I added a per-buffer sequence number and CRC so corruption was detected at the source instead of at the host, which cut reproduction time from days to 2 hours. The pattern was whole 64-byte lines from the previous command, so I suspected cache maintenance. I proved it by switching that buffer to uncached memory: corruption disappeared. The root cause was a missing invalidate on an error-retry path. I fixed it, added a DMA-API-debug style check to our debug builds, and wrote a test that forces the retry path.', '我在每個緩衝加上序號與 CRC，讓錯誤在源頭就被抓到而不是等主機發現，重現時間從幾天縮短到 2 小時。錯誤樣式是整條 64 bytes、來自上一個命令的資料，所以我懷疑是快取維護。我把那塊緩衝改成不快取記憶體，問題消失，證實了猜測。根因是錯誤重試路徑漏了一個 invalidate。我修好它，在 debug 版本加入類似 DMA-API-debug 的檢查，並寫了一個強制走重試路徑的測試。')],
+        [L('Result', 'Result（結果）'), L('Zero corruptions in 2 × 10¹² writes of re-test; qualification passed on schedule. The retry-path test later caught a similar bug in another product line.', '重測 2 × 10¹² 次寫入零錯誤；認證如期通過。那個重試路徑測試後來還在另一條產品線抓到類似的 bug。')],
+        [L('Likely follow-up: what would you do differently?', '可能的追問：你會怎麼做得不一樣？'), L('Add the sequence-number and CRC instrumentation from day one, and review all error paths for cache maintenance, not just the main path. Show what you learned, not only what went well.', '從第一天就加上序號與 CRC 的檢測機制，並檢查所有錯誤路徑的快取維護，而不只是主要路徑。要展現你學到什麼，而不只是做得好的地方。')]],
+      followups: [L('How did you convince the team that the fix was complete?', '你怎麼說服團隊這個修正已經完整？'), L('What did you do when the first hypothesis was wrong?', '第一個假設錯了的時候你怎麼做？')], tryIt: { staff: 'sg' } }),
+    xcard({ cat: 'behavior', title: L('Amazon Leadership Principles, firmware edition', 'Amazon Leadership Principles（韌體工程師版）'),
+      points: [
+        L('Amazon publishes its Leadership Principles and its loops ask most behavioral questions against them. Bar raisers dig until they find the limits of your story.', 'Amazon 公開了它的 Leadership Principles，面試中大多數行為題都對應這些原則。Bar raiser 會一直追問，直到找到你故事的極限。'),
+        L('Map each prepared story to 2–3 principles; have data for every claim.', '把每個準備好的故事對應到 2–3 個原則；每個說法都要有數據。')],
+      table: [[L('Principle', '原則'), L('Firmware-flavoured example', '韌體工程師的例子')],
+        ['Customer Obsession', tr('you changed a power-management default because field data showed customers losing battery', '因為現場數據顯示客戶電池掉很快，你改了電源管理的預設值')],
+        ['Ownership', tr('you fixed a flaky CI test owned by another team because it blocked releases', '你修了別隊負責、會擋住發佈的不穩定 CI 測試')],
+        ['Dive Deep', tr('you traced a corruption bug to a missing cache invalidate on a retry path', '你把資料錯誤追到重試路徑漏掉的快取 invalidate')],
+        ['Bias for Action', tr('you shipped a safe mitigation first, then the full fix', '你先發佈安全的緩解措施，再推出完整修正')],
+        ['Invent and Simplify', tr('you replaced three ad-hoc ring buffers with one tested library', '你用一個經過測試的函式庫取代三個臨時寫的環形緩衝')],
+        ['Insist on the Highest Standards', tr('you blocked a release until the suspend/resume stress test passed', '你在休眠/恢復壓力測試通過前擋下發佈')],
+        ['Have Backbone; Disagree and Commit', tr('you argued with data for polling over interrupts, lost, and then made the chosen design work', '你用數據主張輪詢優於中斷，沒被採納，接著全力讓被選中的設計成功')],
+        ['Deliver Results', tr('you hit a qualification date by cutting scope you could defend', '你刪掉可以說明理由的範圍，準時趕上認證')]],
+      followups: [L('Tell me about a time you disagreed with your manager.', '講一次你和主管意見不同的經驗。')] }),
+    xcard({ cat: 'behavior', title: L('What different companies emphasise (public information)', '各公司行為面試重點（公開資訊）'),
+      points: [
+        L('Based on public descriptions of hiring processes; always check the recruiter\'s prep material for your specific role.', '依公開的招募流程說明整理；請以你應徵職位的招募人員提供的準備資料為準。'),
+        L('Common across all of them: clear communication, owning mistakes, collaborating across hardware / software boundaries, and depth in your own projects.', '共通點：溝通清楚、為錯誤負責、能跨硬體 / 軟體邊界合作，以及對自己專案的深度理解。')],
+      table: [[L('Company', '公司'), L('Publicly described focus', '公開描述的重點')],
+        ['Amazon', tr('Leadership Principles in every interview; a bar raiser in the loop', '每場面試都對應 Leadership Principles；面試中有 bar raiser')],
+        ['Google', tr('structured interviews scored on rubrics; "Googleyness" and leadership; a hiring committee decides', '依評分標準進行的結構化面試；「Googleyness」與領導力；由招聘委員會決定')],
+        ['Meta', tr('behavioral round on impact, conflict, growth and motivation', '行為面試著重影響力、衝突、成長與動機')],
+        ['Apple', tr('team-specific loops; deep questions on your own past work and attention to detail', '依團隊安排面試；深入追問你過去的工作與細節')],
+        ['NVIDIA / AMD / Qualcomm', tr('team-run technical loops; behavior is often woven into project deep-dives', '由團隊主導的技術面試；行為面常融入專案深度討論')]],
+      followups: [L('Why do you want to work on this team specifically?', '為什麼特別想加入這個團隊？')] }),
+    xcard({ cat: 'behavior', title: L('Handling "I don\'t know", and questions to ask', '面對「我不知道」與反問面試官'),
+      points: [
+        L('When you do not know: say so, state what you do know, reason out loud from first principles, and say how you would find out. Guessing confidently is worse than reasoning honestly.', '不知道時：直接說，講你知道的部分，從基本原理出發把推理講出來，並說明你會怎麼查。自信地亂猜比誠實推理更糟。'),
+        L('When stuck in a coding or design question, restate the problem, try a small example, and ask a clarifying question; silence is the worst signal.', '寫程式或設計題卡住時，重述問題、試一個小例子、問一個釐清問題；沉默是最糟的訊號。'),
+        L('Good questions to ask: how is the team\'s work measured, what does the first 6 months look like, how are bugs triaged between HW and SW, what is the on-call / bring-up load, how are design decisions made.', '好的反問題：團隊工作怎麼被衡量、前 6 個月會做什麼、硬體與軟體之間的 bug 怎麼分派、on-call / bring-up 的負擔如何、設計決策怎麼做出來的。'),
+        L('Close with a one-line summary of why you fit, tied to something you learned in the interview.', '最後用一句話總結你為什麼適合，並連結到你在面試中聽到的內容。')],
+      followups: [L('What would you want to have accomplished after one year here?', '進來一年後，你希望完成什麼？')] }),
   ];
 
   /* ---------------- UI ---------------- */
@@ -1252,8 +1661,9 @@ i2c_controller_reinit();`,
       la.toggle(true);
       return;
     }
+    if (t.dvfs) { document.getElementById('dvfsPanel').scrollIntoView({ behavior: 'smooth' }); return; }
     if (t.coh && CF.coherencyThermal) {
-      CF.coherencyThermal.COH.dir = t.coh;
+      if (CF.coherencyThermal.setDir) CF.coherencyThermal.setDir(t.coh); else CF.coherencyThermal.COH.dir = t.coh;
       CF.coherencyThermal.run('none');
       document.getElementById('coherencyPanel').scrollIntoView({ behavior: 'smooth' });
       return;
@@ -1396,7 +1806,8 @@ i2c_controller_reinit();`,
       st.textContent = T(s.n);
     };
     let timer = null;
-    const start = () => { if (!timer) timer = setInterval(() => { i++; draw(); }, 1100); };
+    // stop by itself once the card is removed by a re-render (filter / search)
+    const start = () => { if (!timer) timer = setInterval(() => { if (!cv.isConnected) { stop(); return; } i++; draw(); }, 1100); };
     const stop = () => { clearInterval(timer); timer = null; };
     cb.addEventListener('change', () => { i = 0; draw(); });
     d.addEventListener('toggle', () => (d.open ? start() : stop()));
@@ -1510,10 +1921,83 @@ i2c_controller_reinit();`,
     run();
   }
 
+  /** PID step response on a motor-position plant, with and without anti-windup. */
+  function renderPid(d) {
+    const box = htmlEl('div', { class: 'kb-widget' });
+    const P = { kp: 3, ki: 2, kd: 0.4, umax: 0.8 };
+    const FIELDS = [
+      ['kp', 'Kp', 0, 100, 0.1], ['ki', 'Ki', 0, 100, 0.1], ['kd', 'Kd', 0, 20, 0.01],
+      ['umax', L('output limit ±', '輸出上限 ±'), 0.05, 100, 0.05]];
+    const form = htmlEl('div', { class: 'kb-calc-in' });
+    FIELDS.forEach(([k, label, min, max, step]) => {
+      const l = htmlEl('label', { class: 'la-field' });
+      l.append(htmlEl('span', null, T(label)));
+      const i = htmlEl('input', { type: 'number', min, max, step, inputmode: 'decimal' });
+      i.value = P[k];
+      i.addEventListener('input', () => { const x = parseFloat(i.value); if (isFinite(x)) { P[k] = Math.min(max, Math.max(min, x)); draw(); } });
+      i.addEventListener('change', () => { i.value = P[k]; });
+      l.append(i);
+      form.append(l);
+    });
+    const cv = htmlEl('canvas', { width: 560, height: 220, class: 'kb-canvas wide', 'aria-label': 'PID step response' });
+    const stats = htmlEl('dl', { class: 'extras kb-calc-out kb-pid-out' });
+    box.append(form, cv, stats);
+    d.append(box);
+    const g = cv.getContext('2d');
+    const C = CF.C, U = CF.util;
+    const T_END = 8, DT = 0.001, TAU = 0.4;
+
+    function sim(aw) {
+      let x = 0, v = 0, integ = 0, prev = 0;
+      const ys = [], us = [];
+      let unstable = false;
+      for (let n = 0; n < T_END / DT; n++) {
+        const e = 1 - x;
+        const der = n ? -(x - prev) / DT : 0;
+        prev = x;
+        const uRaw = P.kp * e + P.ki * integ + P.kd * der;
+        const u = Math.max(-P.umax, Math.min(P.umax, uRaw));
+        if (!aw || u === uRaw || (uRaw > P.umax && e < 0) || (uRaw < -P.umax && e > 0)) integ += e * DT;
+        v += DT * (u - v) / TAU;
+        x += DT * v;
+        if (!isFinite(x) || Math.abs(x) > 50) { unstable = true; break; }
+        if (n % 10 === 0) { ys.push(x); us.push(u); }
+      }
+      const peak = Math.max(...ys);
+      let settle = 0;
+      for (let k = ys.length - 1; k >= 0; k--) if (Math.abs(ys[k] - 1) > 0.02) { settle = (k + 1) * DT * 10; break; }
+      return { ys, us, unstable, over: Math.max(0, peak - 1) * 100, settle, final: ys[ys.length - 1] };
+    }
+
+    function draw() {
+      const a = sim(false), b = sim(true);
+      const W = cv.width, H = cv.height, x0 = 36, x1 = W - 10, y0 = 14, y1 = H - 26;
+      const yMax = Math.max(1.2, Math.min(3, Math.max(...a.ys, ...b.ys) * 1.05));
+      const X = (i) => x0 + (i / (T_END / DT / 10)) * (x1 - x0);
+      const Y = (val) => y1 - (val / yMax) * (y1 - y0);
+      g.fillStyle = '#0a0f1d'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = '#16203a'; g.lineWidth = 1;
+      for (let s = 0; s <= T_END; s++) { const px = x0 + s / T_END * (x1 - x0); g.beginPath(); g.moveTo(px, y0); g.lineTo(px, y1); g.stroke(); U.txt(g, `${s}s`, px, H - 10, C.dim, 9.5, 'center'); }
+      [0, 0.5, 1, 1.5, 2, 2.5, 3].filter((t) => t <= yMax).forEach((t) => { g.beginPath(); g.moveTo(x0, Y(t)); g.lineTo(x1, Y(t)); g.stroke(); U.txt(g, t.toFixed(1), x0 - 6, Y(t), C.dim, 9.5, 'right'); });
+      g.strokeStyle = C.dim; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(x0, Y(1)); g.lineTo(x1, Y(1)); g.stroke(); g.setLineDash([]);
+      const line = (arr, col) => { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); arr.forEach((val, i) => { const py = Y(Math.max(-0.2, Math.min(yMax, val))); i ? g.lineTo(X(i), py) : g.moveTo(X(i), py); }); g.stroke(); };
+      line(a.ys, C.red);
+      line(b.ys, C.green);
+      U.txt(g, tr('— no anti-windup', '— 無 anti-windup'), x1 - 230, y0 + 6, C.red, 10.5, 'left', U.MONO);
+      U.txt(g, tr('— clamping anti-windup', '— 條件式積分 anti-windup'), x1 - 230, y0 + 21, C.green, 10.5, 'left', U.MONO);
+      U.txt(g, tr('setpoint', '設定值'), x0 + 4, Y(1) - 7, C.dim, 9.5, 'left');
+      const fmt = (r) => (r.unstable ? tr('unstable', '不穩定') : `${r.over.toFixed(1)} % · ${r.settle.toFixed(2)} s · ${tr('final', '終值')} ${r.final.toFixed(3)}`);
+      stats.replaceChildren(
+        htmlEl('dt', null, tr('no anti-windup: overshoot · 2% settling · final', '無 anti-windup：過衝 · 2% 收斂時間 · 終值')), htmlEl('dd', { class: a.unstable || a.over > 25 ? 'bad' : 'ok' }, fmt(a)),
+        htmlEl('dt', null, tr('with anti-windup', '有 anti-windup')), htmlEl('dd', { class: b.unstable || b.over > 25 ? 'bad' : 'ok' }, fmt(b)));
+    }
+    draw();
+  }
+
   function renderCards() {
     grid.replaceChildren();
     CARDS.filter(matches).forEach((c) => {
-      const d = htmlEl('details', { class: 'kb-card' + (c.steps || c.calc || c.table ? ' kb-rich' : '') });
+      const d = htmlEl('details', { class: 'kb-card' + (c.steps || c.calc || c.table || c.widget ? ' kb-rich' : '') });
       const s = htmlEl('summary');
       const badges = [c.steps ? (c.cat === 'design' ? '🧩' : '🔎') : '', c.calc ? '🧮' : '', c.widget ? '▶' : ''].join('');
       s.append(htmlEl('span', { class: 'kb-tag' }, T(CATS[c.cat])), document.createTextNode(T(c.title) + (badges ? ' ' + badges : '')));
@@ -1523,6 +2007,7 @@ i2c_controller_reinit();`,
       d.append(ul);
       if (c.widget === 'deadlock') renderDeadlock(d);
       if (c.widget === 'reorder') renderReorder(d);
+      if (c.widget === 'pid') renderPid(d);
       if (c.table) renderTable(c, d);
       if (c.steps) renderSteps(c, d);
       if (c.calc) renderCalc(c, d);

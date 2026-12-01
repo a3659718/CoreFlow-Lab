@@ -9,6 +9,28 @@
 
 ![中文介面總覽](docs/screenshots/24-overview-zh.png)
 
+### v1.6 新增：電源、安全、網路虛擬化、控制與訊號處理、行為面試（知識庫共 111 張、17 類）
+- **電源管理（5 張）**：Linux 休眠/恢復逐步拆解、runtime PM 與 autosuspend、CPU 閒置狀態損益平衡試算、MCU 低功耗模式（含「睡眠電流 400 µA」除錯追問）、喚醒來源與「休眠時電池掉很快」追問鏈。
+- **安全（6 張）**：安全開機信任鏈、TrustZone / TEE、韌體記憶體安全漏洞（含錯誤與正確的長度檢查程式）、旁通道與故障注入（常數時間比較）、金鑰/除錯埠/安全更新、「USB 解析器當機」資安事件追問鏈。
+- **網路與虛擬化（5 張）**：Linux 收包路徑與 NAPI（線速封包預算試算）、sk_buff/卸載/零拷貝（XDP、AF_XDP、DPDK、RDMA）、CPU 虛擬化、virtio / VFIO / SR-IOV 對照、「線速 40% 就掉包」追問鏈。
+- **控制與訊號處理（6 張）**：**PID 步階響應小工具**（改 Kp/Ki/Kd 與輸出上限，同時畫出有無 anti-windup 的曲線）、Q 格式定點數試算、FIR/IIR 與一階低通 α 試算、取樣/混疊/ENOB/時脈抖動試算、控制迴路延遲與相位裕度試算、互補濾波與卡爾曼濾波。
+- **行為面試（5 張）**：工程師版 STAR、完整的韌體 STAR 示範故事（逐步展開）、Amazon Leadership Principles 韌體版對照、各公司行為面試重點（依公開資訊）、面對「我不知道」與反問面試官。
+
+**v1.6 除錯（隱藏 bug 修正）**
+- 知識庫死結小工具：切換分類或搜尋後計時器沒有停止，會一直累積（記憶體/CPU 洩漏）。
+- DVFS 引擎：浮點誤差讓每個層級一開頁就誤報「電壓不足」。
+- 架構沙盒：數量或速率設為 0 時顯示「Infinity%」；功耗上限輸入 0 會被改成 1 W。
+- SPI 試算機在所有延遲都是 0 時顯示「Infinity MHz」。
+- `?coh=tx` 深層連結時 RX/TX 按鈕的 aria-pressed 狀態錯誤。
+- 挑戰模式 NVIC 欄位輸入非數字時被當成 0（變成最高優先權）。
+- 中文模式下仍是英文的文字：DVFS 調速器狀態、沙盒的所有診斷訊息與預設組名稱、Staff Lab 狀態標籤、邏輯分析儀摘要、參數警告訊息、PCIe 完成模式按鈕。
+
+![電源管理](docs/screenshots/33-kb-power.png)
+![安全](docs/screenshots/34-kb-security.png)
+![PID 小工具與定點數](docs/screenshots/35-kb-control-pid.png)
+![網路與虛擬化](docs/screenshots/36-kb-netvirt.png)
+![行為面試](docs/screenshots/37-kb-behavior.png)
+
 ### v1.5 新增：大廠技術面試四大類（31 張題卡，知識庫共 84 張）
 - **C 語言手寫題（8 張）**：memmove（處理重疊）、位元操作（附位元試算機：popcount、反轉、位元組交換、2 的次方判斷）、endianness 與可攜的位元組存取、aligned_malloc/free、const/volatile/函式指標宣告、struct padding/packed/bit-field、整數提升與未定義行為陷阱表、鏈結串列與 atoi（含溢位檢查）。每張都有可直接看的 C 程式碼與面試官追問。
 - **並行與記憶體模型（8 張）**：**記憶體順序 litmus 小工具**（Store buffering / Message passing × SC / x86-TSO / ARM 弱序 × 加不加屏障，每次跑 10,000 次看結果分布，直接看到「x86 正常、ARM 壞掉」）、C11 atomic 手寫 spinlock、CAS 與 ABA（追問鏈）、條件變數生產者/消費者、rwlock/seqlock/RCU、false sharing（試算機）、lock-free SPSC 環形緩衝、volatile/atomic/屏障保證對照表。
@@ -332,7 +354,7 @@ python -m http.server 8080
 | `lang` | `zh` / `en` | 介面語言（也可按右上角按鈕） |
 | `tip` | `node.ssd.ctrl` | 開頁就把滑鼠提示釘在某個方塊上 |
 | `boot` | `x86` `arm:dtb` `mcu:vtor` | 開機流程平台（可加 `:故障`），搭配 `settle=1` 直接跑到故障點 |
-| `kb` | `linux` `os` `gpu` `embedded` `design` `debug` `quant` `cprog` `concur` `arch` `bus` `company` | 知識庫預先篩選並展開題卡 |
+| `kb` | `linux` `os` `gpu` `embedded` `design` `debug` `quant` `cprog` `concur` `arch` `bus` `power` `security` `netvirt` `control` `behavior` `company` | 知識庫預先篩選並展開題卡 |
 | `tier` | `mcu` `touch` `hdd` `ssd` `edge` `ai` | 產品層級（舊連結 `storage` 會自動轉成 `ssd` / `hdd`） |
 | `iface` | `ain` `scan` `vcm` `onfi` `c2h` `csi` `canlink` `optical`… | 預設開啟的介面視覺化 |
 | `os` | `linux` | OS 堆疊 |
@@ -367,7 +389,7 @@ CoreFlow-Lab/
 │   ├── sandbox.js
 │   ├── staffLab.js
 │   ├── bootFlow.js             開機流程（x86 UEFI / ARM / Cortex-M）
-│   └── interviewBank.js        面試知識庫（84 張題卡、試算機、死結與記憶體順序小工具）
+│   └── interviewBank.js        面試知識庫（111 張題卡、試算機、死結 / 記憶體順序 / PID 小工具）
 └── docs/screenshots/
 ```
 

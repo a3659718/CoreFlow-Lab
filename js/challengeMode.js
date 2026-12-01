@@ -213,7 +213,8 @@
         const i = htmlEl('input', { type: 'number', min: k.min, max: k.max, step: 1 });
         i.value = S[k.key];
         i.addEventListener('change', () => {
-          const v = clamp(Math.round(parseFloat(i.value) || 0), k.min, k.max);
+          const x = parseFloat(i.value);
+          const v = isFinite(x) ? clamp(Math.round(x), k.min, k.max) : S[k.key];   // keep the previous value on bad input
           i.value = v; S[k.key] = v;
           CF.log(`NVIC: ${k.label} = ${v}`, 'dim');
           CF.refreshAll();

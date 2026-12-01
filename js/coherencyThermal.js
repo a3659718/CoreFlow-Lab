@@ -104,6 +104,12 @@
     noncache: { rx: 'Non-cacheable works in both directions at the cost of every access hitting DRAM.', tx: 'Non-cacheable works in both directions at the cost of every access hitting DRAM.' },
   };
 
+  /** Change DMA direction and keep the RX/TX buttons' aria-pressed in sync (deep links, knowledge base). */
+  function setDir(v) {
+    COH.dir = v;
+    document.querySelectorAll('#coherencyPanel .seg button[data-v]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === v)));
+  }
+
   function run(action) {
     COH.lastAction = action;
     resetMemory();
@@ -196,7 +202,7 @@
     // verdict banner
     if (COH.verdict) {
       const ok = COH.verdict === 'ok';
-      const t = ok ? '✔ DATA COHERENT' : '⚠ DATA CORRUPTION';
+      const t = ok ? tr('✔ DATA COHERENT', '✔ 資料一致') : tr('⚠ DATA CORRUPTION', '⚠ 資料損壞');
       g.font = `700 13px ${MONO}`;
       const tw = g.measureText(t).width + 24;
       g.fillStyle = ok ? '#0b231c' : '#2a0f14'; g.strokeStyle = ok ? C.green : C.red;
@@ -204,7 +210,7 @@
       txt(g, t, W - 12 - tw / 2, 27, ok ? C.green : C.red, 13, 'center', MONO, '700');
       txt(g, COH.verdictText, W - 12, 52, ok ? C.green : C.red, 10, 'right');
     }
-    txt(g, COH.dir === 'rx' ? 'RX: peripheral → DMA → DRAM → CPU' : 'TX: CPU → DRAM → DMA → peripheral', 12, H - 12, C.dim, 10);
+    txt(g, COH.dir === 'rx' ? tr('RX: peripheral → DMA → DRAM → CPU', 'RX：周邊 → DMA → DRAM → CPU') : tr('TX: CPU → DRAM → DMA → peripheral', 'TX：CPU → DRAM → DMA → 周邊'), 12, H - 12, C.dim, 10);
   }
 
   /* =================================================================
@@ -258,7 +264,7 @@
       if (!TH.throttling && was) CF.log(`DVFS: back to target ${target} MHz (${TH.temp.toFixed(1)} °C)`, 'ok');
     }
     const fV = fMax(d, TH.vUser);
-    TH.undervolt = fV < target;
+    TH.undervolt = fV < target * (1 - 1e-9);   // tolerance: (1 - 0.55) / 0.45 is 0.999… in floating point
     TH.actualMHz = Math.min(target, TH.capMHz, fV);
     TH.actualMV = TH.throttling ? Math.min(TH.vUser, Math.max(vReq(d, TH.actualMHz), d.V0 * 0.6)) : TH.vUser;
     S.perfScale = clamp(TH.actualMHz / target, 0.05, 1);
@@ -306,7 +312,7 @@
     g.beginPath(); g.moveTo(cx + Math.cos(la) * (R - 9), cy + Math.sin(la) * (R - 9)); g.lineTo(cx + Math.cos(la) * (R + 9), cy + Math.sin(la) * (R + 9)); g.stroke();
     g.lineWidth = 1;
     txt(g, `${TH.temp.toFixed(1)}°C`, cx, cy - 4, col, 20, 'center', MONO, '700');
-    txt(g, `limit ${TH.limit}°C`, cx, cy + 16, C.dim, 9.5, 'center');
+    txt(g, `${tr('limit', '上限')} ${TH.limit}°C`, cx, cy + 16, C.dim, 9.5, 'center');
     // history: temperature + clock
     const hx = cx + R + 22, hw = W - hx - 10, hy = 12, hh = H - 30;
     if (hw < 60) return;
@@ -324,8 +330,8 @@
       g.stroke();
       g.lineWidth = 1;
     }
-    txt(g, '— temp', hx + 4, hy + hh + 10, col, 9);
-    txt(g, '— clock (% of target)', hx + 56, hy + hh + 10, C.cyan, 9);
+    txt(g, tr('— temp', '— 溫度'), hx + 4, hy + hh + 10, col, 9);
+    txt(g, tr('— clock (% of target)', '— 時脈（目標 %）'), hx + 56, hy + hh + 10, C.cyan, 9);
   }
 
   /* =================================================================
@@ -419,7 +425,7 @@
     };
     const d = dom();
     set('clock', S.params.clockMHz, `${thInputs.clock ? thInputs.clock.min() : ''}–${thInputs.clock ? thInputs.clock.max() : ''}`);
-    set('mv', Math.round(TH.vUser), `nominal ${d.V0}`);
+    set('mv', Math.round(TH.vUser), tr(`nominal ${d.V0}`, `標稱 ${d.V0}`));
     set('limit', TH.limit, '50–125');
     const dl = document.getElementById('thDomain');
     if (dl) dl.textContent = d.name;
@@ -435,7 +441,7 @@
       [tr('P dynamic / leakage', '動態 / 漏電功耗'), `${fmtP(TH.pDyn)} / ${fmtP(TH.pLeak)}`, ''],
       [tr('Total power', '總功耗'), fmtP(total), ''],
       [tr('θ (junction→ambient)', '熱阻 θ（接面→環境）'), `${d.Rth} °C/W · T_amb ${d.Tamb} °C`, ''],
-      [tr('Governor', '調速器'), TH.throttling ? `THROTTLING (${TH.steps} steps)` : TH.undervolt ? 'UNDERVOLT: clock limited by V/f curve' : 'nominal', TH.throttling ? 'bad' : TH.undervolt ? 'warn' : 'ok'],
+      [tr('Governor', '調速器'), TH.throttling ? tr(`THROTTLING (${TH.steps} steps)`, `降頻中（${TH.steps} 階）`) : TH.undervolt ? tr('UNDERVOLT: clock limited by V/f curve', '電壓不足：時脈受 V/f 曲線限制') : tr('nominal', '正常'), TH.throttling ? 'bad' : TH.undervolt ? 'warn' : 'ok'],
     ];
     thRead.replaceChildren();
     for (const [k, v, c] of rows) thRead.append(htmlEl('dt', null, k), htmlEl('dd', { class: c }, v));
@@ -480,7 +486,7 @@
       if (readTimer > 0.25) { readTimer = 0; renderThermalReadout(); applyGlow(); syncThermalInputs(); }
     });
     const q = new URLSearchParams(location.search);
-    if (q.get('coh')) { COH.dir = q.get('coh') === 'tx' ? 'tx' : 'rx'; run(q.get('cohfix') || 'none'); }
+    if (q.get('coh')) { setDir(q.get('coh') === 'tx' ? 'tx' : 'rx'); run(q.get('cohfix') || 'none'); }
     if (q.get('hot')) { const d = dom(); CF.setParams({ clockMHz: CF.PRODUCTS[S.productId].limits.clockMHz[1] }); TH.vUser = Math.round(d.V0 * 1.2); TH.temp = TH.limit + 3; syncThermalInputs(); }
     // ?settle=1 fast-forwards ~30 s of simulation (static screenshots / headless browsers)
     if (q.get('settle')) {
@@ -493,6 +499,6 @@
     }
   }
 
-  CF.coherencyThermal = { COH, TH, run };
+  CF.coherencyThermal = { COH, TH, run, setDir };
   CF.ready(init);   // after the core has booted (all deferred scripts loaded)
 })();

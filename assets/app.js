@@ -1926,12 +1926,12 @@
     if (!isFinite(v)) {
       e.target.value = S.params[key];
       flashField(key);
-      log(`${label}: not a number, kept ${S.params[key]}`, 'warn');
+      log(tr(`${label}: not a number, kept ${S.params[key]}`, `${label}：不是數字，維持 ${S.params[key]}`), 'warn');
       return;
     }
     if (key === 'queueDepth' || key === 'clockMHz') v = Math.round(v);
     const c = clamp(v, lo, hi);
-    if (c !== v) { flashField(key); log(`${label} clamped to ${c} (allowed ${lo}–${hi})`, 'warn'); }
+    if (c !== v) { flashField(key); log(tr(`${label} clamped to ${c} (allowed ${lo}–${hi})`, `${label} 已限制為 ${c}（允許 ${lo}–${hi}）`), 'warn'); }
     e.target.value = c;
     if (c !== S.params[key]) {
       setParams({ [key]: c });
@@ -2067,7 +2067,7 @@
     };
     if (v.kind === 'pcie') {
       const seg = htmlEl('div', { class: 'seg', role: 'group', 'aria-label': 'Completion mode' });
-      [['msix', 'MSI-X'], ['poll', 'Polling'], ['hybrid', 'Hybrid Polling']].forEach(([m, l]) => {
+      [['msix', 'MSI-X'], ['poll', tr('Polling', '輪詢')], ['hybrid', tr('Hybrid Polling', '混合輪詢')]].forEach(([m, l]) => {
         seg.append(htmlEl('button', {
           type: 'button', 'aria-pressed': String(S.completionMode === m),
           onclick: () => { if (S.completionMode !== m) { S.completionMode = m; log(`Completion mode → ${l}`, 'info'); afterToggle(); } },
@@ -2320,7 +2320,7 @@
   function ready(fn) { if (booted) fn(); else readyQueue.push(fn); }
 
   window.CoreFlow = {
-    version: '1.5.0',
+    version: '1.6.0',
     S, PRODUCTS, FAULTS, NAND, HDD, C, calc, CATALOG,
     util: { clamp, rand, randInt, fmtSI, fmtRate, fmtUs, hex, txt, roundRect, wrapLines, htmlEl, svgEl, gauss, smooth, erfc, MONO, SANS, TAU },
     viz: { WaveViz, BusViz, i2cOps, drawHdd, drawNand },
