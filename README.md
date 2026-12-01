@@ -9,6 +9,18 @@
 
 ![中文介面總覽](docs/screenshots/24-overview-zh.png)
 
+### v1.4 新增：面試知識庫擴充到 53 張題卡（8 類，全部中英雙語）
+- **作業系統核心觀念（11 張）**：行程/執行緒、系統呼叫路徑、死結四條件與預防、同步原語（mutex/semaphore/spinlock/condvar/RCU）、IPC、分頁置換（LRU/Clock/工作集）、fork + COW、檔案系統與日誌、排程（CFS/EEVDF/RT）、虛擬記憶體與 TLB、中斷上下半部。附 **死結互動小工具**：兩條執行緒搶兩把鎖，勾選「固定上鎖順序」即可看到死結消失。
+- **底層系統設計（4 題逐步示範解答）**：高速 ADC 送進 Linux、斷電不掉資料的 flash 日誌、可回滾的 A/B OTA、2 GB/s FPGA 擷取送進 Linux。依「需求 → 數字 → 資料路徑 → 中斷/並行 → 失效模式 → 可觀測性 → 取捨」一步步展開，每題附 **可直接改數字的試算機**（頻寬、緩衝、中斷率、hold-up 能量、OTA 時間…）。
+- **除錯深度題（5 題追問鏈）**：模擬面試官一路追問「先看什麼 → 看到 X 下一步 → 根因 → 修法 → 怎麼防止再發生」，按「下一步」逐層揭露。
+- **量化與架構取捨（8 張）**：必背數量級、Little's law 與 M/M/1 排隊、緩衝大小/中斷率/CPU 預算、Amdahl 平行擴展、功耗與電池壽命、all-reduce 通訊估算、架構取捨對照表（中斷 vs 輪詢、DMA vs PIO、RTOS vs Linux…）、怎麼講取捨與量化成果；附試算機。
+- 每張卡都可「在模擬器裡試試看」直接跳到對應的層級/介面/故障畫面；`?kb=os|design|debug|quant` 可直接開啟分類。
+
+![作業系統 + 死結小工具](docs/screenshots/25-kb-os-deadlock.png)
+![底層系統設計逐步解答 + 試算機](docs/screenshots/26-kb-system-design.png)
+![除錯追問鏈](docs/screenshots/27-kb-debug-chain.png)
+![量化與取捨試算機](docs/screenshots/28-kb-quant.png)
+
 ### v1.3 新增
 - **中英介面切換**：右上角 `EN / 中文`，選擇會記住；故障題、視覺化說明、指標、模組介面全部有中文。
 - **滑鼠提示**：滑鼠停在任何方塊、匯流排、指標、參數、OS 堆疊層或 IRQ 路徑上，會跳出小方框說明「這是什麼、做什麼用」（約 110 個名詞，中英對照）。
@@ -308,7 +320,7 @@ python -m http.server 8080
 | `lang` | `zh` / `en` | 介面語言（也可按右上角按鈕） |
 | `tip` | `node.ssd.ctrl` | 開頁就把滑鼠提示釘在某個方塊上 |
 | `boot` | `x86` `arm:dtb` `mcu:vtor` | 開機流程平台（可加 `:故障`），搭配 `settle=1` 直接跑到故障點 |
-| `kb` | `linux` `gpu` `company` | 知識庫預先篩選並展開題卡 |
+| `kb` | `linux` `os` `gpu` `embedded` `design` `debug` `quant` `company` | 知識庫預先篩選並展開題卡 |
 | `tier` | `mcu` `touch` `hdd` `ssd` `edge` `ai` | 產品層級（舊連結 `storage` 會自動轉成 `ssd` / `hdd`） |
 | `iface` | `ain` `scan` `vcm` `onfi` `c2h` `csi` `canlink` `optical`… | 預設開啟的介面視覺化 |
 | `os` | `linux` | OS 堆疊 |
@@ -343,7 +355,7 @@ CoreFlow-Lab/
 │   ├── sandbox.js
 │   ├── staffLab.js
 │   ├── bootFlow.js             開機流程（x86 UEFI / ARM / Cortex-M）
-│   └── interviewBank.js        面試知識庫
+│   └── interviewBank.js        面試知識庫（53 張題卡、試算機、死結小工具）
 └── docs/screenshots/
 ```
 
