@@ -495,3 +495,7 @@ a.btn { text-decoration: none; color: var(--text); display: inline-flex; align-i
 .kb-canvas { width: 100%; max-width: 420px; height: auto; border: 1px solid #141e36; border-radius: 6px; }
 @media (max-width: 900px) { .kb-card.kb-rich[open] { grid-column: auto; } }
 .kb-steps ul.kb-design-steps { list-style: none; padding-left: 0; }
+
+/* v1.5: memory-ordering litmus widget */
+.kb-canvas.wide { max-width: 560px; }
+.kb-reorder-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }

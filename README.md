@@ -9,7 +9,19 @@
 
 ![中文介面總覽](docs/screenshots/24-overview-zh.png)
 
-### v1.4 新增：面試知識庫擴充到 53 張題卡（8 類，全部中英雙語）
+### v1.5 新增：大廠技術面試四大類（31 張題卡，知識庫共 84 張）
+- **C 語言手寫題（8 張）**：memmove（處理重疊）、位元操作（附位元試算機：popcount、反轉、位元組交換、2 的次方判斷）、endianness 與可攜的位元組存取、aligned_malloc/free、const/volatile/函式指標宣告、struct padding/packed/bit-field、整數提升與未定義行為陷阱表、鏈結串列與 atoi（含溢位檢查）。每張都有可直接看的 C 程式碼與面試官追問。
+- **並行與記憶體模型（8 張）**：**記憶體順序 litmus 小工具**（Store buffering / Message passing × SC / x86-TSO / ARM 弱序 × 加不加屏障，每次跑 10,000 次看結果分布，直接看到「x86 正常、ARM 壞掉」）、C11 atomic 手寫 spinlock、CAS 與 ABA（追問鏈）、條件變數生產者/消費者、rwlock/seqlock/RCU、false sharing（試算機）、lock-free SPSC 環形緩衝、volatile/atomic/屏障保證對照表。
+- **計算機架構（8 張）**：管線 hazard 與 CPI 試算、分支預測與無分支寫法、亂序/超純量/推測執行（Spectre）、快取 tag/index/offset 位址拆解試算、AMAT 多層快取試算、TLB reach 與 huge page 試算、迴圈順序與區域性、MESI 與 DMA 一致性。
+- **匯流排協定實務（7 張）**：I2C 上拉電阻試算 + 匯流排救援程式、SPI 四種模式與最高讀取時脈試算、UART 鮑率誤差試算（含小數除數）、CAN 匯流排負載試算與錯誤狀態、USB 列舉深度追問、PCIe TLP 效率試算、「I2C 感測器偶爾 NAK」除錯追問鏈。
+- 「在模擬器裡試試看」新增可直接打開 **邏輯分析儀**（SPI 模式錯誤 / I2C 解碼）與 **快取一致性實驗**；`?kb=cprog|concur|arch|bus` 可直接開啟分類。
+
+![記憶體順序 litmus 小工具](docs/screenshots/29-kb-memory-ordering.png)
+![C 語言手寫題](docs/screenshots/30-kb-c-coding.png)
+![計算機架構試算](docs/screenshots/31-kb-architecture.png)
+![匯流排協定實務](docs/screenshots/32-kb-bus.png)
+
+### v1.4 新增：作業系統、系統設計、除錯追問、量化取捨（知識庫擴充到 53 張）
 - **作業系統核心觀念（11 張）**：行程/執行緒、系統呼叫路徑、死結四條件與預防、同步原語（mutex/semaphore/spinlock/condvar/RCU）、IPC、分頁置換（LRU/Clock/工作集）、fork + COW、檔案系統與日誌、排程（CFS/EEVDF/RT）、虛擬記憶體與 TLB、中斷上下半部。附 **死結互動小工具**：兩條執行緒搶兩把鎖，勾選「固定上鎖順序」即可看到死結消失。
 - **底層系統設計（4 題逐步示範解答）**：高速 ADC 送進 Linux、斷電不掉資料的 flash 日誌、可回滾的 A/B OTA、2 GB/s FPGA 擷取送進 Linux。依「需求 → 數字 → 資料路徑 → 中斷/並行 → 失效模式 → 可觀測性 → 取捨」一步步展開，每題附 **可直接改數字的試算機**（頻寬、緩衝、中斷率、hold-up 能量、OTA 時間…）。
 - **除錯深度題（5 題追問鏈）**：模擬面試官一路追問「先看什麼 → 看到 X 下一步 → 根因 → 修法 → 怎麼防止再發生」，按「下一步」逐層揭露。
@@ -320,7 +332,7 @@ python -m http.server 8080
 | `lang` | `zh` / `en` | 介面語言（也可按右上角按鈕） |
 | `tip` | `node.ssd.ctrl` | 開頁就把滑鼠提示釘在某個方塊上 |
 | `boot` | `x86` `arm:dtb` `mcu:vtor` | 開機流程平台（可加 `:故障`），搭配 `settle=1` 直接跑到故障點 |
-| `kb` | `linux` `os` `gpu` `embedded` `design` `debug` `quant` `company` | 知識庫預先篩選並展開題卡 |
+| `kb` | `linux` `os` `gpu` `embedded` `design` `debug` `quant` `cprog` `concur` `arch` `bus` `company` | 知識庫預先篩選並展開題卡 |
 | `tier` | `mcu` `touch` `hdd` `ssd` `edge` `ai` | 產品層級（舊連結 `storage` 會自動轉成 `ssd` / `hdd`） |
 | `iface` | `ain` `scan` `vcm` `onfi` `c2h` `csi` `canlink` `optical`… | 預設開啟的介面視覺化 |
 | `os` | `linux` | OS 堆疊 |
@@ -355,7 +367,7 @@ CoreFlow-Lab/
 │   ├── sandbox.js
 │   ├── staffLab.js
 │   ├── bootFlow.js             開機流程（x86 UEFI / ARM / Cortex-M）
-│   └── interviewBank.js        面試知識庫（53 張題卡、試算機、死結小工具）
+│   └── interviewBank.js        面試知識庫（84 張題卡、試算機、死結與記憶體順序小工具）
 └── docs/screenshots/
 ```
 

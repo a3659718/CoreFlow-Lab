@@ -28,6 +28,10 @@
     design: L('Low-level system design', '底層系統設計'),
     debug: L('Debugging deep-dives', '除錯深度題'),
     quant: L('Quantification & trade-offs', '量化與架構取捨'),
+    cprog: L('C coding drills', 'C 語言手寫題'),
+    concur: L('Concurrency & memory model', '並行與記憶體模型'),
+    arch: L('Computer architecture', '計算機架構'),
+    bus: L('Bus protocols in practice', '匯流排協定實務'),
     company: L('How top companies interview', '頂尖大廠怎麼考'),
   };
 
@@ -552,6 +556,685 @@
         L('Mention what you measured to find the problem (profiling, tracing, scope) and what you ruled out.', '說明你量了什麼才找到問題（profiling、tracing、示波器），以及排除了哪些可能。'),
         L('Staff level: include cost/BOM, schedule risk, team impact and how you validated the decision.', 'Staff 級：還要講成本/BOM、時程風險、對團隊的影響，以及你怎麼驗證這個決定。')],
       followups: [L('Tell me about a performance problem you solved. What were the numbers before and after?', '講一個你解決過的效能問題，前後數字是多少？')] }),
+    /* ---------------- C coding drills (whiteboard / live coding) ---------------- */
+    xcard({ cat: 'cprog', title: L('Implement memmove (overlap-safe memcpy)', '手寫 memmove（可處理重疊的 memcpy）'),
+      points: [
+        L('memcpy has undefined behaviour when the regions overlap; memmove must copy backward when dst lies inside [src, src + n).', 'memcpy 遇到重疊區域是未定義行為；memmove 在 dst 落在 [src, src + n) 內時必須從後往前複製。'),
+        L('Say the edge cases out loud: n == 0, dst == src, NULL with n == 0, odd lengths, unaligned pointers.', '把邊界條件講出來：n == 0、dst == src、n == 0 時傳 NULL、奇數長度、未對齊指標。'),
+        L('Optimisation follow-up: copy bytes until dst is word-aligned, then words (or SIMD), then the tail; with restrict the compiler may vectorise.', '優化追問：先逐 byte 複製到 dst 對齊，再一次搬一個 word（或 SIMD），最後處理尾巴；加 restrict 讓編譯器可向量化。'),
+        L('Strictly, comparing pointers into different objects is undefined; production code casts to uintptr_t.', '嚴格來說，比較指向不同物件的指標是未定義的；正式程式會轉成 uintptr_t 比較。')],
+      code: `void *my_memmove(void *dst, const void *src, size_t n)
+{
+    unsigned char *d = dst;
+    const unsigned char *s = src;
+
+    if (d == s || n == 0)
+        return dst;
+    if (d < s || d >= s + n) {        /* no harmful overlap: copy forward */
+        while (n--)
+            *d++ = *s++;
+    } else {                          /* dst inside src: copy backward */
+        d += n;
+        s += n;
+        while (n--)
+            *--d = *--s;
+    }
+    return dst;
+}`,
+      followups: [L('Make it copy 4 bytes at a time. What happens on a Cortex-M0 if a pointer is unaligned?', '改成一次搬 4 bytes。指標沒對齊時在 Cortex-M0 會發生什麼事？'), L('How would you test it?', '你會怎麼測試它？')] }),
+    xcard({ cat: 'cprog', title: L('Bit manipulation drills', '位元操作基本功'),
+      points: [
+        L('Set / clear / toggle / test a bit with |=, &= ~, ^=, &; always use unsigned types (1u << n) so shifts never hit the sign bit.', '設定 / 清除 / 反轉 / 測試位元用 |=、&= ~、^=、&；一律用無號型別（1u << n），避免移位碰到符號位元。'),
+        L('x & (x − 1) clears the lowest set bit (Kernighan popcount, power-of-two test); x & −x isolates it.', 'x & (x − 1) 清掉最低的 1（Kernighan popcount、判斷 2 的次方）；x & −x 取出最低的 1。'),
+        L('Reverse bits / swap bytes with divide-and-conquer masks: O(log n) steps, no loop per bit.', '反轉位元 / 交換位元組用分治遮罩：O(log n) 步，不用逐位元迴圈。'),
+        L('Read-modify-write of a shared register is not atomic: an ISR between the read and the write loses its update (use bit-band, SET/CLR registers or disable IRQs).', '共用暫存器的讀-改-寫不是 atomic：讀和寫之間若進中斷，ISR 的修改會被蓋掉（用 bit-band、SET/CLR 暫存器或關中斷）。')],
+      calc: { inputs: [
+        { k: 'v', label: L('value (decimal)', '數值（十進位）'), v: 2952790016, min: 0, max: 4294967295, step: 1 },
+        { k: 'n', label: L('bit n', '第 n 位元'), v: 3, min: 0, max: 31, step: 1 }],
+        out: (v) => {
+          const x = Math.floor(v.v) >>> 0, n = Math.floor(v.n);
+          let c = 0, y = x; while (y) { y = (y & (y - 1)) >>> 0; c++; }
+          let r = x;
+          r = ((r >>> 16) | (r << 16)) >>> 0;
+          r = (((r >>> 8) & 0x00FF00FF) | ((r & 0x00FF00FF) << 8)) >>> 0;
+          r = (((r >>> 4) & 0x0F0F0F0F) | ((r & 0x0F0F0F0F) << 4)) >>> 0;
+          r = (((r >>> 2) & 0x33333333) | ((r & 0x33333333) << 2)) >>> 0;
+          r = (((r >>> 1) & 0x55555555) | ((r & 0x55555555) << 1)) >>> 0;
+          const sw = (((x >>> 24) | ((x >>> 8) & 0xFF00) | ((x << 8) & 0xFF0000) | (x << 24)) >>> 0);
+          const h = (z) => '0x' + z.toString(16).toUpperCase().padStart(8, '0');
+          const low = (x & -x) >>> 0;
+          return [[L('hex', '十六進位'), h(x)], [L('binary', '二進位'), x.toString(2).padStart(32, '0').replace(/(.{4})(?=.)/g, '$1_')],
+            [L('popcount', '1 的個數'), String(c)], [L('power of two?', '是 2 的次方？'), x && !(x & (x - 1)) ? tr('yes', '是') : tr('no', '否')],
+            [L('lowest set bit (x & −x)', '最低的 1（x & −x）'), x ? `${h(low)} (bit ${Math.log2(low)})` : '-'],
+            [L('bits reversed', '位元反轉'), h(r)], [L('bytes swapped', '位元組交換'), h(sw)],
+            [L('set bit n / clear bit n', '設定 / 清除第 n 位元'), `${h((x | (1 << n)) >>> 0)} / ${h((x & ~(1 << n)) >>> 0)}`]];
+        } },
+      code: `#define BIT(n)           (1u << (n))
+#define SET_BIT(x, n)    ((x) |=  BIT(n))
+#define CLR_BIT(x, n)    ((x) &= ~BIT(n))
+#define TOGGLE_BIT(x, n) ((x) ^=  BIT(n))
+#define IS_POW2(x)       ((x) && !((x) & ((x) - 1)))
+
+unsigned popcount(uint32_t x)        /* one iteration per set bit */
+{
+    unsigned c = 0;
+    while (x) { x &= x - 1; c++; }
+    return c;
+}
+
+uint32_t reverse_bits(uint32_t x)    /* swap halves, then smaller groups */
+{
+    x = (x >> 16) | (x << 16);
+    x = ((x >> 8) & 0x00FF00FFu) | ((x & 0x00FF00FFu) << 8);
+    x = ((x >> 4) & 0x0F0F0F0Fu) | ((x & 0x0F0F0F0Fu) << 4);
+    x = ((x >> 2) & 0x33333333u) | ((x & 0x33333333u) << 2);
+    x = ((x >> 1) & 0x55555555u) | ((x & 0x55555555u) << 1);
+    return x;
+}`,
+      followups: [L('Extract bits [11:4] of a register and write a new value into that field without touching the rest.', '取出暫存器的 [11:4] 欄位，並在不動其他位元的情況下寫入新值。'), L('Count set bits in O(1) without a loop or table.', '不用迴圈也不用查表，O(1) 數出 1 的個數。')] }),
+    xcard({ cat: 'cprog', title: L('Endianness and portable byte access', 'Endianness 與可攜的位元組存取'),
+      points: [
+        L('Little-endian stores the least significant byte first (x86, most ARM, PCIe, USB); network byte order is big-endian.', 'Little-endian 先存最低位元組（x86、多數 ARM、PCIe、USB）；網路位元組順序是 big-endian。'),
+        L('*(uint32_t *)buf is a bug twice: unaligned access (fault on Cortex-M0, slow elsewhere) and a strict-aliasing violation.', '*(uint32_t *)buf 錯兩次：未對齊存取（Cortex-M0 直接 fault，其他平台變慢），以及違反 strict aliasing。'),
+        L('Assemble values from bytes with shifts (works on any host) or memcpy into a local; use htonl / be32_to_cpu / le16_to_cpu in drivers.', '用移位把 byte 組成數值（任何主機都對），或 memcpy 到區域變數；驅動裡用 htonl / be32_to_cpu / le16_to_cpu。'),
+        L('Never send a C struct over a wire or store it in flash raw: padding, endianness and bit-field order are compiler-dependent.', '不要把 C struct 原樣送上傳輸線或存進 flash：padding、endianness、bit-field 順序都依編譯器而定。')],
+      code: `static inline uint32_t get_le32(const uint8_t *p)   /* any host, any alignment */
+{
+    return (uint32_t)p[0]       | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static inline uint32_t bswap32(uint32_t x)
+{
+    return (x >> 24) | ((x >> 8) & 0x0000FF00u) |
+           ((x << 8) & 0x00FF0000u) | (x << 24);
+}
+
+int is_little_endian(void)
+{
+    const uint16_t v = 1;
+    return *(const uint8_t *)&v;     /* char access may alias anything */
+}`,
+      followups: [L('A sensor returns a 12-bit big-endian value left-justified in 2 bytes. Write the conversion.', '感測器回傳 2 bytes、靠左對齊的 12-bit big-endian 數值，寫出轉換程式。')] }),
+    xcard({ cat: 'cprog', title: L('aligned_malloc / aligned_free', '手寫 aligned_malloc / aligned_free'),
+      points: [
+        L('Over-allocate by align − 1 + sizeof(void *), round the address up, and store the original pointer just below the returned block.', '多配置 align − 1 + sizeof(void *)，把位址往上對齊，並把原始指標存在回傳區塊的正下方。'),
+        L('Round up: (p + a − 1) & ~(a − 1), valid only when a is a power of two: check it.', '往上對齊：(p + a − 1) & ~(a − 1)，只在 a 是 2 的次方時成立，記得檢查。'),
+        L('Why it matters: DMA buffers must not share a cache line with other data; SIMD needs 16/32/64-byte alignment.', '為什麼重要：DMA 緩衝不能和其他資料共用 cache line；SIMD 需要 16/32/64 bytes 對齊。'),
+        L('In real code: C11 aligned_alloc, posix_memalign, kmalloc (ARCH_DMA_MINALIGN) or dma_alloc_coherent.', '實務上：C11 aligned_alloc、posix_memalign、kmalloc（ARCH_DMA_MINALIGN）或 dma_alloc_coherent。')],
+      code: `void *aligned_malloc(size_t size, size_t align)
+{
+    if (align == 0 || (align & (align - 1)))          /* power of two only */
+        return NULL;
+    if (size > SIZE_MAX - align - sizeof(void *))     /* overflow guard */
+        return NULL;
+    void *raw = malloc(size + align - 1 + sizeof(void *));
+    if (!raw)
+        return NULL;
+    uintptr_t p = ((uintptr_t)raw + sizeof(void *) + align - 1)
+                  & ~(uintptr_t)(align - 1);
+    ((void **)p)[-1] = raw;                           /* stash original */
+    return (void *)p;
+}
+
+void aligned_free(void *p)
+{
+    if (p)
+        free(((void **)p)[-1]);
+}`,
+      followups: [L('Implement aligned_realloc.', '實作 aligned_realloc。'), L('Design a fixed-size block allocator for an RTOS with O(1) alloc and free.', '為 RTOS 設計一個 O(1) 配置與釋放的固定大小區塊配置器。')] }),
+    xcard({ cat: 'cprog', title: L('Reading declarations: const, volatile, function pointers', '讀懂宣告：const、volatile、函式指標'),
+      points: [
+        L('Read right-to-left from the name (or the clockwise/spiral rule); const applies to what is on its left, or its right if nothing is on the left.', '從名稱開始由右往左讀（或順時針/螺旋規則）；const 修飾它左邊的東西，左邊沒東西時修飾右邊。'),
+        L('volatile forces every access to be emitted in program order relative to other volatile accesses. It gives no atomicity, no CPU ordering and no cache coherence with DMA.', 'volatile 強制每次存取都真的發生，且與其他 volatile 存取保持程式順序；它不保證 atomic、不保證 CPU 間順序、也不處理 DMA 快取一致性。'),
+        L('Use typedefs for function pointers: interviewers check that you can write a callback table and a vector table.', '函式指標請用 typedef：面試官會看你能不能寫出 callback 表與中斷向量表。')],
+      table: [[L('Declaration', '宣告'), L('Meaning', '意義')],
+        ['const int *p', tr('pointer to const int: *p is read-only, p can move', '指向 const int 的指標：*p 唯讀，p 可移動')],
+        ['int *const p', tr('const pointer to int: p fixed, *p writable', 'const 指標：p 固定，*p 可寫')],
+        ['const volatile uint32_t *sr', tr('read-only status register that hardware changes', '硬體會變動、軟體唯讀的狀態暫存器')],
+        ['uint32_t *volatile p', tr('the pointer itself is changed by an ISR', '指標本身會被 ISR 修改')],
+        ['int (*fp)(int)', tr('pointer to function taking int, returning int', '指向「參數 int、回傳 int」函式的指標')],
+        ['int *fp(int)', tr('function returning int *', '回傳 int * 的函式')],
+        ['int (*a)[10]', tr('pointer to an array of 10 ints', '指向 10 個 int 陣列的指標')],
+        ['int *a[10]', tr('array of 10 pointers to int', '10 個 int 指標的陣列')],
+        ['void (*signal(int, void (*)(int)))(int)', tr('function returning a pointer to a handler', '回傳 handler 指標的函式')]],
+      code: `#define REG32(addr)  (*(volatile uint32_t *)(addr))
+#define UART0_DR     REG32(0x4000C000u)
+#define UART0_FR     REG32(0x4000C018u)
+
+typedef void (*irq_handler_t)(void);
+__attribute__((section(".isr_vector")))
+const irq_handler_t vector_table[] = {
+    (irq_handler_t)&_estack,   /* initial SP */
+    reset_handler,
+    nmi_handler,
+    hardfault_handler,
+};`,
+      followups: [L('Is "volatile int counter; counter++;" safe between an ISR and main? Why not?', '「volatile int counter; counter++;」在 ISR 與 main 之間安全嗎？為什麼不？'), L('Can a variable be both const and volatile? Give an example.', '變數可以同時是 const 和 volatile 嗎？舉例。')] }),
+    xcard({ cat: 'cprog', title: L('Struct padding, packing and bit-fields', 'Struct 的 padding、packed 與 bit-field'),
+      points: [
+        L('Each member is aligned to its natural size; the struct is aligned to its largest member and padded at the end so arrays stay aligned.', '每個成員對齊到自己的大小；struct 對齊到最大成員，並在尾端補齊，讓陣列中的每個元素都對齊。'),
+        L('Order members largest-first to remove padding; check with sizeof and offsetof, enforce with _Static_assert.', '成員由大到小排列可去掉 padding；用 sizeof、offsetof 檢查，用 _Static_assert 強制。'),
+        L('packed removes padding but makes members unaligned: slower or faulting access, and taking &s.member gives an unaligned pointer.', 'packed 去掉 padding，但成員會未對齊：存取變慢或 fault，取 &s.member 會得到未對齊的指標。'),
+        L('Bit-field order, signedness and padding are implementation-defined: do not map registers or wire formats with them across compilers.', 'Bit-field 的順序、正負號與 padding 都由實作決定：不要跨編譯器拿它對應暫存器或傳輸格式。')],
+      code: `struct a { char c; int i; char d; };   /* 12 B: 1 + 3 pad + 4 + 1 + 3 pad */
+struct b { int i; char c; char d; };   /*  8 B: largest first, 2 pad at end */
+struct __attribute__((packed)) p {
+    char c;
+    int  i;                            /*  5 B, i is unaligned */
+};
+
+_Static_assert(sizeof(struct b) == 8, "layout changed");
+_Static_assert(offsetof(struct a, i) == 4, "unexpected padding");`,
+      followups: [L('What is sizeof(struct { char a; double b; char c; }) on x86-64? On 32-bit ARM?', 'sizeof(struct { char a; double b; char c; }) 在 x86-64 是多少？在 32-bit ARM 呢？'), L('How do you define a register map safely?', '要怎麼安全地定義暫存器映射？')] }),
+    xcard({ cat: 'cprog', title: L('Integer promotion & undefined-behaviour traps', '整數提升與未定義行為陷阱'),
+      points: [
+        L('Types narrower than int are promoted to int before arithmetic; mixing signed and unsigned converts the signed operand to unsigned.', '比 int 窄的型別運算前會先提升成 int；有號與無號混用時，有號那邊會被轉成無號。'),
+        L('Signed overflow, oversized shifts, unsequenced modifications and type-punned pointers are undefined: the optimiser may delete your checks.', '有號溢位、過大的移位、未定序的修改、型別雙關指標都是未定義行為：最佳化器可能直接刪掉你的檢查。'),
+        L('Tools: -Wall -Wextra -Wconversion, -fsanitize=undefined,address, static analysers, MISRA C for safety code.', '工具：-Wall -Wextra -Wconversion、-fsanitize=undefined,address、靜態分析、安全相關程式用 MISRA C。')],
+      table: [[L('Expression', '運算式'), L('Result', '結果'), L('Why', '原因')],
+        ['int i = -1; unsigned u = 1; i < u', 'false', tr('-1 is converted to UINT_MAX', '-1 被轉成 UINT_MAX')],
+        ['uint8_t a = 200, b = 100; a + b', tr('300 (int)', '300（int）'), tr('promoted to int before the add', '相加前先提升成 int')],
+        ['uint8_t x = 0x80; x << 24', tr('UB with 32-bit int', '32-bit int 下是 UB'), tr('promoted to signed int, shifts into the sign bit', '提升成有號 int，移進符號位元')],
+        ['1 << 32', 'UB', tr('shift count ≥ width', '移位數 ≥ 位元寬度')],
+        ['INT_MAX + 1', 'UB', tr('signed overflow; compiler assumes it never happens', '有號溢位；編譯器假設它不會發生')],
+        ['i = i++ + 1', 'UB', tr('unsequenced modification of i', 'i 被未定序地修改')],
+        ['*(float *)&u', 'UB', tr('strict aliasing: use memcpy or a union', 'strict aliasing：改用 memcpy 或 union')],
+        ['sizeof(arr) for param int arr[]', 'sizeof(int *)', tr('array parameters decay to pointers', '陣列參數會退化成指標')],
+        ['char c = 0xFF; c == 0xFF', tr('implementation-defined', '依實作而定'), tr('false where plain char is signed (x86)', 'char 為有號的平台（x86）結果是 false')],
+        ['(int32_t)(now - deadline) >= 0', tr('correct', '正確'), tr('wrap-safe timer comparison on uint32_t ticks', 'uint32_t tick 溢位也正確的計時比較')]],
+      followups: [L('Why can "if (x + 1 < x)" disappear at -O2?', '為什麼「if (x + 1 < x)」在 -O2 會被刪掉？'), L('A 32-bit millisecond tick wraps after how long? Write a wrap-safe timeout check.', '32-bit 毫秒 tick 多久會溢位？寫一個溢位也正確的逾時檢查。')] }),
+    xcard({ cat: 'cprog', title: L('Linked lists & parsing under interview pressure', '面試現場常寫：鏈結串列與字串解析'),
+      points: [
+        L('Ask first: input range, error handling, memory ownership, can I use the standard library? Then write tests out loud: empty, one node, overflow, garbage.', '先問清楚：輸入範圍、錯誤處理、記憶體歸屬、能不能用標準函式庫？然後口頭列出測試：空的、單一節點、溢位、垃圾字元。'),
+        L('Classics: reverse a list, detect a cycle (Floyd), find the middle, merge two sorted lists, remove the n-th from the end.', '經典題：反轉串列、偵測循環（Floyd）、找中點、合併兩個已排序串列、刪除倒數第 n 個。'),
+        L('Kernel style: intrusive list_head + container_of(ptr, type, member) avoids extra allocations.', 'Kernel 寫法：侵入式 list_head + container_of(ptr, type, member)，不必額外配置記憶體。')],
+      code: `struct node { int val; struct node *next; };
+
+struct node *reverse(struct node *head)
+{
+    struct node *prev = NULL;
+    while (head) {
+        struct node *next = head->next;
+        head->next = prev;
+        prev = head;
+        head = next;
+    }
+    return prev;
+}
+
+/* atoi with error reporting: returns 0 on success, -1 on bad input */
+int parse_int(const char *s, int *out)
+{
+    long long v = 0;
+    int neg = 0;
+    if (!s || !out) return -1;
+    while (*s == ' ') s++;
+    if (*s == '+' || *s == '-') neg = (*s++ == '-');
+    if (*s < '0' || *s > '9') return -1;
+    while (*s >= '0' && *s <= '9') {
+        v = v * 10 + (*s++ - '0');
+        if (v > (long long)INT_MAX + 1) return -1;    /* overflow */
+    }
+    if (*s != '\\0') return -1;                       /* trailing garbage */
+    if (!neg && v > INT_MAX) return -1;
+    *out = (int)(neg ? -v : v);
+    return 0;
+}`,
+      followups: [L('Detect a cycle in O(1) extra memory and return where it starts.', '用 O(1) 額外記憶體偵測循環，並回傳循環起點。'), L('Implement container_of and explain why it works.', '實作 container_of 並解釋它為什麼可行。')] }),
+
+    /* ---------------- concurrency & memory model ---------------- */
+    xcard({ cat: 'concur', title: L('Memory ordering: SC vs x86-TSO vs ARM (litmus tests)', '記憶體順序：SC vs x86-TSO vs ARM（litmus 測試）'),
+      points: [
+        L('CPUs reorder memory operations to hide latency: store buffers delay stores, out-of-order cores issue loads early.', 'CPU 會重排記憶體操作來隱藏延遲：store buffer 會延後寫入，亂序核心會提早發出讀取。'),
+        L('x86-TSO only lets a later load pass an earlier store (to a different address). ARMv8 and RISC-V allow almost any reordering unless you use barriers or acquire/release.', 'x86-TSO 只允許後面的讀取越過前面的寫入（不同位址）。ARMv8 與 RISC-V 幾乎允許任何重排，除非用屏障或 acquire/release。'),
+        L('Code that "works on x86" can break on ARM: message passing without barriers is the classic bug. The compiler reorders too, so use atomics, not plain variables.', '在 x86 上「能跑」的程式到 ARM 可能壞掉：沒加屏障的 message passing 是經典 bug。編譯器也會重排，所以要用 atomic，不能用一般變數。'),
+        L('Run the widget: pick a test and a model and see which outcomes appear over 10,000 random runs.', '操作小工具：選測試和模型，看 10,000 次隨機執行中出現哪些結果。')],
+      widget: 'reorder',
+      table: [[L('Reordering', '重排類型'), 'SC', 'x86-TSO', 'ARMv8 / RISC-V'],
+        ['Load → Load', tr('no', '不允許'), tr('no', '不允許'), tr('yes', '允許')],
+        ['Load → Store', tr('no', '不允許'), tr('no', '不允許'), tr('yes', '允許')],
+        ['Store → Store', tr('no', '不允許'), tr('no', '不允許'), tr('yes', '允許')],
+        ['Store → Load', tr('no', '不允許'), tr('yes (store buffer)', '允許（store buffer）'), tr('yes', '允許')],
+        [tr('Full barrier', '完整屏障'), '-', 'mfence / LOCK-prefixed op', 'dmb ish / fence rw,rw'],
+        [tr('One-way (acquire / release)', '單向（acquire / release）'), '-', tr('plain MOV already has it', '一般 MOV 就有'), 'ldar / stlr']],
+      followups: [L('Which C11 memory_order makes the SB test safe? Which is enough for MP?', '哪一種 C11 memory_order 能讓 SB 測試安全？MP 測試用哪種就夠？'), L('Why is a compiler barrier enough on a single-core MCU but not on SMP?', '為什麼單核 MCU 用編譯器屏障就夠，SMP 卻不夠？')], tryIt: { staff: 'rb' } }),
+    xcard({ cat: 'concur', title: L('Implement a spinlock with C11 atomics', '用 C11 atomic 手寫 spinlock'),
+      points: [
+        L('Test-and-set with acquire on lock and a release store on unlock: the critical section cannot leak outside the lock.', 'lock 用帶 acquire 的 test-and-set，unlock 用 release store：臨界區不會漏到鎖外面。'),
+        L('Test-and-test-and-set: spin on a plain load so the cache line stays Shared instead of bouncing on every exchange.', 'Test-and-test-and-set：用一般讀取空轉，cache line 保持 Shared，不會每次 exchange 都在核心間彈來彈去。'),
+        L('Fairness: ticket locks and MCS/qspinlock (Linux) give FIFO order and local spinning.', '公平性：ticket lock 與 MCS/qspinlock（Linux）提供 FIFO 順序並在本地空轉。'),
+        L('Kernel rules: disable preemption (and IRQs if an ISR takes the lock); never sleep while holding it. On a single-core RTOS a "spinlock" is just IRQ disable.', 'Kernel 規則：要關搶占（ISR 也會拿鎖時還要關中斷）；持鎖時絕不能睡。單核 RTOS 上的「spinlock」其實就是關中斷。')],
+      code: `#include <stdatomic.h>
+
+typedef struct { atomic_int locked; } spinlock_t;
+
+void spin_lock(spinlock_t *l)
+{
+    for (;;) {
+        /* acquire: the critical section cannot move above this */
+        if (!atomic_exchange_explicit(&l->locked, 1, memory_order_acquire))
+            return;
+        /* spin on a read: line stays Shared, no bus storm */
+        while (atomic_load_explicit(&l->locked, memory_order_relaxed))
+            cpu_relax();               /* PAUSE on x86, YIELD on ARM */
+    }
+}
+
+void spin_unlock(spinlock_t *l)
+{
+    atomic_store_explicit(&l->locked, 0, memory_order_release);
+}`,
+      followups: [L('What happens if an ISR on the same core tries to take this lock?', '如果同一顆核心上的 ISR 也要拿這把鎖，會怎樣？'), L('Turn it into a ticket lock.', '把它改成 ticket lock。')], tryIt: { staff: 'pi' } }),
+    xcard({ cat: 'concur', title: L('Compare-and-swap and the ABA problem', 'CAS 與 ABA 問題'),
+      points: [
+        L('CAS(addr, expected, new) succeeds only if *addr still equals expected; lock-free code loops until it wins.', 'CAS(addr, expected, new) 只有在 *addr 仍等於 expected 時才成功；lock-free 程式會一直重試直到成功。'),
+        L('ABA: the value changes A → B → A between your read and your CAS, so the CAS succeeds on stale assumptions.', 'ABA：在你讀取與 CAS 之間，值從 A → B → A，所以 CAS 依過期的假設成功了。'),
+        L('LL/SC (ARM LDXR/STXR, RISC-V LR/SC) fails on any intervening write, which avoids ABA for a single word.', 'LL/SC（ARM LDXR/STXR、RISC-V LR/SC）只要中間有任何寫入就會失敗，單一 word 不會有 ABA。')],
+      steps: [
+        [L('Implement push for a lock-free stack.', '實作 lock-free stack 的 push。'), L('Loop: n->next = top; CAS(&top, n->next, n). If another thread changed top, CAS fails, reload and retry.', '迴圈：n->next = top；CAS(&top, n->next, n)。若其他執行緒改了 top，CAS 失敗，重新讀取再試。')],
+        [L('Now pop. Do you see a problem?', '接著寫 pop，有看到問題嗎？'), L('pop reads top = A and next = B, then CAS(top, A → B). Meanwhile another thread pops A, pops B, frees B and pushes A back. The CAS still succeeds and top now points to freed B.', 'pop 讀到 top = A、next = B，再 CAS(top, A → B)。期間另一個執行緒 pop 了 A、pop 了 B、釋放 B，又把 A push 回去。CAS 依然成功，top 指向已釋放的 B。')],
+        [L('How do you fix it?', '怎麼修？'), L('Tag the pointer with a version counter and use a double-width CAS (cmpxchg16b / CASP), or never reuse memory while readers may hold it: hazard pointers, epoch-based reclamation or RCU.', '在指標旁加版本計數器並用雙倍寬度 CAS（cmpxchg16b / CASP），或在讀者可能還持有時絕不重用記憶體：hazard pointer、epoch-based 回收或 RCU。')],
+        [L('When would you not use lock-free at all?', '什麼時候根本不該用 lock-free？'), L('Low contention or complex invariants: a mutex is simpler and often faster. Lock-free guarantees system-wide progress, not speed, and is hard to verify; prefer tested libraries (liburcu, kernel llist, kfifo).', '競爭低或不變式複雜時：mutex 更簡單也常更快。Lock-free 保證的是整體一定有人前進，不是速度，而且很難驗證；優先用驗證過的函式庫（liburcu、kernel llist、kfifo）。')]],
+      code: `void push(struct node *n)
+{
+    n->next = atomic_load_explicit(&top, memory_order_relaxed);
+    while (!atomic_compare_exchange_weak_explicit(&top, &n->next, n,
+                memory_order_release, memory_order_relaxed))
+        ;                              /* n->next reloaded on failure */
+}`,
+      followups: [L('Why does compare_exchange_weak exist when strong is available?', '既然有 compare_exchange_strong，為什麼還有 weak？')] }),
+    xcard({ cat: 'concur', title: L('Producer / consumer with a condition variable', '用條件變數做生產者 / 消費者'),
+      points: [
+        L('Always wait in a while loop: spurious wakeups happen and another consumer may take the item first.', '一定要用 while 迴圈等待：會有虛假喚醒，另一個消費者也可能先拿走資料。'),
+        L('pthread_cond_wait atomically releases the mutex and sleeps; checking the condition without the mutex causes lost wakeups.', 'pthread_cond_wait 會「原子地」釋放 mutex 並睡眠；不持鎖就檢查條件會造成喚醒遺失。'),
+        L('signal wakes one waiter, broadcast wakes all (use it when waiters wait for different conditions).', 'signal 喚醒一個等待者，broadcast 喚醒全部（等待者等的條件不同時用 broadcast）。'),
+        L('RTOS / ISR producers cannot take a mutex: use a queue, a ring buffer + semaphore give from ISR, or a task notification.', 'RTOS / ISR 生產者不能拿 mutex：用 queue、ring buffer + 在 ISR 裡 give semaphore，或 task notification。')],
+      code: `/* consumer */
+pthread_mutex_lock(&m);
+while (count == 0)                       /* while, not if */
+    pthread_cond_wait(&not_empty, &m);   /* unlocks m and sleeps atomically */
+item = buf[tail];
+tail = (tail + 1) % N;
+count--;
+pthread_cond_signal(&not_full);
+pthread_mutex_unlock(&m);
+
+/* producer */
+pthread_mutex_lock(&m);
+while (count == N)
+    pthread_cond_wait(&not_full, &m);
+buf[head] = item;
+head = (head + 1) % N;
+count++;
+pthread_cond_signal(&not_empty);
+pthread_mutex_unlock(&m);`,
+      followups: [L('Rewrite it with two counting semaphores. What does each one count?', '改用兩個計數 semaphore 重寫，它們各自在數什麼？'), L('What is a lost wakeup? Show the interleaving.', '什麼是喚醒遺失？畫出交錯順序。')] }),
+    xcard({ cat: 'concur', title: L('Reader-writer lock, seqlock, RCU', '讀寫鎖、seqlock、RCU'),
+      points: [
+        L('rwlock: many readers or one writer; readers still write the shared counter (cache-line bouncing) and writers can starve.', 'rwlock：多個讀者或一個寫者；讀者仍要寫共用計數器（cache line 彈跳），寫者可能餓死。'),
+        L('seqlock: writers bump a sequence (odd while writing); readers never block and retry if the sequence changed. Best for small, rarely written data like timekeeping.', 'seqlock：寫者遞增序號（寫入時為奇數）；讀者不阻塞，序號變了就重讀。適合小且少寫的資料，例如時間。'),
+        L('RCU: readers take no lock at all; writers publish a new copy and free the old one after a grace period. Best for read-mostly pointer-linked data.', 'RCU：讀者完全不拿鎖；寫者發佈新副本，等 grace period 後才釋放舊的。適合多讀少寫、用指標連結的資料。')],
+      code: `/* writer (serialized by the seqlock's internal spinlock) */
+write_seqlock(&ts_lock);        /* seq++ -> odd  */
+ts.sec  = s;
+ts.nsec = ns;
+write_sequnlock(&ts_lock);      /* seq++ -> even */
+
+/* reader: never blocks the writer, retries on overlap */
+do {
+    seq = read_seqbegin(&ts_lock);
+    s  = ts.sec;
+    ns = ts.nsec;
+} while (read_seqretry(&ts_lock, seq));`,
+      followups: [L('Why can a seqlock reader not follow a pointer inside the protected data?', '為什麼 seqlock 的讀者不能去追被保護資料裡的指標？'), L('A routing table is read 1M times/s and updated once a minute. Which primitive?', '路由表每秒被讀 100 萬次、每分鐘更新一次，選哪個？')] }),
+    xcard({ cat: 'concur', title: L('False sharing and cache-line padding', 'False sharing 與 cache line 填充'),
+      points: [
+        L('Two cores writing different variables in the same 64-byte line force the line to bounce between caches (~50–100 ns each time).', '兩顆核心寫同一條 64 bytes cache line 裡的不同變數，會讓這條 line 在快取間來回搬（每次約 50–100 ns）。'),
+        L('Fix: align hot per-thread data to the cache line, or use per-CPU counters summed on read.', '修法：把每個執行緒常寫的資料對齊到 cache line，或用 per-CPU 計數器，讀的時候再加總。'),
+        L('Find it with perf c2c (HITM events) or by a scaling curve that gets worse with more threads.', '用 perf c2c（HITM 事件）找，或看到執行緒越多反而越慢的擴展曲線。')],
+      calc: { inputs: [
+        { k: 'n', label: L('threads', '執行緒數'), v: 8, min: 1, max: 1024, step: 1 },
+        { k: 'm', label: L('increments per thread (M)', '每執行緒累加次數（百萬）'), v: 10, min: 0.001, max: 100000, step: 0.001 },
+        { k: 'loc', label: L('local increment (ns)', '本地累加（ns）'), v: 1, min: 0.1, max: 1000, step: 0.1 },
+        { k: 'xfer', label: L('line transfer (ns)', 'line 搬移（ns）'), v: 80, min: 1, max: 10000, step: 1 }],
+        out: (v) => {
+          const shared = v.n * v.m * 1e6 * v.xfer / 1e6;
+          const padded = v.m * 1e6 * v.loc / 1e6;
+          return [[L('same cache line (serialised)', '同一條 cache line（被序列化）'), `${shared.toFixed(1)} ms`, 'bad'], [L('padded, per-thread lines', '填充後各自一條 line'), `${padded.toFixed(1)} ms`, 'ok'], [L('slowdown', '變慢倍數'), `${(shared / padded).toFixed(0)} ×`]];
+        } },
+      code: `struct stats {
+    _Alignas(64) atomic_ulong rx;   /* each counter on its own line */
+    _Alignas(64) atomic_ulong tx;
+};
+/* Linux: ____cacheline_aligned_in_smp, or DEFINE_PER_CPU(u64, rx) */`,
+      followups: [L('Your multi-threaded counter gets slower with more cores. Walk me through how you find out why.', '多執行緒計數器核心越多越慢，帶我走一遍你怎麼查原因。')] }),
+    xcard({ cat: 'concur', title: L('Lock-free SPSC ring buffer', 'Lock-free 單生產者單消費者環形緩衝'),
+      points: [
+        L('One producer, one consumer: each index is written by exactly one side, so no CAS is needed, only acquire/release.', '單一生產者與單一消費者：每個索引只有一方寫，所以不需要 CAS，只需要 acquire/release。'),
+        L('Free-running unsigned indices with a power-of-two size: full is head − tail == N, wrap-around is free.', '用持續遞增的無號索引加 2 的次方大小：滿是 head − tail == N，溢位繞回自然正確。'),
+        L('Release on publish pairs with acquire on observe: the consumer is guaranteed to see the data written before head moved.', '發佈時用 release，觀察時用 acquire 配對：消費者保證看得到 head 移動前寫入的資料。'),
+        L('For device rings use dma_wmb() before the ownership bit and writel() for the doorbell; MPMC needs per-slot sequence numbers.', '裝置的 DMA 環要在 ownership 位元前加 dma_wmb()，門鈴用 writel()；多生產多消費需要每個 slot 的序號。')],
+      code: `#define N 1024                        /* power of two */
+struct ring {
+    _Alignas(64) atomic_size_t head;  /* written by producer only */
+    _Alignas(64) atomic_size_t tail;  /* written by consumer only */
+    uint32_t buf[N];
+};
+
+bool push(struct ring *r, uint32_t v)
+{
+    size_t h = atomic_load_explicit(&r->head, memory_order_relaxed);
+    size_t t = atomic_load_explicit(&r->tail, memory_order_acquire);
+    if (h - t == N)
+        return false;                                  /* full */
+    r->buf[h & (N - 1)] = v;
+    atomic_store_explicit(&r->head, h + 1, memory_order_release);
+    return true;
+}
+
+bool pop(struct ring *r, uint32_t *v)
+{
+    size_t t = atomic_load_explicit(&r->tail, memory_order_relaxed);
+    size_t h = atomic_load_explicit(&r->head, memory_order_acquire);
+    if (h == t)
+        return false;                                  /* empty */
+    *v = r->buf[t & (N - 1)];
+    atomic_store_explicit(&r->tail, t + 1, memory_order_release);
+    return true;
+}`,
+      followups: [L('What breaks if head is stored with memory_order_relaxed?', '如果 head 用 memory_order_relaxed 寫入，會壞在哪裡？'), L('The producer is an ISR on a Cortex-M4. What do you still need?', '生產者是 Cortex-M4 的 ISR，還需要什麼？')], tryIt: { staff: 'rb' } }),
+    xcard({ cat: 'concur', title: L('volatile vs atomic vs barrier: what each guarantees', 'volatile、atomic、屏障各自保證什麼'),
+      points: [L('Interviewers love this mix-up. Name the exact guarantee and what it does not cover.', '面試官很愛考這個混淆點。說出它確切保證什麼、以及不保證什麼。')],
+      table: [[L('Tool', '工具'), L('Guarantees', '保證'), L('Does NOT guarantee', '不保證'), L('Use for', '用途')],
+        ['volatile', tr('every access is emitted, in order with other volatile accesses', '每次存取都會發生，且與其他 volatile 存取保持順序'), tr('atomic ++, CPU ordering, DMA coherence', 'atomic ++、CPU 間順序、DMA 一致性'), tr('MMIO; flag set by an ISR on one core', 'MMIO；單核上 ISR 設定的旗標')],
+        [tr('compiler barrier', '編譯器屏障'), tr('compiler keeps memory accesses on their side', '編譯器不會把記憶體存取移過它'), tr('CPU reordering', 'CPU 重排'), tr('IRQ-off sections on one core', '單核的關中斷區段')],
+        [tr('atomic RMW', 'atomic 讀改寫'), tr('indivisible read-modify-write', '不可分割的讀-改-寫'), tr('ordering, unless memory_order says so', '順序（除非指定 memory_order）'), tr('counters, refcounts, flags', '計數器、參考計數、旗標')],
+        ['acquire / release', tr('one-way ordering, cheaper than a full fence', '單向順序，比完整屏障便宜'), tr('Store → Load ordering (SB test)', 'Store → Load 順序（SB 測試）'), tr('publish / consume, locks', '發佈 / 消費、鎖')],
+        ['smp_mb / dmb ish / mfence', tr('full ordering between CPUs', 'CPU 之間的完整順序'), tr('ordering against devices on every arch', '在所有架構上對裝置的順序'), tr('lock-free algorithms', 'lock-free 演算法')],
+        ['mb / wmb / dma_wmb', tr('ordering against devices (descriptors, doorbells)', '對裝置的順序（描述符、門鈴）'), tr('atomicity', '原子性'), tr('driver DMA rings', '驅動的 DMA 環')],
+        [tr('disable IRQs', '關中斷'), tr('atomicity on a single core', '單核上的原子性'), tr('anything on SMP', 'SMP 上什麼都不保證'), tr('short RTOS critical sections', 'RTOS 短臨界區')]],
+      followups: [L('Is volatile enough for a flag shared between two threads on a dual-core MCU?', '雙核 MCU 上兩個執行緒共用的旗標，用 volatile 夠嗎？')] }),
+    /* ---------------- computer architecture ---------------- */
+    xcard({ cat: 'arch', title: L('Pipelines, hazards and CPI', '管線、hazard 與 CPI'),
+      points: [
+        L('Iron law: time = instructions × CPI × cycle time. Every trick trades one term against another.', '效能鐵律：時間 = 指令數 × CPI × 週期時間。每種技巧都是在這三項之間取捨。'),
+        L('Data hazards (RAW) are fixed by forwarding; a load followed by a dependent use still costs a stall (load-use).', '資料 hazard（RAW）用 forwarding 解決；load 之後馬上使用其結果仍要停一拍（load-use）。'),
+        L('Control hazards: branches resolve late, so the core predicts; a mispredict flushes ~10–20 cycles on deep pipelines.', '控制 hazard：分支結果出來得晚，所以核心要預測；預測錯誤在深管線上要清掉約 10–20 個週期。'),
+        L('Structural hazards: two instructions need the same unit (single memory port, one divider).', '結構 hazard：兩條指令同時要用同一個單元（單一記憶體埠、一個除法器）。')],
+      calc: { inputs: [
+        { k: 'ld', label: L('loads (% of instr.)', 'load 佔指令（%）'), v: 25, min: 0, max: 100, step: 0.1 },
+        { k: 'lu', label: L('load-use (% of loads)', 'load-use（佔 load %）'), v: 30, min: 0, max: 100, step: 0.1 },
+        { k: 'br', label: L('branches (% of instr.)', '分支佔指令（%）'), v: 20, min: 0, max: 100, step: 0.1 },
+        { k: 'mp', label: L('mispredict rate (%)', '預測錯誤率（%）'), v: 5, min: 0, max: 100, step: 0.1 },
+        { k: 'pen', label: L('mispredict penalty (cycles)', '預測錯誤代價（週期）'), v: 15, min: 0, max: 100, step: 1 },
+        { k: 'ghz', label: L('clock (GHz)', '時脈（GHz）'), v: 2, min: 0.001, max: 10, step: 0.001 }],
+        out: (v) => {
+          const lus = v.ld / 100 * v.lu / 100, brs = v.br / 100 * v.mp / 100 * v.pen;
+          const cpi = 1 + lus + brs;
+          return [[L('CPI', 'CPI'), cpi.toFixed(3), cpi > 1.5 ? 'warn' : 'ok'], [L('IPC', 'IPC'), (1 / cpi).toFixed(3)],
+            [L('stalls from branches', '分支造成的停頓佔比'), `${(brs / Math.max(1e-9, cpi - 1) * 100).toFixed(0)} %`],
+            [L('time for 10⁹ instructions', '執行 10⁹ 條指令時間'), `${(cpi / v.ghz * 1000).toFixed(1)} ms`]];
+        } },
+      followups: [L('Why can a deeper pipeline raise the clock but lower performance?', '為什麼更深的管線能提高時脈卻可能降低效能？'), L('Reorder this code to remove a load-use stall.', '重排這段程式碼來消除 load-use 停頓。')] }),
+    xcard({ cat: 'arch', title: L('Branch prediction and branchless code', '分支預測與無分支寫法'),
+      points: [
+        L('Dynamic predictors: 2-bit saturating counters indexed by PC and global history (gshare, TAGE); BTB predicts the target, RAS the return address.', '動態預測器：以 PC 和全域歷史索引的 2-bit 飽和計數器（gshare、TAGE）；BTB 預測目標位址，RAS 預測返回位址。'),
+        L('Random data → ~50% mispredicts; sorting the same data makes the branch predictable (the famous sorted-array speedup).', '隨機資料 → 約 50% 預測錯誤；同樣的資料排序後分支變得可預測（經典的排序陣列加速）。'),
+        L('Branchless code (CMOV / CSEL, masks) removes the mispredict but always pays both paths: use it for unpredictable, cheap branches.', '無分支寫法（CMOV / CSEL、遮罩）消除預測錯誤，但兩條路都要付出成本：適合難預測又便宜的分支。'),
+        L('Security link: Spectre v1 trains the predictor to speculatively read out of bounds.', '安全相關：Spectre v1 就是訓練預測器去推測性地越界讀取。')],
+      code: `/* branchy: unpredictable for random data */
+if (x >= 128)
+    sum += x;
+
+/* branchless: compiles to CMOV / CSEL */
+sum += (x >= 128) ? x : 0;
+
+/* mask trick */
+int m = -(x >= 128);          /* all ones if true, 0 otherwise */
+sum += x & m;
+
+/* hint the common path (Linux likely / unlikely) */
+if (__builtin_expect(err != 0, 0))
+    handle_error();`,
+      followups: [L('How would you measure mispredicts on Linux?', '在 Linux 上怎麼量預測錯誤次數？'), L('Why is a switch with 200 cases sometimes faster as a table of function pointers?', '為什麼 200 個 case 的 switch 有時改成函式指標表比較快？')] }),
+    xcard({ cat: 'arch', title: L('Out-of-order, superscalar and speculation', '亂序執行、超純量與推測執行'),
+      points: [
+        L('Register renaming removes false dependencies (WAR, WAW); reservation stations issue instructions when operands are ready.', '暫存器重新命名消除假相依（WAR、WAW）；reservation station 在運算元就緒時發出指令。'),
+        L('The reorder buffer retires in program order, which gives precise exceptions and lets the core throw away wrong-path work.', 'Reorder buffer 依程式順序退役，提供精確例外，並能丟掉錯誤路徑的工作。'),
+        L('The store buffer lets stores retire before they reach the cache: this is exactly why x86 allows Store → Load reordering.', 'Store buffer 讓寫入在進快取前就能退役：這正是 x86 允許 Store → Load 重排的原因。'),
+        L('In-order cores (Cortex-M, A55) stall on a cache miss; OoO cores (A7x, x86) overlap many misses (memory-level parallelism).', '循序核心（Cortex-M、A55）遇到 cache miss 就停；亂序核心（A7x、x86）能同時處理多個 miss（記憶體層級平行）。'),
+        L('Meltdown / Spectre: squashed speculative work still leaves cache footprints that a timing side channel can read.', 'Meltdown / Spectre：被丟棄的推測執行仍會在快取留下痕跡，時間旁通道可以讀出來。')],
+      followups: [L('Why does an OoO core still need memory barriers if it retires in order?', '亂序核心既然依序退役，為什麼還需要記憶體屏障？'), L('What limits how many instructions a core can keep in flight?', '什麼限制了核心能同時處理多少條指令？')] }),
+    xcard({ cat: 'arch', title: L('Cache organisation: tag / index / offset', '快取組織：tag / index / offset'),
+      points: [
+        L('sets = size / (line × ways); offset bits = log2(line), index bits = log2(sets), tag = the rest.', 'set 數 = 容量 / (line × way 數)；offset 位元 = log2(line)，index 位元 = log2(set 數)，其餘是 tag。'),
+        L('Direct-mapped is fast but conflict-prone; higher associativity reduces conflict misses at the cost of power and latency.', '直接映射快但容易衝突；提高 associativity 減少衝突 miss，代價是功耗與延遲。'),
+        L('The 3 Cs: compulsory, capacity, conflict (+ coherence misses on multi-core).', '3C：強制（compulsory）、容量（capacity）、衝突（conflict）miss（多核還有一致性 miss）。'),
+        L('Write-back + write-allocate is typical for CPUs; write-through suits small MCU caches and simplifies coherence.', 'CPU 通常用 write-back + write-allocate；write-through 適合小型 MCU 快取，一致性也較簡單。')],
+      calc: { inputs: [
+        { k: 'kb', label: L('cache size (KB)', '快取容量（KB）'), v: 32, min: 1, max: 1048576, step: 1 },
+        { k: 'line', label: L('line size (B)', 'line 大小（B）'), v: 64, min: 4, max: 1024, step: 1 },
+        { k: 'ways', label: L('ways', 'way 數'), v: 8, min: 1, max: 64, step: 1 },
+        { k: 'abits', label: L('address bits', '位址位元數'), v: 48, min: 16, max: 52, step: 1 },
+        { k: 'addr', label: L('address (decimal)', '位址（十進位）'), v: 305419896, min: 0, max: 4503599627370495, step: 1 }],
+        out: (v) => {
+          const p2 = (x) => x > 0 && Number.isInteger(Math.log2(x));
+          const sets = v.kb * 1024 / (v.line * v.ways);
+          if (!p2(v.line) || !p2(sets)) return [[L('error', '錯誤'), tr('line size and set count must be powers of two', 'line 大小與 set 數必須是 2 的次方'), 'bad']];
+          const ob = Math.log2(v.line), ib = Math.log2(sets), tb = v.abits - ob - ib;
+          const a = Math.floor(v.addr), hx = (n) => '0x' + n.toString(16).toUpperCase();
+          return [[L('sets', 'set 數'), String(sets)], [L('tag | index | offset bits', 'tag | index | offset 位元'), `${tb} | ${ib} | ${ob}`],
+            [L('address', '位址'), hx(a)], [L('offset', 'offset'), hx(a % v.line)], [L('set index', 'set index'), String(Math.floor(a / v.line) % sets)],
+            [L('tag', 'tag'), hx(Math.floor(a / (v.line * sets)))],
+            [L('same-set stride (conflict risk)', '映射到同一 set 的間距（衝突風險）'), fmtBytes(v.line * sets)]];
+        } },
+      followups: [L('Two arrays exactly 4 KB apart thrash a 32 KB 8-way cache. Why, and how do you fix it?', '兩個剛好相距 4 KB 的陣列讓 32 KB 8-way 快取一直互相踢出，為什麼？怎麼修？'), L('Why is the L1 often VIPT, and what limits its size?', '為什麼 L1 常是 VIPT？它的容量受什麼限制？')] }),
+    xcard({ cat: 'arch', title: L('Memory hierarchy & AMAT', '記憶體階層與 AMAT'),
+      points: [
+        L('AMAT = hit time + miss rate × miss penalty, applied level by level.', 'AMAT = 命中時間 + miss 率 × miss 代價，逐層套用。'),
+        L('A small change in L1 miss rate matters more than a faster DRAM because every access pays it.', 'L1 miss 率的小變化比 DRAM 變快更重要，因為每次存取都要付。'),
+        L('Local miss rate = misses at this level / accesses to this level; global = misses / CPU accesses.', '區域 miss 率 = 本層 miss / 本層存取；全域 miss 率 = miss / CPU 總存取。')],
+      calc: { inputs: [
+        { k: 'h1', label: L('L1 hit (cycles)', 'L1 命中（週期）'), v: 4, min: 1, max: 100, step: 1 },
+        { k: 'm1', label: L('L1 miss (%)', 'L1 miss（%）'), v: 5, min: 0, max: 100, step: 0.1 },
+        { k: 'h2', label: L('L2 hit (cycles)', 'L2 命中（週期）'), v: 14, min: 1, max: 200, step: 1 },
+        { k: 'm2', label: L('L2 local miss (%)', 'L2 區域 miss（%）'), v: 20, min: 0, max: 100, step: 0.1 },
+        { k: 'h3', label: L('L3 hit (cycles)', 'L3 命中（週期）'), v: 40, min: 1, max: 500, step: 1 },
+        { k: 'm3', label: L('L3 local miss (%)', 'L3 區域 miss（%）'), v: 30, min: 0, max: 100, step: 0.1 },
+        { k: 'mem', label: L('DRAM (cycles)', 'DRAM（週期）'), v: 250, min: 1, max: 5000, step: 1 },
+        { k: 'ghz', label: L('clock (GHz)', '時脈（GHz）'), v: 3, min: 0.001, max: 10, step: 0.001 }],
+        out: (v) => {
+          const m1 = v.m1 / 100, m2 = v.m2 / 100, m3 = v.m3 / 100;
+          const amat = v.h1 + m1 * (v.h2 + m2 * (v.h3 + m3 * v.mem));
+          const dram = m1 * m2 * m3 * v.mem;
+          return [[L('AMAT', 'AMAT'), `${amat.toFixed(2)} ${tr('cycles', '週期')} = ${(amat / v.ghz).toFixed(2)} ns`],
+            [L('global DRAM access rate', '全域 DRAM 存取率'), `${(m1 * m2 * m3 * 100).toFixed(3)} %`],
+            [L('share of AMAT from DRAM', 'AMAT 中 DRAM 佔比'), `${(dram / amat * 100).toFixed(0)} %`, dram / amat > 0.3 ? 'warn' : 'ok']];
+        } },
+      followups: [L('Is it better to halve the L1 miss rate or halve DRAM latency? Use the calculator.', '把 L1 miss 率減半，還是把 DRAM 延遲減半比較好？用試算機算。')] }),
+    xcard({ cat: 'arch', title: L('TLB, page walks and huge pages', 'TLB、page walk 與 huge page'),
+      points: [
+        L('A TLB miss on x86-64 / ARMv8 walks up to 4 levels of page tables (5 with LA57): up to 4 extra memory accesses, partly cached in page-walk caches.', 'x86-64 / ARMv8 的 TLB miss 要走最多 4 層頁表（LA57 是 5 層）：最多多 4 次記憶體存取，部分由 page-walk cache 快取。'),
+        L('TLB reach = entries × page size. Huge pages (2 MB / 1 GB) multiply the reach by 512× / 262144×.', 'TLB reach = 項目數 × 頁大小。Huge page（2 MB / 1 GB）讓 reach 變成 512 倍 / 262144 倍。'),
+        L('Context switches flush or tag (ASID / PCID) the TLB; munmap and permission changes need TLB shootdown IPIs on SMP.', '上下文切換會清空 TLB 或用標籤（ASID / PCID）區分；munmap 與權限變更在 SMP 上需要 TLB shootdown IPI。'),
+        L('Devices have their own TLB too: the IOMMU IOTLB (ATS on PCIe).', '裝置也有自己的 TLB：IOMMU 的 IOTLB（PCIe 的 ATS）。')],
+      calc: { inputs: [
+        { k: 'e', label: L('L2 TLB entries', 'L2 TLB 項目數'), v: 1536, min: 1, max: 100000, step: 1 },
+        { k: 'pg', label: L('page size (KB)', '頁大小（KB）'), v: 4, min: 1, max: 1048576, step: 1 },
+        { k: 'hp', label: L('huge page (MB)', 'huge page（MB）'), v: 2, min: 1, max: 1024, step: 1 },
+        { k: 'ws', label: L('working set (MB)', '工作集（MB）'), v: 512, min: 0.001, max: 1e7, step: 0.001 }],
+        out: (v) => {
+          const r = v.e * v.pg * 1024, rh = v.e * v.hp * 1048576, ws = v.ws * 1048576;
+          return [[L('reach, base pages', 'reach（一般頁）'), fmtBytes(r)], [L('coverage, base pages', '涵蓋率（一般頁）'), `${Math.min(100, r / ws * 100).toFixed(1)} %`, r >= ws ? 'ok' : 'bad'],
+            [L('reach, huge pages', 'reach（huge page）'), fmtBytes(rh)], [L('coverage, huge pages', '涵蓋率（huge page）'), `${Math.min(100, rh / ws * 100).toFixed(1)} %`, rh >= ws ? 'ok' : 'warn']];
+        } },
+      followups: [L('A database gets 15% faster with huge pages. Explain why with numbers.', '資料庫開 huge page 快了 15%，用數字解釋為什麼。')] }),
+    xcard({ cat: 'arch', title: L('Locality: loop order, stride and blocking', '區域性：迴圈順序、stride 與分塊'),
+      points: [
+        L('C arrays are row-major: the inner loop must walk the last index to use every byte of each fetched line.', 'C 陣列是 row-major：內層迴圈必須走最後一個索引，才能用到每條載入 line 的所有 bytes。'),
+        L('Hardware prefetchers detect constant strides, not pointer chasing: linked lists and trees are cache-hostile.', '硬體預取器能偵測固定 stride，但跟不上指標追逐：鏈結串列與樹對快取不友善。'),
+        L('Blocking / tiling keeps a working tile in cache (matrix multiply, image filters).', '分塊（blocking / tiling）讓工作區塊留在快取裡（矩陣乘法、影像濾波）。'),
+        L('Struct-of-arrays beats array-of-structs when a loop touches only one field (and is SIMD-friendly).', '迴圈只用到一個欄位時，struct-of-arrays 比 array-of-structs 好（也利於 SIMD）。')],
+      code: `/* row-major: inner loop walks j, stride 4 B */
+for (i = 0; i < N; i++)
+    for (j = 0; j < N; j++)
+        sum += a[i][j];      /* one miss per 64 B line (16 ints) */
+
+/* column order: stride N * 4 B */
+for (j = 0; j < N; j++)
+    for (i = 0; i < N; i++)
+        sum += a[i][j];      /* a miss on almost every access */`,
+      followups: [L('Estimate the miss count of both loops for N = 4096.', '估算 N = 4096 時兩個迴圈各有多少次 miss。'), L('Why can a binary search on a sorted array beat a hash table for small sizes?', '為什麼資料量小時，排序陣列的二分搜尋可能比雜湊表快？')] }),
+    xcard({ cat: 'arch', title: L('Cache coherence: MESI and DMA', '快取一致性：MESI 與 DMA'),
+      points: [
+        L('Snooping (broadcast) works for a few cores; directories scale to many cores and sockets. Variants: MOESI (AMD, ARM), MESIF (Intel).', 'Snooping（廣播）適合少數核心；目錄式可擴展到很多核心與多插槽。變體：MOESI（AMD、ARM）、MESIF（Intel）。'),
+        L('A write to a Shared line must invalidate all other copies first: this is the cost behind false sharing and contended locks.', '寫入 Shared 狀態的 line 前必須先讓其他副本失效：這就是 false sharing 與鎖競爭的成本。'),
+        L('Non-coherent DMA (many embedded SoCs): clean the cache before the device reads (TX), invalidate before the CPU reads (RX).', '不具一致性的 DMA（很多嵌入式 SoC）：裝置讀之前要 clean 快取（TX），CPU 讀之前要 invalidate（RX）。'),
+        L('Coherent interconnects (ACE, CXL.cache, PCIe on x86) snoop for you, but you still need ordering barriers.', '具一致性的互連（ACE、CXL.cache、x86 上的 PCIe）會替你 snoop，但仍然需要順序屏障。')],
+      table: [[L('State', '狀態'), L('Meaning', '意義'), L('On local write', '本地寫入時')],
+        ['M  Modified', tr('only copy, dirty', '唯一副本，已修改'), tr('write directly', '直接寫')],
+        ['E  Exclusive', tr('only copy, clean', '唯一副本，未修改'), tr('silent upgrade to M, no bus traffic', '靜默升級成 M，不需匯流排流量')],
+        ['S  Shared', tr('possibly several clean copies', '可能有多個未修改副本'), tr('invalidate others, then M', '先讓其他副本失效，再變 M')],
+        ['I  Invalid', tr('not present', '不在快取中'), tr('read-for-ownership, then M', '發出 read-for-ownership，再變 M')]],
+      followups: [L('Walk through MESI states when two cores increment the same counter.', '兩顆核心累加同一個計數器時，逐步說明 MESI 狀態變化。')], tryIt: { coh: 'rx' } }),
+
+    /* ---------------- bus protocols in practice ---------------- */
+    xcard({ cat: 'bus', title: L('I2C: pull-ups, clock stretching and bus recovery', 'I2C：上拉電阻、clock stretching 與匯流排救援'),
+      points: [
+        L('Open-drain, wired-AND: any device can pull low, the resistor pulls high. Rise time t_r ≈ 0.8473 × Rp × Cb limits speed.', 'Open-drain、wired-AND：任何裝置都能拉低，電阻負責拉高。上升時間 t_r ≈ 0.8473 × Rp × Cb 限制了速度。'),
+        L('Frame: START, 7-bit address + R/W, ACK, data bytes each ACKed, STOP. A register read is write(reg) + repeated START + read.', '訊框：START、7-bit 位址 + R/W、ACK、每個資料 byte 都要 ACK、STOP。讀暫存器是 write(reg) + repeated START + read。'),
+        L('Common NAK causes: 8-bit vs 7-bit address confusion, device busy (EEPROM write cycle ~5 ms), device unpowered or held in reset.', '常見 NAK 原因：8-bit 與 7-bit 位址搞混、裝置忙碌（EEPROM 寫入週期約 5 ms）、裝置沒電或卡在 reset。'),
+        L('A slave reset mid-transfer can hold SDA low forever: clock SCL up to 9 times, then generate a STOP.', 'slave 在傳輸途中被 reset 可能永遠拉住 SDA：送最多 9 個 SCL 脈衝，再產生 STOP。')],
+      calc: { inputs: [
+        { k: 'vdd', label: L('VDD (V)', 'VDD（V）'), v: 3.3, min: 1, max: 5.5, step: 0.1 },
+        { k: 'cb', label: L('bus capacitance (pF)', '匯流排電容（pF）'), v: 200, min: 10, max: 4000, step: 1 },
+        { k: 'khz', label: L('speed (kHz)', '速度（kHz）'), v: 400, min: 10, max: 1000, step: 1 }],
+        out: (v) => {
+          const trMax = v.khz <= 100 ? 1000 : v.khz <= 400 ? 300 : 120;
+          const iol = v.khz > 400 ? 20 : 3;
+          const cbMax = v.khz > 400 ? 550 : 400;
+          const rmin = (v.vdd - 0.4) / iol, rmax = trMax / (0.8473 * v.cb);
+          const ok = rmin <= rmax;
+          return [[L('max rise time', '最大上升時間'), `${trMax} ns`], [L('Rp min (sink current limit)', 'Rp 最小值（灌電流限制）'), `${(rmin * 1000).toFixed(0)} Ω`],
+            [L('Rp max (rise time limit)', 'Rp 最大值（上升時間限制）'), `${(rmax * 1000).toFixed(0)} Ω`, ok ? 'ok' : 'bad'],
+            [L('verdict', '判斷'), !ok ? tr('impossible: cut capacitance, slow down or add a buffer', '無解：降低電容、降速或加緩衝器') : v.cb > cbMax ? tr(`works, but exceeds ${cbMax} pF spec`, `可用，但超過規格 ${cbMax} pF`) : tr('pick a value between min and max', '在最小與最大值之間挑一個'), !ok || v.cb > cbMax ? 'bad' : 'ok']];
+        } },
+      code: `/* Recover a slave that holds SDA low */
+gpio_set_open_drain(SCL); gpio_set_input(SDA);
+for (int i = 0; i < 9 && !gpio_read(SDA); i++) {
+    gpio_write(SCL, 0); delay_us(5);
+    gpio_write(SCL, 1); delay_us(5);   /* slave shifts out its pending bit */
+}
+gpio_set_open_drain(SDA);              /* STOP: SDA low -> high, SCL high */
+gpio_write(SDA, 0); delay_us(5);
+gpio_write(SCL, 1); delay_us(5);
+gpio_write(SDA, 1); delay_us(5);
+i2c_controller_reinit();`,
+      followups: [L('Your 400 kHz bus works on the bench but fails with a 1 m cable. Why?', '你的 400 kHz 匯流排在桌上正常，接上 1 m 線就失敗，為什麼？')], tryIt: { tier: 'mcu', iface: 'i2c', fault: 'i2cLockup' } }),
+    xcard({ cat: 'bus', title: L('SPI: modes, timing budget and max clock', 'SPI：模式、時序預算與最高時脈'),
+      points: [
+        L('Full duplex, no addressing (one CS per device), no ACK: you need CRC or read-back to know a write landed.', '全雙工、沒有定址（每個裝置一條 CS）、沒有 ACK：要靠 CRC 或讀回才知道寫入成功。'),
+        L('Mode mismatch shows up as data shifted by one bit or every byte off by a factor of two.', '模式不一致的症狀是資料錯一位元，或每個 byte 剛好差兩倍。'),
+        L('Reads are limited by round trip: clock goes out, data comes back, within half a period. Long traces, isolators and level shifters cap the read clock.', '讀取受來回延遲限制：時脈出去、資料回來都要在半個週期內完成。長走線、隔離器與電平轉換器都會壓低讀取時脈。'),
+        L('Fixes: delayed (late) sampling in the controller, lower read clock than write clock, or source-synchronous return clock (QSPI DQS).', '解法：控制器延後取樣、讀取時脈低於寫入時脈，或用源同步回傳時脈（QSPI DQS）。')],
+      table: [[L('Mode', '模式'), 'CPOL', 'CPHA', L('Idle clock', '閒置時脈'), L('Sample on', '取樣邊緣')],
+        ['0', '0', '0', tr('low', '低'), tr('rising (1st edge)', '上升緣（第 1 個邊緣）')],
+        ['1', '0', '1', tr('low', '低'), tr('falling (2nd edge)', '下降緣（第 2 個邊緣）')],
+        ['2', '1', '0', tr('high', '高'), tr('falling (1st edge)', '下降緣（第 1 個邊緣）')],
+        ['3', '1', '1', tr('high', '高'), tr('rising (2nd edge)', '上升緣（第 2 個邊緣）')]],
+      calc: { inputs: [
+        { k: 'cm', label: L('trace length (cm)', '走線長度（cm）'), v: 15, min: 0, max: 10000, step: 0.1 },
+        { k: 'pd', label: L('propagation (ns/cm)', '傳播延遲（ns/cm）'), v: 0.07, min: 0.01, max: 1, step: 0.01 },
+        { k: 'buf', label: L('buffer/isolator each way (ns)', '每方向緩衝/隔離器（ns）'), v: 0, min: 0, max: 1000, step: 0.1 },
+        { k: 'tco', label: L('device clock-to-out (ns)', '裝置 clock-to-out（ns）'), v: 8, min: 0, max: 1000, step: 0.1 },
+        { k: 'tsu', label: L('controller setup (ns)', '控制器 setup（ns）'), v: 5, min: 0, max: 1000, step: 0.1 }],
+        out: (v) => {
+          const half = 2 * (v.cm * v.pd + v.buf) + v.tco + v.tsu;
+          return [[L('round-trip budget', '來回時間預算'), `${half.toFixed(1)} ns`], [L('max read clock (normal sampling)', '最高讀取時脈（一般取樣）'), `${(1000 / (2 * half)).toFixed(1)} MHz`],
+            [L('with one-period delayed sampling', '延後一個週期取樣'), `${(1000 / half).toFixed(1)} MHz`]];
+        } },
+      followups: [L('A 50 MHz SPI flash reads garbage through a digital isolator but writes fine. Explain and fix.', '50 MHz SPI flash 經過數位隔離器後讀到亂碼，寫入卻正常，解釋並修正。')], tryIt: { la: 'mismatch' } }),
+    xcard({ cat: 'bus', title: L('UART: baud error, framing and flow control', 'UART：鮑率誤差、framing 與流量控制'),
+      points: [
+        L('8N1 = start + 8 data + stop = 10 bits per byte. The receiver resyncs on every start bit, so error accumulates over one frame only.', '8N1 = start + 8 資料 + stop = 每 byte 10 位元。接收端在每個 start bit 重新同步，所以誤差只在一個訊框內累積。'),
+        L('16× oversampling with majority vote in mid-bit; keep each side within about ±2% (combined well under ~4%).', '16 倍過取樣、在位元中間多數決；兩邊各自控制在約 ±2% 內（合計遠低於約 4%）。'),
+        L('Errors: framing (stop bit is 0: baud mismatch or break), overrun (CPU too slow: use FIFO + DMA), parity.', '錯誤類型：framing（stop bit 為 0：鮑率不符或 break）、overrun（CPU 太慢：用 FIFO + DMA）、parity。'),
+        L('Variable-length packets: DMA into a ring + idle-line interrupt; RTS/CTS hardware flow control above ~1 Mbit/s.', '變長封包：DMA 寫進環形緩衝 + idle-line 中斷；約 1 Mbit/s 以上用 RTS/CTS 硬體流控。')],
+      calc: { inputs: [
+        { k: 'clk', label: L('UART clock (MHz)', 'UART 時脈（MHz）'), v: 16, min: 0.001, max: 1000, step: 0.001 },
+        { k: 'baud', label: L('baud rate', '鮑率'), v: 115200, min: 50, max: 20000000, step: 1 },
+        { k: 'os', label: L('oversampling', '過取樣倍數'), v: 16, min: 4, max: 16, step: 1 }],
+        out: (v) => {
+          const ideal = v.clk * 1e6 / (v.os * v.baud);
+          const div = Math.max(1, Math.round(ideal));
+          const act = v.clk * 1e6 / (v.os * div), err = (act - v.baud) / v.baud * 100;
+          const fdiv = Math.max(1, Math.round(ideal * 16) / 16);
+          const ferr = (v.clk * 1e6 / (v.os * fdiv) - v.baud) / v.baud * 100;
+          const cls = (e) => (Math.abs(e) < 1.5 ? 'ok' : Math.abs(e) < 2.5 ? 'warn' : 'bad');
+          return [[L('integer divisor', '整數除數'), String(div)], [L('actual baud', '實際鮑率'), act.toFixed(0)], [L('error', '誤差'), `${err.toFixed(2)} %`, cls(err)],
+            [L('with 1/16 fractional divisor', '用 1/16 小數除數'), `${fdiv.toFixed(4)} → ${ferr.toFixed(2)} %`, cls(ferr)],
+            [L('time per byte (8N1)', '每 byte 時間（8N1）'), `${(10 / v.baud * 1e6).toFixed(1)} µs`]];
+        } },
+      followups: [L('115200 baud works but 921600 gives framing errors on the same board. What do you check?', '同一塊板 115200 正常、921600 出現 framing error，你檢查什麼？')] }),
+    xcard({ cat: 'bus', title: L('CAN / CAN FD: arbitration, errors, bus load', 'CAN / CAN FD：仲裁、錯誤處理、匯流排負載'),
+      points: [
+        L('Dominant 0 overrides recessive 1 (wired-AND). Arbitration is bitwise on the ID: the lowest ID wins without destroying its frame.', '顯性 0 蓋過隱性 1（wired-AND）。仲裁逐位元比較 ID：ID 最小的獲勝，且其訊框不會被破壞。'),
+        L('Bit stuffing after 5 equal bits, CRC, ACK slot. TEC > 127 → error passive, TEC > 255 → bus-off; recovery after 128 × 11 recessive bits.', '連續 5 個相同位元後插入填充位元，還有 CRC、ACK slot。TEC > 127 → error passive，TEC > 255 → bus-off；需等 128 × 11 個隱性位元才能恢復。'),
+        L('Termination: 120 Ω at both ends → ~60 Ω between CAN_H and CAN_L with power off. Sample point ~75–87.5%.', '終端：兩端各 120 Ω → 斷電時量 CAN_H 與 CAN_L 之間約 60 Ω。取樣點約 75–87.5%。'),
+        L('CAN FD: up to 64 data bytes and a faster data phase (bit-rate switch); transceiver delay compensation matters at 5 Mbit/s.', 'CAN FD：最多 64 bytes 資料、資料段可切換更高速率；5 Mbit/s 時收發器延遲補償很重要。')],
+      calc: { inputs: [
+        { k: 'kbps', label: L('bit rate (kbit/s)', '位元率（kbit/s）'), v: 500, min: 10, max: 1000, step: 1 },
+        { k: 'fps', label: L('frames per second', '每秒訊框數'), v: 2000, min: 0, max: 100000, step: 1 },
+        { k: 'n', label: L('data bytes (0–8)', '資料 bytes（0–8）'), v: 8, min: 0, max: 8, step: 1 }],
+        out: (v) => {
+          const n = Math.round(v.n);
+          const bits = 47 + 8 * n + Math.floor((34 + 8 * n - 1) / 4);
+          const load = v.fps * bits / (v.kbps * 1000) * 100;
+          return [[L('worst-case bits per frame (11-bit ID)', '最差情況每訊框位元（11-bit ID）'), String(bits)], [L('frame time', '訊框時間'), `${(bits / v.kbps * 1000).toFixed(0)} µs`],
+            [L('bus load', '匯流排負載'), `${load.toFixed(1)} %`, load > 70 ? 'bad' : load > 50 ? 'warn' : 'ok']];
+        } },
+      followups: [L('One ECU goes bus-off every few minutes. How do you find out whether it is the node or the wiring?', '某個 ECU 每隔幾分鐘就 bus-off，怎麼判斷是節點問題還是線路問題？')], tryIt: { tier: 'edge', iface: 'canlink', fault: 'canBusOff' } }),
+    xcard({ cat: 'bus', title: L('"USB device not recognized": enumeration deep-dive', '「無法辨識的 USB 裝置」：列舉流程深度題'),
+      points: [L('Know the enumeration sequence by heart; the failing step tells you whether it is electrical, firmware or descriptors.', '把列舉流程背熟；卡在哪一步就能判斷是電氣、韌體還是描述符問題。')],
+      steps: [
+        [L('Linux logs "device descriptor read/64, error -71". Where do you start?', 'Linux 顯示「device descriptor read/64, error -71」，從哪裡開始？'), L('-71 is EPROTO: the packet-level exchange failed before your descriptors matter. Capture with usbmon + Wireshark (or a hardware analyser) to see which transaction fails.', '-71 是 EPROTO：在描述符內容之前、封包層級的交換就失敗了。用 usbmon + Wireshark（或硬體分析儀）抓出是哪一筆交易失敗。')],
+        [L('Walk me through enumeration.', '說明列舉流程。'), L('Attach (D+ pull-up, HS chirp) → bus reset → GET_DESCRIPTOR(Device) on address 0 to learn bMaxPacketSize0 → SET_ADDRESS → GET_DESCRIPTOR(Device, 18 B) → GET_DESCRIPTOR(Config, wTotalLength) → SET_CONFIGURATION → class driver binds.', '接上（D+ 上拉、HS chirp）→ 匯流排 reset → 在位址 0 GET_DESCRIPTOR(Device) 取得 bMaxPacketSize0 → SET_ADDRESS → GET_DESCRIPTOR(Device, 18 B) → GET_DESCRIPTOR(Config, wTotalLength) → SET_CONFIGURATION → class 驅動綁定。')],
+        [L('The very first GET_DESCRIPTOR fails.', '第一次 GET_DESCRIPTOR 就失敗。'), L('Electrical/clock: crystal accuracy (FS ±0.25%, HS ±500 ppm), 48 MHz PLL, D+/D− swapped, VBUS sensing, pull-up enabled too early. Firmware: EP0 not answering in time (data stage within 500 ms, SET_ADDRESS within 50 ms).', '電氣/時脈：晶振精度（FS ±0.25%、HS ±500 ppm）、48 MHz PLL、D+/D− 接反、VBUS 偵測、上拉太早啟用。韌體：EP0 沒有及時回應（資料階段 500 ms 內、SET_ADDRESS 50 ms 內）。')],
+        [L('Descriptors read fine, but no driver or the wrong driver binds.', '描述符讀得到，但沒有驅動或綁錯驅動。'), L('Check wTotalLength, bNumInterfaces, class/subclass/protocol and string indices with lsusb -v. Windows caches by VID/PID/bcdDevice: bump bcdDevice or remove the cached device.', '用 lsusb -v 檢查 wTotalLength、bNumInterfaces、class/subclass/protocol 與字串索引。Windows 以 VID/PID/bcdDevice 快取：遞增 bcdDevice 或移除快取的裝置。')],
+        [L('It works on a desktop but fails behind a hub or on some laptops.', '接桌機正常，經過 hub 或某些筆電就失敗。'), L('Power: 100 mA before configuration, bMaxPower honoured, suspend current limit. Signal integrity at HS (eye diagram), LPM / selective suspend and remote-wakeup handling.', '電源：設定前只能用 100 mA、遵守 bMaxPower、休眠電流上限。HS 訊號完整性（眼圖）、LPM / 選擇性休眠與遠端喚醒處理。')]],
+      followups: [L('What changes for USB 3.x SuperSpeed enumeration?', 'USB 3.x SuperSpeed 的列舉有什麼不同？')] }),
+    xcard({ cat: 'bus', title: L('PCIe: TLPs, flow control, ordering and efficiency', 'PCIe：TLP、流量控制、順序與效率'),
+      points: [
+        L('Layers: transaction (TLPs), data link (sequence number, LCRC, ACK/NAK replay), physical (encoding, LTSSM).', '分層：交易層（TLP）、資料鏈結層（序號、LCRC、ACK/NAK 重送）、實體層（編碼、LTSSM）。'),
+        L('Memory writes are posted (no completion); reads are non-posted and return completions. Credit-based flow control per type (P / NP / Cpl, header and data).', '記憶體寫入是 posted（沒有 completion）；讀取是 non-posted，會回 completion。依類型（P / NP / Cpl，header 與 data）分別用 credit 做流量控制。'),
+        L('Ordering: a read cannot pass earlier posted writes, which is why drivers read back a register to flush writes.', '順序規則：讀取不能超越先前的 posted 寫入，這就是驅動會讀回暫存器來 flush 寫入的原因。'),
+        L('Max Payload Size is set to the smallest in the path; small MPS or Max Read Request Size wastes bandwidth on headers.', 'Max Payload Size 取路徑上最小值；MPS 或 Max Read Request Size 太小，頻寬會浪費在 header 上。')],
+      calc: { inputs: [
+        { k: 'gen', label: L('generation (1–5)', '世代（1–5）'), v: 4, min: 1, max: 5, step: 1 },
+        { k: 'lanes', label: L('lanes', 'lane 數'), v: 4, min: 1, max: 32, step: 1 },
+        { k: 'mps', label: L('payload per TLP (B)', '每個 TLP payload（B）'), v: 256, min: 4, max: 4096, step: 4 },
+        { k: 'hdr', label: L('TLP header (12 or 16 B)', 'TLP header（12 或 16 B）'), v: 16, min: 12, max: 16, step: 4 }],
+        out: (v) => {
+          const g = Math.round(v.gen);
+          const lane = g <= 2 ? 2.5 * g * 0.8 / 8 : 8 * Math.pow(2, g - 3) * 128 / 130 / 8;
+          const ovh = (g >= 3 ? 4 : 2) + 2 + v.hdr + 4;
+          const eff = v.mps / (v.mps + ovh);
+          const raw = lane * v.lanes;
+          return [[L('raw link (per direction)', '原始連結（單向）'), `${raw.toFixed(2)} GB/s`], [L('overhead per TLP', '每個 TLP 額外開銷'), `${ovh} B`],
+            [L('TLP efficiency', 'TLP 效率'), `${(eff * 100).toFixed(1)} %`, eff < 0.8 ? 'warn' : 'ok'],
+            [L('≈ usable (−~5% DLLP ACK/FC)', '≈ 可用頻寬（扣約 5% DLLP ACK/FC）'), `${(raw * eff * 0.95).toFixed(2)} GB/s`]];
+        } },
+      followups: [L('Why do small random reads over PCIe get far less than the link bandwidth?', '為什麼透過 PCIe 做小量隨機讀取時，遠遠達不到連結頻寬？'), L('What does a correctable AER error tell you?', '可修正的 AER 錯誤代表什麼？')], tryIt: { tier: 'ssd', iface: 'pcie', fault: 'pcieDowntrain' } }),
+    xcard({ cat: 'bus', title: L('"An I2C sensor NAKs intermittently"', '「I2C 感測器偶爾 NAK」'),
+      points: [L('Classic bring-up deep-dive: measure first, then separate device behaviour, signal integrity and noise, and finish with a robust driver.', '經典的 bring-up 深度題：先量測，再區分裝置行為、訊號完整性與雜訊，最後把驅動寫穩。')],
+      steps: [
+        [L('What do you do first?', '你先做什麼？'), L('Put a logic analyser or scope on the sensor pins (not the MCU side) and decode which byte is NAKed: address, register or data.', '把邏輯分析儀或示波器接在感測器腳位（不是 MCU 端），解碼看是哪個 byte 被 NAK：位址、暫存器還是資料。')],
+        [L('The address byte is NAKed about 1 in 1000 times.', '大約每 1000 次有 1 次位址 byte 被 NAK。'), L('The device is probably busy (internal write cycle, conversion, self-reset) or glitching on power. Check the datasheet busy behaviour; use ACK polling instead of a fixed delay.', '裝置可能正在忙（內部寫入、轉換中、自我 reset）或電源有突波。查資料手冊的忙碌行為；用 ACK polling 取代固定延遲。')],
+        [L('The scope shows slow, rounded rising edges.', '示波器看到上升緣又慢又圓。'), L('Rise time is over the 300 ns limit for 400 kHz: pull-up too weak or bus capacitance too high. Lower Rp (use the pull-up calculator), shorten wiring, reduce speed or add an active buffer.', '上升時間超過 400 kHz 的 300 ns 上限：上拉太弱或匯流排電容太大。降低 Rp（用上拉試算機）、縮短走線、降速或加主動緩衝器。')],
+        [L('Edges look fine, but NAKs correlate with a motor turning on.', '邊緣正常，但 NAK 跟馬達啟動同時出現。'), L('Ground bounce or coupled noise: check ground return, add series resistors / RC, use the controller glitch filter, route away from the motor and consider a differential bus for long runs.', '地彈或耦合雜訊：檢查回流地、加串聯電阻 / RC、啟用控制器的 glitch filter、走線遠離馬達，長距離考慮差動匯流排。')],
+        [L('How do you make the driver robust regardless?', '不論原因，怎麼把驅動寫穩？'), L('Timeouts on every wait, bounded retries, bus recovery (9 clocks + STOP), error counters exposed in logs or sysfs, never an unbounded while (!(SR & TXE)).', '每個等待都有逾時、有限次數重試、匯流排救援（9 個 clock + STOP）、錯誤計數器顯示在 log 或 sysfs，絕不寫沒有上限的 while (!(SR & TXE))。')]],
+      followups: [L('How would you prove the fix worked?', '你怎麼證明修好了？')], tryIt: { la: 'i2c' } }),
   ];
 
   /* ---------------- UI ---------------- */
@@ -562,6 +1245,19 @@
     const t = c.tryIt;
     if (!t) return;
     if (t.staff && CF.staffLab) { CF.staffLab.setMode('staff'); CF.staffLab.setScenario(t.staff); document.getElementById('faultPanel').scrollIntoView({ behavior: 'smooth' }); return; }
+    if (t.la && CF.logicAnalyzer) {
+      const la = CF.logicAnalyzer;
+      la.setProtocol(t.la === 'i2c' ? 'i2c' : 'spi');
+      la.setMismatch(t.la === 'mismatch');
+      la.toggle(true);
+      return;
+    }
+    if (t.coh && CF.coherencyThermal) {
+      CF.coherencyThermal.COH.dir = t.coh;
+      CF.coherencyThermal.run('none');
+      document.getElementById('coherencyPanel').scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
     if (t.boot && CF.bootFlow) { document.getElementById('bootPanel').scrollIntoView({ behavior: 'smooth' }); return; }
     if (t.tier) {
       if (CF.S.productId !== t.tier) CF.selectProduct(t.tier);
@@ -708,6 +1404,112 @@
     if (d.open) start();
   }
 
+  /** Memory-ordering litmus test: run SB / MP many times under SC, x86-TSO or a weak (ARM) model. */
+  function renderReorder(d) {
+    const box = htmlEl('div', { class: 'kb-widget' });
+    const st = { test: 'sb', model: 'tso', fence: false };
+    const TESTS = {
+      sb: { t1: [['st', 'x'], ['ld', 'y', 'r1']], t2: [['st', 'y'], ['ld', 'x', 'r2']], c1: ['x = 1;', 'r1 = y;'], c2: ['y = 1;', 'r2 = x;'], init: 'x = y = 0', relaxed: '00' },
+      mp: { t1: [['st', 'data'], ['st', 'flag']], t2: [['ld', 'flag', 'r1'], ['ld', 'data', 'r2']], c1: ['data = 1;', 'flag = 1;'], c2: ['r1 = flag;', 'r2 = data;'], init: 'data = flag = 0', relaxed: '10' },
+    };
+    const RUNS = 10000;
+    const seg = (key, opts) => {
+      const s = htmlEl('div', { class: 'seg', role: 'group' });
+      opts.forEach(([v, label]) => {
+        const b = htmlEl('button', { type: 'button', 'aria-pressed': String(st[key] === v) }, label);
+        b.addEventListener('click', () => { st[key] = v; s.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); run(); });
+        s.append(b);
+      });
+      return s;
+    };
+    const ctl = htmlEl('div', { class: 'kb-reorder-ctl' });
+    const lab = htmlEl('label', { class: 'check' });
+    const cb = htmlEl('input', { type: 'checkbox' });
+    lab.append(cb, document.createTextNode(tr('Barriers in both threads', '兩個執行緒都加屏障')));
+    cb.addEventListener('change', () => { st.fence = cb.checked; run(); });
+    const again = htmlEl('button', { type: 'button', class: 'btn ghost' }, tr('Run 10,000 times again', '再跑 10,000 次'));
+    again.addEventListener('click', () => run());
+    ctl.append(seg('test', [['sb', tr('Store buffering (SB)', 'Store buffering（SB）')], ['mp', tr('Message passing (MP)', 'Message passing（MP）')]]),
+      seg('model', [['sc', 'SC'], ['tso', 'x86-TSO'], ['arm', tr('ARMv8 / RISC-V (weak)', 'ARMv8 / RISC-V（弱序）')]]), lab, again);
+    const cv = htmlEl('canvas', { width: 560, height: 210, class: 'kb-canvas wide', 'aria-label': 'memory ordering litmus test' });
+    const note = htmlEl('p', { class: 'hint' });
+    box.append(ctl, cv, note);
+    d.append(box);
+    const g = cv.getContext('2d');
+    const C = CF.C, U = CF.util;
+    let counts = {};
+
+    // Can op a (earlier in program order) be performed after op b (later), to a different address?
+    const canSwap = (a, b) => {
+      if (st.fence || st.model === 'sc') return false;
+      if (st.model === 'tso') return a[0] === 'st' && b[0] === 'ld';
+      return true;
+    };
+    function once(t) {
+      const th = [t.t1.slice(), t.t2.slice()];
+      th.forEach((ops) => { if (canSwap(ops[0], ops[1]) && Math.random() < 0.3) ops.reverse(); });
+      const mem = { x: 0, y: 0, data: 0, flag: 0 }, reg = {};
+      const pc = [0, 0];
+      while (pc[0] < 2 || pc[1] < 2) {
+        const k = pc[0] >= 2 ? 1 : pc[1] >= 2 ? 0 : (Math.random() < 0.5 ? 0 : 1);
+        const op = th[k][pc[k]++];
+        if (op[0] === 'st') mem[op[1]] = 1; else reg[op[2]] = mem[op[1]];
+      }
+      return `${reg.r1}${reg.r2}`;
+    }
+    function run() {
+      const t = TESTS[st.test];
+      counts = { '00': 0, '01': 0, '10': 0, '11': 0 };
+      for (let i = 0; i < RUNS; i++) counts[once(t)]++;
+      draw();
+    }
+    function draw() {
+      const t = TESTS[st.test];
+      const W = cv.width, H = cv.height;
+      g.fillStyle = '#0a0f1d'; g.fillRect(0, 0, W, H);
+      const bar = st.fence ? (st.model === 'tso' ? 'mfence;' : st.model === 'arm' ? 'dmb ish;' : '') : '';
+      U.txt(g, `init: ${t.init}`, 14, 18, C.dim, 11, 'left', U.MONO);
+      [['T1', t.c1, 14], ['T2', t.c2, 124]].forEach(([name, lines, x]) => {
+        U.txt(g, name, x, 42, C.cyan, 12, 'left', U.MONO, '700');
+        const rows = bar ? [lines[0], bar, lines[1]] : lines;
+        rows.forEach((s, i) => U.txt(g, s, x, 64 + i * 20, s === bar ? C.amber : C.text, 12, 'left', U.MONO));
+      });
+      U.txt(g, `${RUNS.toLocaleString()} ${tr('runs', '次')}`, 14, 150, C.dim, 10.5, 'left', U.MONO);
+      // histogram
+      const x0 = 250, bw = 62, gap = 12, base = 165, hMax = 120;
+      const max = Math.max(1, ...Object.values(counts));
+      ['00', '01', '10', '11'].forEach((k, i) => {
+        const n = counts[k];
+        const x = x0 + i * (bw + gap);
+        const isRelaxed = k === t.relaxed;
+        const col = isRelaxed ? (n ? C.red : C.dim) : C.cyan;
+        const h = n ? Math.max(2, n / max * hMax) : 0;
+        g.fillStyle = col; g.globalAlpha = isRelaxed && !n ? 0.35 : 0.85; g.fillRect(x, base - h, bw, h); g.globalAlpha = 1;
+        g.strokeStyle = '#2a3a5e'; g.strokeRect(x, base - hMax, bw, hMax);
+        U.txt(g, String(n), x + bw / 2, base - h - 8, col, 11, 'center', U.MONO, '700');
+        U.txt(g, `r1=${k[0]} r2=${k[1]}`, x + bw / 2, base + 14, isRelaxed ? C.red : C.text, 10, 'center', U.MONO);
+      });
+      const seen = counts[t.relaxed] > 0;
+      U.txt(g, seen ? tr('relaxed outcome observed', '出現了重排後的結果') : tr('relaxed outcome never observed', '重排結果從未出現'), x0 + 2 * (bw + gap) - gap / 2, 198, seen ? C.red : C.green, 12, 'center', U.MONO, '700');
+      note.textContent = explain(seen);
+    }
+    function explain(seen) {
+      const sb = st.test === 'sb';
+      if (st.model === 'sc') return sb
+        ? tr('Sequential consistency: some store must execute first in any interleaving, so r1 = r2 = 0 is impossible.', '順序一致性：任何交錯中總有一個寫入先發生，所以 r1 = r2 = 0 不可能出現。')
+        : tr('Sequential consistency: if the reader sees flag = 1 it must also see data = 1.', '順序一致性：讀者看到 flag = 1，就一定看得到 data = 1。');
+      if (st.fence) return sb
+        ? tr('A full barrier (mfence / dmb ish, C11 seq_cst) drains the store buffer before the load: r1 = r2 = 0 disappears. acquire/release alone would NOT fix SB.', '完整屏障（mfence / dmb ish、C11 seq_cst）讓 store buffer 在讀取前清空：r1 = r2 = 0 消失。只用 acquire/release 修不好 SB。')
+        : tr('Barriers keep data before flag in the writer and flag before data in the reader. Cheaper equivalent: store-release flag (stlr) + load-acquire flag (ldar), or smp_store_release / smp_load_acquire.', '屏障讓寫者先寫 data 再寫 flag、讀者先讀 flag 再讀 data。更便宜的等價寫法：store-release flag（stlr）+ load-acquire flag（ldar），或 smp_store_release / smp_load_acquire。');
+      if (sb) return tr('Each store waits in its core\'s store buffer while the later load reads old memory, so both threads can read 0. This is allowed on x86 and on ARM. Fix: a full barrier between the store and the load.', '每個寫入還在各自核心的 store buffer 裡，後面的讀取就讀到舊值，所以兩個執行緒都可能讀到 0。x86 和 ARM 都允許。修法：在寫入與讀取之間加完整屏障。');
+      if (st.model === 'tso') return tr('x86-TSO keeps stores in order and loads in order, so the reader never sees flag = 1 with stale data. But the compiler may still reorder plain variables: use atomics or a compiler barrier.', 'x86-TSO 保持寫入之間、讀取之間的順序，所以讀者不會看到 flag = 1 卻讀到舊 data。但編譯器仍可能重排一般變數：要用 atomic 或編譯器屏障。');
+      return seen
+        ? tr('On a weak model the writer\'s stores or the reader\'s loads can be reordered: the reader sees flag = 1 but data = 0. This is the classic "works on x86, breaks on ARM" bug. Turn on barriers.', '弱序模型下，寫者的兩個寫入或讀者的兩個讀取都可能被重排：讀者看到 flag = 1 但 data = 0。這就是經典的「x86 正常、ARM 壞掉」bug。打開屏障看看。')
+        : tr('Allowed on a weak model, just rare in this run: press run again.', '弱序模型允許這個結果，只是這次比較少見：再跑一次。');
+    }
+    run();
+  }
+
   function renderCards() {
     grid.replaceChildren();
     CARDS.filter(matches).forEach((c) => {
@@ -720,6 +1522,7 @@
       c.points.forEach((p) => ul.append(htmlEl('li', null, T(p))));
       d.append(ul);
       if (c.widget === 'deadlock') renderDeadlock(d);
+      if (c.widget === 'reorder') renderReorder(d);
       if (c.table) renderTable(c, d);
       if (c.steps) renderSteps(c, d);
       if (c.calc) renderCalc(c, d);
