@@ -1,129 +1,180 @@
 # CoreFlow Lab：SoC、介面與作業系統架構實驗室
 
-> 一個「可以玩、可以弄壞、再親手修好」的互動式系統架構模擬器，涵蓋 **MCU → 企業級儲存 → AI 伺服器叢集** 三個層級，從匯流排波形、PCIe/NVMe 佇列、GPUDirect RDMA、共封裝光學 (CPO)，一路到 Windows / Linux 驅動堆疊。
-> 純 HTML5 + CSS3 + Vanilla JavaScript（Canvas / SVG），**零相依套件、免建置**，直接丟到 Apache 或 GitHub Pages 就能跑。
+> 給 **Embedded Software / 韌體 / 驅動程式工程師** 的互動式系統架構模擬器。
+> 從微瓦級的觸控 IC 到百萬瓦級的 AI 叢集，共 **6 個產品層級**：每一層都有自己的方塊圖、會動的匯流排流量、協定時序視覺化、Windows ⇄ Linux 驅動堆疊對照，以及「先弄壞再修好」的故障注入題。
+> 純 HTML5 + CSS3 + Vanilla JavaScript（Canvas / SVG），**零相依套件、免建置**，可直接放到 Apache 或 GitHub Pages。
 
-**線上 Demo：** https://a3659718.github.io/CoreFlow-Lab/ （需在 repo 的 Settings → Pages 開啟後生效，見下方〈部署〉）
+**線上 Demo：** https://a3659718.github.io/CoreFlow-Lab/
 
-![CoreFlow 總覽](docs/screenshots/01-overview-mcu.png)
+![Lv.1 Industrial MCU：SAR ADC](docs/screenshots/01-lv1-mcu-adc.png)
 
 ---
 
-## 這個專案在做什麼？
+## 目錄
+- [這個專案在做什麼](#這個專案在做什麼)
+- [6 個產品層級](#6-個產品層級)
+- [截圖導覽](#截圖導覽)
+- [架構示意圖](#架構示意圖)
+- [故障注入題庫（23 題）](#故障注入題庫23-題)
+- [Staff-Level 系統面試實驗室](#staff-level-系統面試實驗室)
+- [其他模組](#其他模組)
+- [快速開始與 URL 參數](#快速開始與-url-參數)
+- [部署](#部署)
+- [模型說明](#模型說明)
 
-CoreFlow 把硬體/韌體/驅動工程師面試最常被問到的「系統怎麼動、哪裡會卡、壞了怎麼修」做成單一畫面的儀表板：
+---
 
-| 區塊 | 你可以做什麼 |
+## 這個專案在做什麼
+
+韌體／驅動面試最常被追問的不是「這是什麼」，而是「**它怎麼動、哪裡會卡、壞了怎麼查、怎麼修**」。CoreFlow 把這些問題做成單一畫面的儀表板：
+
+| 區塊 | 內容 |
 |---|---|
-| **產品層級切換** | Lv.1 觸控與感測 MCU（STM32）、Lv.2 企業級儲存（NVMe SSD / HDD）、Lv.3 雲端 AI 伺服器叢集 |
-| **系統方塊圖** | 封包沿著匯流排即時流動；點任何一條介面線就會放大到該協定的時序視覺化 |
-| **協定與時序視覺化** | I2C 的 SCL/SDA 波形 + 觸控 HID 報告流程、SPI、時脈樹、NVMe 指令的 PCIe TLP 序列 + NAND 區塊熱圖、HDD NCQ 盤面、GPUDirect RDMA 資料路徑 + PAM4 電轉光與眼圖 |
-| **Windows ⇄ Linux 切換** | 同步更新驅動堆疊：WDF/KMDF、ACPI/PnP、ISR + DPC、HID Miniport / Storport / NDIS ⇄ LKM、Device Tree、Top-half + Bottom-half、evdev / blk-mq + io_uring / ibverbs，並附對應程式碼範例 |
-| **面試故障注入實驗室** | 9 種故障（I2C 匯流排鎖死、中斷風暴、NAND 90% 滿 GC 抖動、PAM4 眼圖閉合…），每種都有「看似合理但錯誤」與「正確」的修法 |
-| **虛擬邏輯分析儀** | 4～8 通道、滾輪縮放、拖曳平移、A/B 游標量測 Δt 與 1/Δt、協定解碼氣泡、CPOL/CPHA 模式不匹配 bug |
-| **快取一致性 + 熱管理/DVFS** | DMA 與 CPU Cache 不一致的經典 bug 動畫；P ∝ C·V²·f 功耗模型與自動降頻降壓 |
-| **白板面試挑戰模式** | 3 個 180 秒限時情境，即時通過/失敗檢查表，完成後產生「架構檢討摘要」 |
-| **自訂架構沙盒** | 自己組 Host + 介面 + 周邊，自動計算每條共享匯流排的頻寬使用率與整機功耗 |
+| **6 層級選擇列** | 頂部精簡的 6 顆按鈕，切換後方塊圖、參數、模型、故障題與 OS 堆疊全部跟著換 |
+| **系統方塊圖** | SVG 方塊圖，封包沿著每條匯流排流動；故障時線路變紅、封包卡住堆積 |
+| **協定與時序視覺化** | 點任一條介面線即放大：I2C/SPI 波形、SAR ADC 轉換、觸控 ΔC 熱圖、HDD 伺服 PID、LDPC、NVMe TLP、NAND FTL、ONFI 匯流排、DMA 描述符環、CSI-2 虛擬通道、dma-buf、CAN FD、GPUDirect + PAM4 |
+| **Windows ⇄ Linux** | 每一層、每個介面都有對應的驅動堆疊（使用者態 → 核心 → IRQ → 韌體/ACPI/Device Tree → 裝置韌體）與實際可用的程式碼範例 |
+| **即時指標** | 吞吐量、平均/p99 延遲、中斷率、CPU 負載、佇列佔用、背壓，以及每層特有的工程指標（ENOB、WAF、ζ、BER、TEC…） |
+| **故障注入實驗室** | 23 題，每題都有「看起來合理但錯」的陷阱修法與正確修法，並解釋原因 |
+| **Staff-Level 實驗室** | 優先權反轉、無鎖環形緩衝區＋記憶體屏障、Scatter-Gather DMA＋IOMMU |
 
-所有參數（時脈 MHz、封包速率 kHz、佇列深度…）一律使用**數值輸入框**，不用滑桿，方便精準重現情境。
+所有可調參數（時脈 MHz、封包速率 kHz、佇列深度、Kp/Ki/Kd、取樣時間、OP%…）一律使用**數值輸入框**，不使用滑桿，方便精準重現情境。
 
 ---
 
-## 截圖
+## 6 個產品層級
 
-### Lv.2 企業級儲存：NVMe 指令流程 + NAND 90% 滿的 GC 抖動
-左側是 NVMe 指令的 PCIe TLP 序列圖（Doorbell → MRd/CplD → DMA → CQE → MSI-X / Polling），上方是 SQ/CQ 環形緩衝區的 Head/Tail 指標；右側是 NAND 區塊/頁面熱圖（綠 = 有效、灰 = 無效、橘 = GC 抹除）與每個區塊的抹除次數。
-![儲存與 GC](docs/screenshots/02-storage-gc.png)
+| 層級 | 產品 | 資料路徑 | 重點視覺化 | 韌體面試重點 |
+|---|---|---|---|---|
+| **Lv.1** | Industrial MCU（STM32） | Power/Clock → SPI（8 通道 16-bit ADC + DAC）→ I2C（TMP117 溫度 + 24LC256 EEPROM）→ GPDMA → USB HS CDC | SAR ADC 逐次逼近、取樣電容建立時間、Nyquist/混疊、ENOB；SPI 管線化 ADC（結果延遲 2 個 frame）+ DAC 第二顆 CS；I2C 溫度讀取 + EEPROM 頁寫入 + ACK polling；時脈樹 PLL | 來源阻抗與 t_ACQ、過取樣的極限、DMA ping-pong、NVIC 優先權、EEPROM 頁邊界、I2C 9-clock 解鎖 |
+| **Lv.2** | 電容觸控終端（Apple/Google/Meta 類） | 互電容觸控矩陣 → DSP 濾波與防掌誤觸 → INT 喚醒 → I2C/SPI（120/240 Hz HID）→ Host SoC | 32×18 ΔC 熱圖、Tx 掃描、DSP 管線各階段、頻率跳頻雜訊評分、手掌/鬼點分類 | 充電器共模雜訊、跳頻、Confidence 用法、IRQF_ONESHOT、I2C 上拉電阻與上升時間（Fm+ 需 t_r ≤ 120 ns）、HID-over-SPI |
+| **Lv.3** | 企業冷儲存 HDD（AWS/Azure/GCP 類） | Host → SATA/SAS → NCQ 重排 → DRAM 快取 → Cortex-R 伺服（PID VCM 尋軌）→ 讀寫通道（LDPC ECC） | SATA NCQ FIS 交換、盤面 RPO 排程 + tag 表、PID 階躍響應與 PES、LLR 分布與 LDPC 迭代 | ζ = Kd/(2√Kp)、寫入禁止視窗、旋轉振動前饋、軟判決 LDPC、read retry |
+| **Lv.4** | NVMe SSD / FPGA 擷取卡 | Host → PCIe Gen4/5（DMA 環形緩衝 + Doorbell）→ DDR4 對應表 → 多通道 ONFI NAND（FTL、GC、磨損平均） | NVMe TLP 序列與 SQ/CQ 指標、NAND 區塊熱圖、ONFI 指令週期（CLE/ALE/WE#/RE#/R/B#）、die 交錯、FPGA C2H 描述符環 | MSI-X vs Hybrid Polling、WAF 與 OP、LTSSM 降速、描述符環大小 = 速率 × 最差延遲、中斷合併 |
+| **Lv.5** | 多鏡頭 Edge AI / 自駕（Tesla/NVIDIA/Qualcomm 類） | 4× MIPI CSI-2（VC0–VC3）→ ISP → NoC → LPDDR5X（零拷貝 DMA-BUF）→ GPU/NPU + CAN-FD | CSI-2 短/長封包、資料標識（VC + DT）、ECC/CRC、lane 位元組分散；dma-buf 緩衝池狀態；CAN FD 位元級波形（BRS、填充位元、CRC-17、錯誤訊框） | D-PHY deskew、V4L2 DMABUF/EXPBUF、dma_fence、NoC QoS、CAN 終端電阻、TEC/REC 與 bus-off 恢復 |
+| **Lv.6** | 雲端 AI 伺服器叢集（NVIDIA/Google TPU/Meta 類） | Host CPU → PCIe Gen5/CXL 記憶體池化 → 8× GPU/TPU（NVLink）→ GPUDirect RDMA NIC → CPO 矽光子（PAM4）+ BMC（SMBus/Redfish） | GPUDirect 零拷貝 vs 主機繞道、PAM4 電轉光、眼圖與 Pre/Post-FEC BER、SMBus 溫度讀取 | kernel bypass（ibverbs）、nvidia-peermem、KP4 FEC 門檻、BMC 熱管理 |
 
-### Lv.3 AI 叢集：GPUDirect RDMA + CPO 光學 PAM4
-左側比較 GPUDirect 零拷貝與「經過主機記憶體繞道」的資料路徑；右側是 PAM4 四階電訊號轉成光強度，以及接收端眼圖、Q 值、Pre/Post-FEC BER。
-![AI 叢集](docs/screenshots/03-ai-rdma-cpo.png)
+---
+
+## 截圖導覽
+
+### Lv.2 觸控終端：充電器雜訊造成鬼點
+左：32 Tx × 18 Rx 的 ΔC 熱圖，Rx 方向出現雜訊條紋，紅圈為鬼點；右：DSP 管線各階段統計與 Tx 頻率雜訊分數（固定 150 kHz 正好落在雜訊頻帶）。
+![觸控矩陣](docs/screenshots/02-lv2-touch-matrix.png)
+
+### Lv.3 HDD：伺服 PID 參數錯誤
+Kp 過大、Kd 過小 → ζ ≈ 0.2、超調約 50% 並振盪，PES 超出寫入禁止門檻，寫入被延到下一圈。
+![HDD 伺服](docs/screenshots/03-lv3-hdd-servo.png)
+
+### Lv.4 NVMe SSD：NAND 90% 滿導致 GC 抖動
+左：NVMe 指令的 PCIe TLP 序列（Doorbell → MRd/CplD → DMA → CQE → MSI-X）與 SQ/CQ 環狀指標；右：64 區塊 × 16 頁的 NAND 熱圖（綠 = 有效、灰 = 無效、橘 = GC 抹除）。
+![SSD GC](docs/screenshots/04-lv4-ssd-nand-gc.png)
+
+### Lv.5 Edge AI：CSI-2 lane skew 造成 CRC 錯誤
+長 FPC 線讓 D3 lane 偏移，VC2（CAM2）長封包 CRC 失敗、整張 frame 被丟棄。
+![CSI-2](docs/screenshots/05-lv5-edge-csi2.png)
+
+### Lv.6 AI 叢集：CPO 雷射劣化，PAM4 眼圖閉合
+![AI 叢集](docs/screenshots/06-lv6-ai-rdma-cpo.png)
+
+### 細節視覺化
+
+| ONFI NAND 匯流排（00h-位址-30h-tR-資料輸出、80h/10h、60h/D0h、70h 狀態） | CAN FD：少一顆終端電阻 → 錯誤訊框 → TEC 上升 → bus-off |
+|---|---|
+| ![ONFI](docs/screenshots/07-onfi-bus.png) | ![CAN FD](docs/screenshots/08-canfd-busoff.png) |
+
+| HDD 讀寫通道：弱磁頭 → 硬判決 LDPC 失敗 | FPGA C2H 描述符環：32 格 + 每格一次中斷 → 溢位 |
+|---|---|
+| ![LDPC](docs/screenshots/09-ldpc.png) | ![DMA ring](docs/screenshots/10-fpga-ring.png) |
 
 ### 虛擬邏輯分析儀（底部抽屜）
-SPI Slave 被設成不同的 CPHA，MISO 解碼變紅（`0xF7 ≠ 0xEF`）；把 Master 的 SPI Mode 改對之後立刻轉綠。游標量到 SCLK 半週期 125 ns → 8 MHz。
-![邏輯分析儀](docs/screenshots/04-logic-analyzer.png)
+SPI Slave 改用相反 CPHA，MISO 解碼變紅（`0xF7 ≠ 0xEF`）；改正 Master 的 SPI Mode 後轉綠。游標量測 Δt = 125 ns → 8 MHz。
+![邏輯分析儀](docs/screenshots/11-logic-analyzer.png)
 
-### 白板面試挑戰模式
-限時 3 分鐘，HUD 疊在儀表板上，條件即時打勾，全部維持綠燈數秒即過關並評分。
-![挑戰模式](docs/screenshots/05-challenge.png)
+### 白板面試挑戰模式 / 快取一致性 + DVFS / 架構沙盒
+![挑戰模式](docs/screenshots/12-challenge.png)
+![一致性與 DVFS](docs/screenshots/13-coherency-dvfs.png)
+![沙盒](docs/screenshots/14-sandbox.png)
 
-### 快取一致性 + 熱管理/DVFS
-DMA 把 `0xFF` 寫進 DRAM，CPU 卻從 L1 讀到舊的 `0x00`，觸發 DATA CORRUPTION。右邊溫度超過上限後，調速器自動逐步降頻降壓，方塊圖上的封包也跟著變慢。
-![一致性與 DVFS](docs/screenshots/06-coherency-dvfs.png)
-
-### 自訂架構沙盒
-4 台 4K 攝影機擠在一條 4-lane CSI-2 上 → `150% - OVERLOADED`；整機功耗 20.1 W 超過 15 W 預算。
-![沙盒](docs/screenshots/07-sandbox.png)
-
-### 故障注入實驗室
-![故障實驗室](docs/screenshots/08-fault-lab.png)
+### Staff-Level 實驗室
+| 優先權反轉（無 PI → H 錯過 deadline） | 無鎖環形緩衝區 + 記憶體屏障 | SG-DMA：關閉 IOMMU 時的惡意 DMA |
+|---|---|---|
+| ![PI](docs/screenshots/15-staff-priority-inversion.png) | ![Barrier](docs/screenshots/16-staff-memory-barrier.png) | ![IOMMU](docs/screenshots/17-staff-iommu.png) |
 
 ---
 
 ## 架構示意圖
 
-### 程式模組架構
+### 程式模組
 
 ```mermaid
 flowchart LR
   subgraph Page["index.html（單一畫面儀表板）"]
-    direction TB
-    UI["方塊圖 SVG · 參數 · 指標<br/>視覺化 Canvas · OS 堆疊 · 故障卡"]
+    UI["6 層級選擇列 · 方塊圖 SVG · 參數 · 指標<br/>視覺化 Canvas · OS 堆疊 · 故障實驗室"]
   end
+
+  Catalog["js/products.js<br/>6 層級：節點、連線、模型、<br/>23 題故障、OS 堆疊、程式範例、計算器"]
 
   subgraph Core["assets/app.js（核心）"]
-    direction TB
     State["全域狀態 S"]
     Sims["裝置模擬<br/>NAND FTL · HDD NCQ · PAM4 · 熱"]
-    Models["效能模型<br/>CPU 預算 + M/M/1 + Little's law"]
-    Viz["視覺化器<br/>WaveViz · BusViz · PcieViz · RdmaViz"]
-    Flow["封包動畫 FlowAnimator"]
-    Bridge["window.CoreFlow<br/>on / emit / setParams / refreshAll"]
+    Models["通用效能模型<br/>CPU 預算 + M/M/1 + Little's law"]
+    Viz["內建視覺化<br/>Wave · Bus · PCIe/NVMe · RDMA/CPO"]
+    Bridge["window.CoreFlow<br/>ready · on/emit · registerViz"]
   end
 
-  subgraph Mods["js/ 外掛模組"]
-    LA["logicAnalyzer.js<br/>虛擬邏輯分析儀"]
-    CT["coherencyThermal.js<br/>快取一致性 + DVFS"]
-    CM["challengeMode.js<br/>白板挑戰"]
-    SB["sandbox.js<br/>架構沙盒"]
+  subgraph Plugins["js/ 外掛"]
+    VE["vizEmbedded.js<br/>ADC · 觸控 · 伺服 · LDPC · NCQ · ONFI<br/>DMA ring · CSI-2 · dma-buf · CAN FD"]
+    LA["logicAnalyzer.js"]
+    CT["coherencyThermal.js"]
+    CM["challengeMode.js"]
+    SB["sandbox.js"]
+    SL["staffLab.js"]
   end
 
+  Catalog -->|"CoreFlowCatalog(kernel)"| Core
   State --> Sims --> Models --> UI
-  State --> Viz --> UI
-  Flow --> UI
-  Bridge <-->|"frame / metrics / product / iface / os 事件"| LA & CT & CM & SB
-  CT -->|"S.perfScale（降頻係數）"| Models
-  CT -->|"S.perfScale"| Flow
-  CM -->|"佈置情境、讀取指標"| State
+  Viz --> UI
+  Bridge <-->|"frame / metrics / product / iface / os"| VE & LA & CT & CM & SB & SL
+  VE -->|"registerViz(kind)"| Viz
+  CT -->|"S.perfScale（DVFS 降頻）"| Models
 ```
 
-### 三個產品層級的資料路徑
+載入順序：`products.js` → `app.js` → `vizEmbedded.js` → 各模組；核心在 `DOMContentLoaded` 後啟動，模組透過 `CoreFlow.ready()` 初始化。
+
+### 6 層級資料路徑
 
 ```mermaid
-flowchart LR
-  subgraph L1["Lv.1 觸控與感測 MCU"]
-    PWR[Power / Clock] -->|Clock tree| MCU[STM32 Cortex-M33]
-    TCH[觸控 IC] -->|I2C + INT#| MCU
-    ADC[SPI ADC] -->|SPI| DMA[GPDMA] -->|AHB| MCU
-    MCU -->|USB HS| USB[USB PHY] -->|HID report| HOST[Host PC]
+flowchart TB
+  subgraph L1["Lv.1 Industrial MCU"]
+    AFE[類比前端] --> ADC[SPI ADC/DAC] -->|SPI 20 MHz| MCU[STM32H5]
+    TMP[TMP117 + 24LC256] -->|I2C| MCU
+    MCU --> DMA[GPDMA] --> MCU
+    MCU -->|USB HS Bulk CDC| PC[Host PC]
   end
-  subgraph L2["Lv.2 企業級儲存"]
-    CPU[Host CPU] -->|PCIe Gen4 x4| CTRL[NVMe 控制器]
-    CTRL -->|DMA SQ/CQ ring| HMEM[Host DRAM]
-    CTRL --> DCACHE[DRAM Cache / L2P]
-    CTRL -->|ONFI| NAND[NAND: FTL / GC / ECC]
-    CTRL -.->|或| HDD[HDD: Servo / NCQ]
+  subgraph L2["Lv.2 Touch Terminal"]
+    MAT[互電容矩陣] -->|Tx/Rx 掃描| DSP[觸控 DSP]
+    DSP -->|INT#| HS[Host SoC]
+    DSP -->|HID over I2C/SPI 240 Hz| HS
   end
-  subgraph L3["Lv.3 雲端 AI 叢集"]
-    HCPU[Host CPU] -->|PCIe Gen5 / CXL| SW[PCIe/CXL Switch]
-    SW --> GPU[8× GPU / NPU · NVLink]
-    GPU -->|GPUDirect RDMA| NIC[RDMA NIC]
-    NIC -->|224G SerDes| CPO[CPO 光引擎] -->|PAM4 光| FAB[Optical Fabric]
+  subgraph L3["Lv.3 Cold Storage HDD"]
+    H3[Host/HBA] -->|SATA/SAS| SOC[Cortex-R SoC + NCQ] --> SV[伺服 PID/VCM] --> PL[盤片]
+    PL --> RW[讀寫通道 LDPC] --> SOC
+  end
+  subgraph L4["Lv.4 NVMe SSD / FPGA"]
+    H4[Host] -->|PCIe Gen4/5 Doorbell| CT4[NVMe 控制器] -->|ONFI| NAND[NAND FTL/GC/WL]
+    FPGA[FPGA 擷取卡] -->|C2H 描述符環| HM[Host DRAM]
+  end
+  subgraph L5["Lv.5 Edge AI"]
+    CAM[4× Camera] -->|GMSL2| DES[Deserializer] -->|CSI-2 VC0-3| ISP --> NOC[NoC] --> DDR[LPDDR5X dma-buf] --> NPU[GPU/NPU]
+    NPU -->|CAN FD| VEH[車輛匯流排]
+  end
+  subgraph L6["Lv.6 AI Cluster"]
+    CPU6[Host CPU] -->|PCIe5/CXL| SW[Switch] --> GPU[8× GPU NVLink] -->|GPUDirect| NIC[RDMA NIC] -->|PAM4| CPO[CPO 光引擎]
     BMC -->|SMBus| GPU
   end
 ```
 
-### NVMe 指令生命週期（PcieViz 動畫內容）
+### NVMe 指令生命週期（Lv.4 PcieViz 動畫內容）
 
 ```mermaid
 sequenceDiagram
@@ -134,7 +185,7 @@ sequenceDiagram
   D->>C: MWr SQ Tail Doorbell
   C->>M: MRd 抓取 SQE (64 B)
   M-->>C: CplD
-  C->>C: FTL L2P → NAND 讀取
+  C->>C: FTL L2P → NAND tR
   C->>M: MWr 4 KiB 資料 (DMA → PRP)
   C->>M: MWr CQE (phase bit)
   alt MSI-X
@@ -147,55 +198,76 @@ sequenceDiagram
 
 ---
 
-## 功能細節
+## 故障注入題庫（23 題）
 
-### 1. 故障注入實驗室（9 種）
+每題都有一個「看起來合理但錯誤」的修法與一個正確修法；選錯會在事件紀錄中說明為什麼錯。
 
-| 層級 | 故障 | 錯誤修法（陷阱） | 正確修法 |
+| 層級 | 故障 | 陷阱修法 | 正確修法 |
 |---|---|---|---|
-| Lv.1 | I2C 匯流排鎖死（Slave 卡住 SDA） | 重置 MCU 的 I2C 周邊 | 送出 9 個時脈恢復脈衝 + STOP |
-| Lv.1 | 中斷風暴（Level 觸發未清除） | 提高 NVIC 優先權 | Edge 觸發 + 在延遲處理中讀暫存器清 INT |
-| Lv.1 | SPI Overrun（沒用 DMA） | 提高 SPI 時脈 | GPDMA 環形雙緩衝 |
-| Lv.2 | NVMe 中斷風暴 | 加大佇列深度 | 切換到 Hybrid Polling |
-| Lv.2 | NAND 90% 滿 GC 抖動 | 加大佇列深度 | 磨損平均 + 背景 GC + TRIM |
-| Lv.2 | HDD 關閉 NCQ | 提高控制器時脈 | 開啟 NCQ（旋轉位置排序） |
-| Lv.3 | GPUDirect 失效（繞道主機記憶體） | 增加 memcpy 執行緒 | 啟用 GPUDirect RDMA（peer memory） |
-| Lv.3 | CPO 雷射劣化（PAM4 眼圖閉合） | 把雷射偏壓電流開到最大 | SerDes 重新訓練 + RS(544,514) FEC |
-| Lv.3 | BMC SMBus 過熱警報 | 遮蔽 SMBALERT# | 風扇曲線拉高 + GPU 功耗上限 |
-
-### 2. 虛擬邏輯分析儀 `js/logicAnalyzer.js`
-- 以 ns 解析度產生理想訊號，再依 **Sample Rate (MHz)** 重新取樣，取樣率不足時邊緣真的會抖動、窄脈衝會消失、解碼會出錯（顯示 Nyquist / 4× 過取樣警告）。
-- **Trigger Delay (µs)**、**Timebase (µs/div)**、**Channels (4–8)** 皆為數值輸入；滾輪縮放、拖曳平移會同步回輸入框。
-- 點擊放置 A/B 游標（自動吸附到最近的邊緣），顯示 Δt 與 1/Δt。
-- 解碼氣泡：SPI 每個位元組的 hex、I2C 的 `START`、`0x48 [W]`、`ACK`、`DATA: 0xA5`、`Sr`、`NACK`、`STOP`。
-- **CPOL/CPHA 不匹配 bug**：Slave 改用相反 CPHA 的模式，Master 會在 MISO 正在變化的邊緣取樣，解碼變紅；把 SPI Mode 改成與 Slave 相同取樣邊緣的模式即轉綠。
-
-### 3. 快取一致性 + 熱管理/DVFS `js/coherencyThermal.js`
-- **RX（感測器 → CPU）**：DMA 寫 DRAM、CPU 命中 L1 舊資料。正確做法是 Invalidate；用 Clean 反而會把髒的舊資料寫回蓋掉 DMA 的資料。
-- **TX（CPU → 周邊）**：CPU 寫入停在 write-back L1，DMA 從 DRAM 讀到舊值。正確做法是 Clean/Flush；用 Invalidate 會直接丟掉 CPU 的資料。
-- **Non-cacheable（MPU/MMU）**：兩個方向都正確，代價是每次存取都打到 DRAM。
-- **DVFS**：Target Clock (MHz)、Core Voltage (mV)、Thermal Limit (°C) 三個數值輸入。`P_dyn = C_eff · V² · f · activity`，activity 跟著即時匯流排/CPU 使用率走，再加上隨溫度上升的漏電流；超過溫度上限時調速器每 0.5 秒沿 V/f 曲線降一階，SoC 方塊會發熱光、封包流速與吞吐量同步下降。
-
-### 4. 白板面試挑戰模式 `js/challengeMode.js`
-
-| # | 情境 | 過關條件 |
-|---|---|---|
-| 1 | STM32：100 kHz ADC + USB HS 串流掉封包（FIFO overrun） | 開啟 GPDMA 環形 ping-pong、DMA 中斷優先權高於 USB，掉包率 0% 維持 10 秒 |
-| 2 | NVMe SSD：4K 隨機寫入 IOPS 崩潰、WAF > 4.0 | 調高 Over-Provisioning (%)、開背景 GC，WAF < 2.0 且延遲 < 5 ms |
-| 3 | AI 伺服器：8-GPU 訓練叢集被 Host CPU 100% 卡住 | 切到 Linux、開 GPUDirect RDMA（kernel bypass）與 CXL 記憶體池化，CPU < 20% 且 GPU 吞吐 ≥ 90% |
-
-完成後顯示評分（S/A/B/C）與「Architecture Review Summary」，說明根因與修法為什麼有效。
-
-### 5. 自訂架構沙盒 `js/sandbox.js`
-- Host：`Cortex-M`、`ARM Linux SoC`、`x86 Server`
-- 介面：`I2C`、`SPI`、`MIPI CSI-2`、`PCIe Gen4/5`
-- 周邊：`4K Camera`、`Touch IC`、`NVMe NAND`、`100G NIC`
-- 數量、資料速率（Mbps/Gbps）、單位功耗（W）、功耗上限（W）、可用效率（預設 80%）全部可調。
-- 自動加總每條共享匯流排與 Host 記憶體 fabric 的頻寬需求，過載時紅色脈動並標示 `AXI Bus: 124% - OVERLOADED` 這類訊息，同時估算整機功耗（mW / W）。
+| Lv.1 | 高阻抗感測器 → ADC 建立時間不足（通道串擾） | 開 16× 過取樣 | 加運放緩衝 + RC kickback 濾波（或拉長 t_ACQ） |
+| Lv.1 | 沒用 DMA → SPI Overrun | 提高 SPI 時脈 | GPDMA 環形雙緩衝 |
+| Lv.1 | 80 B 跨 EEPROM 頁寫入 → 位址回捲覆蓋 | 提高 I2C 到 1 MHz | 依頁邊界分段 + ACK polling |
+| Lv.1 | I2C 匯流排鎖死（Slave 卡住 SDA） | 重置 MCU 的 I2C 周邊 | 9 個時脈恢復脈衝 + STOP |
+| Lv.2 | 充電器共模雜訊 → 鬼點 | 把觸控門檻提高 3 倍 | 開啟 Tx 頻率跳頻 |
+| Lv.2 | 關閉防掌誤觸 | 降低回報率到 60 Hz | 面積 + 形狀分類，回報 Confidence = 0 |
+| Lv.2 | INT# 中斷風暴（level 觸發未清除） | 提高 GPIO 中斷優先權 | threaded IRQ（IRQF_ONESHOT）讀報告清 INT |
+| Lv.2 | 上拉太弱 → I2C 只能跑 100 kHz | 回報率提高到 360 Hz | 加強上拉 → Fm+ 1 MHz（或改 HID-over-SPI） |
+| Lv.3 | 關閉 NCQ | 提高 SoC 時脈 | 開啟 NCQ（RPO 重排） |
+| Lv.3 | 伺服 PID 參數錯誤 | 提高主軸轉速 | 重調 Kp/Ki/Kd（ζ ≈ 0.85） |
+| Lv.3 | 機櫃旋轉振動 | 關閉寫入快取 | 開啟 RV 加速度計前饋 |
+| Lv.3 | 弱磁頭 → LDPC 解碼失敗 | NCQ 深度加到 256 | 軟判決 LDPC + read retry |
+| Lv.4 | NVMe 中斷風暴 | 佇列深度加到 1024 | Hybrid Polling |
+| Lv.4 | NAND 90% 滿 GC 抖動 | 加大佇列深度 | 磨損平均 + 背景 GC + TRIM |
+| Lv.4 | PCIe 降速到 Gen3 x1 | 增加 NVMe 佇列數 | 修通道 + 重新訓練連結（LTSSM Recovery/Equalization） |
+| Lv.4 | FPGA C2H 描述符環溢位 | 改用 4 KiB 描述符 | 環加到 1024 + 每 32 筆合併中斷（或綁核輪詢） |
+| Lv.5 | CSI-2 lane skew → CRC 錯誤 | 提高 ISP 時脈 | D-PHY deskew 校正 |
+| Lv.5 | ISP 與 NPU 之間 memcpy | 多開 memcpy 執行緒 | dma-buf 共享（EXPBUF → import fd） |
+| Lv.5 | NPU 突發流量餓死 ISP | 加深 ISP line buffer | NoC QoS：ISP 即時等級 + NPU 頻寬限制 |
+| Lv.5 | 少一顆 CAN 終端電阻 → bus-off | 資料段提高到 5 Mbit/s | 補 120 Ω 終端 + bus-off 恢復 |
+| Lv.6 | GPUDirect 失效（繞道主機記憶體） | 增加 memcpy 執行緒 | 啟用 GPUDirect RDMA（peer memory） |
+| Lv.6 | CPO 雷射劣化，眼圖閉合 | 把雷射偏壓電流開到最大 | SerDes 重新訓練 + RS(544,514) FEC |
+| Lv.6 | 風扇故障，SMBus 過熱警報 | 遮蔽 SMBALERT# | 風扇曲線拉高 + GPU 功耗上限 |
 
 ---
 
-## 快速開始
+## Staff-Level 系統面試實驗室
+
+在「Interview Fault-Injection Lab」面板右上角切換 **Fault Cards ⇄ Staff-Level Lab**（`js/staffLab.js`）。
+
+### 1. 優先權反轉（Priority Inversion）與 Mutex / Spinlock
+- 單核固定優先權排程器，三個任務 H > M > L 的捲動甘特圖。
+- L 持有 mutex，H 在 t=4 等鎖而阻塞，M 在 t=5 搶占 L 跑 9 個 tick → **H 在 t=19 才完成，錯過 t=12 的 deadline**（Mars Pathfinder 經典案例）。
+- 勾選 **Enable Priority Inheritance**：L 被提升到 H 的優先權（甘特圖上顯示 `p3`），M 無法搶占，L 釋放鎖後 H 立即執行，**t=10 完成**。
+- 切到 **Spinlock（preemption off）**：持鎖期間不可搶占，反轉時間被限制在臨界區長度（SMP 下 H 會在另一顆核心空轉）。
+- 依 OS 顯示對應 API：Linux `rt_mutex` / `PTHREAD_PRIO_INHERIT` / PREEMPT_RT、FreeRTOS `xSemaphoreCreateMutex()`；Windows AutoBoost / `KeAcquireSpinLock` 提升 IRQL。
+
+### 2. 無鎖環形緩衝區與記憶體屏障（`DMB` / `smp_wmb`）
+- 生產者 CPU0：`buf[w] = payload; WRITE_ONCE(w_idx, w+1);`，store 先進入 **store buffer**。
+- ARMv8 弱記憶體模型下，`w_idx` 可能比 payload 先變成可見 → 消費者 CPU1 讀到舊資料（紅色 CORRUPTED READ）。
+- 按 **Insert Memory Barrier (smp_wmb)**：store buffer 中出現 `DMB ISHST` 柵欄，順序被強制，遙測轉綠（實測 7/18 損壞 → 0/15）。
+- 可切換消費者端 `smp_rmb()` 與架構 **x86-64 (TSO)**（store-store 天生有序，只需編譯器屏障），並提示 `smp_store_release()` / `smp_load_acquire()` 寫法。
+
+### 3. Scatter-Gather DMA 與 IOMMU 保護
+- 實體記憶體為碎片化的 4 KiB 頁（K = 核心、U = 其他行程、F = frame 頁），DMA 引擎依 SG 描述符清單把 8 塊寫入分散的頁，右側組成連續的虛擬 frame。
+- IOMMU 開啟時描述符裡是連續的 IOVA，經 IOMMU 頁表轉成分散的 PA。
+- **Inject Rogue DMA Write**：
+  - IOMMU **關閉** → 寫入核心頁 → `KERNEL PANIC`（Windows 顯示 BUGCHECK 0x139）。
+  - IOMMU **開啟** → 交易被擋下並記錄 `DMAR: [DMA Write NO_PASID] … fault reason 0x05 PTE Write access is not set`（Windows：Kernel DMA Protection）。
+
+---
+
+## 其他模組
+
+| 模組 | 檔案 | 內容 |
+|---|---|---|
+| 虛擬邏輯分析儀 | `js/logicAnalyzer.js` | 底部抽屜；4–8 通道；Sample Rate / Trigger Delay / Timebase 數值輸入；滾輪縮放、拖曳平移；A/B 游標量測 Δt 與 1/Δt；SPI/I2C 解碼氣泡；CPOL/CPHA 不匹配 bug |
+| 快取一致性 + 熱管理/DVFS | `js/coherencyThermal.js` | DMA 與 CPU Cache 不一致（Invalidate / Clean / Non-cacheable 各自適用的方向）；P = C·V²·f 功耗、熱 RC 模型、超溫自動降頻降壓；6 層級各有自己的電源域 |
+| 白板挑戰模式 | `js/challengeMode.js` | 3 個 180 秒情境（STM32 ADC+USB 掉包、NVMe WAF 崩潰、AI 叢集 CPU 瓶頸），即時檢查表與架構檢討摘要 |
+| 架構沙盒 | `js/sandbox.js` | 自組 Host / 介面 / 周邊，計算各共享匯流排使用率與整機功耗，過載時紅色脈動 |
+
+---
+
+## 快速開始與 URL 參數
 
 ```bash
 git clone https://github.com/a3659718/CoreFlow-Lab.git
@@ -204,83 +276,69 @@ python -m http.server 8080
 # 瀏覽器開 http://localhost:8080
 ```
 
-沒有任何建置步驟或 npm 套件；任何靜態檔案伺服器都可以。
-
-### URL 參數（深層連結，方便分享特定情境）
-
 | 參數 | 範例 | 說明 |
 |---|---|---|
-| `tier` | `mcu` / `storage` / `ai` | 產品層級 |
-| `media` | `hdd` | Lv.2 使用 HDD |
-| `iface` | `i2c`, `pcie`, `flash`, `p2p`, `optical`… | 預設開啟的介面視覺化 |
+| `tier` | `mcu` `touch` `hdd` `ssd` `edge` `ai` | 產品層級（舊連結 `storage` 會自動轉成 `ssd` / `hdd`） |
+| `iface` | `ain` `scan` `vcm` `onfi` `c2h` `csi` `canlink` `optical`… | 預設開啟的介面視覺化 |
 | `os` | `linux` | OS 堆疊 |
-| `fault` | `nandGcFull`, `cpoEye`, `i2cLockup`… | 開頁就注入故障（可逗號分隔） |
-| `la` | `1` / `i2c` / `mismatch` | 打開邏輯分析儀（`cursors=1` 預放游標） |
-| `challenge` | `1`～`3` / `menu` | 直接開始挑戰 |
-| `coh`, `cohfix` | `rx` / `tx`，`invalidate` / `clean` / `noncache` | 執行一致性情境 |
-| `hot` | `1` | 把時脈/電壓拉高觸發 DVFS |
-| `only` | `coherencyPanel,dvfsPanel` | 只顯示指定面板 |
-| `settle` | `1` | 快轉約 30 秒模擬（截圖用） |
+| `fault` | `adcSettling,eepromPage` | 開頁就注入故障（逗號分隔） |
+| `staff` | `pi` `rb` `sg` | 直接打開 Staff-Level 實驗室（`fix=1` 套用修正、`rogue=off` 模擬無 IOMMU 的惡意 DMA） |
+| `la` | `1` `i2c` `mismatch` | 打開邏輯分析儀（`cursors=1` 預放游標） |
+| `challenge` | `1`～`3` `menu` | 直接開始挑戰 |
+| `coh` `cohfix` `hot` | `rx` / `invalidate` / `1` | 一致性情境與 DVFS 超溫 |
+| `only` | `vizPanel,osPanel` | 只顯示指定面板 |
+| `settle` | `1` | 快轉模擬（截圖用） |
 
-例如：`?tier=storage&iface=flash&fault=nandGcFull&os=linux`
+例如：`?tier=hdd&iface=vcm&fault=servoPid&os=linux`
 
----
-
-## 目錄結構
+### 目錄結構
 
 ```
 CoreFlow-Lab/
-├── index.html                單一畫面儀表板
-├── .htaccess                 Apache：Gzip、快取、安全標頭
+├── index.html
+├── .htaccess                   Apache：Gzip、快取、安全標頭
+├── .github/workflows/pages.yml GitHub Pages 自動部署
 ├── assets/
-│   ├── app.css               全部樣式（含模組）
-│   └── app.js                核心：狀態、模擬、模型、視覺化、方塊圖、模組橋接 API
+│   ├── app.css
+│   └── app.js                  核心：狀態、模擬、通用模型、內建視覺化、方塊圖、模組橋接
 ├── js/
-│   ├── logicAnalyzer.js      虛擬邏輯分析儀
-│   ├── coherencyThermal.js   快取一致性 + 熱管理/DVFS
-│   ├── challengeMode.js      白板面試挑戰
-│   └── sandbox.js            自訂架構沙盒
-└── docs/screenshots/         README 截圖
+│   ├── products.js             6 層級目錄（節點/連線/模型/故障/OS 堆疊/範例/計算器）
+│   ├── vizEmbedded.js          韌體向視覺化（ADC、觸控、伺服、LDPC、ONFI、DMA ring、CSI-2、dma-buf、CAN FD）
+│   ├── logicAnalyzer.js
+│   ├── coherencyThermal.js
+│   ├── challengeMode.js
+│   ├── sandbox.js
+│   └── staffLab.js
+└── docs/screenshots/
 ```
 
 ---
 
 ## 部署
 
-### GitHub Pages
-1. 到 repo **Settings → Pages**。
-2. **Source** 選 `Deploy from a branch`，Branch 選 `main`、資料夾 `/ (root)`，按 Save。
-3. 約 1 分鐘後即可在 `https://a3659718.github.io/CoreFlow-Lab/` 使用。
-
-> GitHub Pages 不會讀 `.htaccess`，但本專案不依賴它也能正常運作。
+### GitHub Pages（已設定）
+`.github/workflows/pages.yml` 會在每次 push 到 `main` 時自動部署。Repo 的 **Settings → Pages → Source** 需為 **GitHub Actions**。
 
 ### Apache HTTP Server
-把整個資料夾複製到 DocumentRoot（或任一子目錄），並確認該目錄允許 `AllowOverride FileInfo Indexes Options`（或 `All`）。`.htaccess` 已包含：
+複製整個資料夾到 DocumentRoot，並允許 `AllowOverride FileInfo Indexes Options`（或 `All`）。`.htaccess` 包含：
+- `mod_deflate` Gzip（HTML/CSS/JS/JSON/SVG）
+- HTML 每次重新驗證；CSS/JS 快取 1 年（`immutable`）
+- `X-Content-Type-Options`、`Referrer-Policy`、`X-Frame-Options`、嚴格的 `Content-Security-Policy`
 
-- `mod_deflate` Gzip 壓縮（HTML/CSS/JS/JSON/SVG）
-- `mod_expires` + `mod_headers`：HTML 每次重新驗證，CSS/JS 快取 1 年（`immutable`）
-- 安全標頭：`X-Content-Type-Options`、`Referrer-Policy`、`X-Frame-Options`、嚴格的 `Content-Security-Policy`（本專案無 inline script / 外部 CDN）
-
-**每次部署新版本時，記得把 `index.html` 裡的 `?v=1.1.0` 改掉**，否則瀏覽器會繼續用快取中的舊 JS/CSS。
-
----
-
-## 模型說明（請先讀）
-
-畫面上的數字是**教學用的一階模型**，用來說明趨勢與因果，不是任何廠商的規格值：
-
-- 效能：每個產品回傳容量與 CPU 成本，套用 CPU 預算上限、M/M/1 延遲（以 Little's law 的 QD/吞吐量為上界），p99 ≈ 指數尾巴 × ln(100)。
-- NAND：64 區塊 × 16 頁的頁面映射 FTL、貪婪 GC、獨立的 GC 寫入串流、動態 + 靜態磨損平均、80/20 冷熱資料。
-- PAM4：以雜訊 σ 與位準壓縮計算 Q 值，BER ≈ ¾·erfc(Q/√2)，KP4 FEC 門檻 2.4e-4。
-- 熱：一階 RC 熱模型 + 每 0.5 秒的調速器。
-
-適合用途：面試準備、教學、系統設計討論、向非硬體背景的同事解釋「為什麼會卡」。
+**每次發佈新版本請更新 `index.html` 中的 `?v=1.2.0`**，否則瀏覽器會沿用快取的舊 JS/CSS。
 
 ---
 
-## 技術規範
+## 模型說明
 
-- 全部程式碼、識別字、註解皆為英文；介面文字為英文（README 為中文說明）。
-- 單一畫面儀表板（無分頁導覽）；邏輯分析儀為可收合的底部抽屜，挑戰模式為疊加 HUD。
-- 所有可調參數使用數值輸入框（非滑桿）。
-- 支援桌面與手機寬度（RWD），尊重 `prefers-reduced-motion`。
+畫面上的數字是**教學用的一階模型**，用來呈現趨勢與因果，不是任何廠商的規格值：
+
+- **效能**：各層回傳容量與 CPU 成本 → CPU 預算上限 → M/M/1 延遲（以 Little's law 的 QD/吞吐量為上界），p99 ≈ 指數尾巴 × ln(100)。
+- **SAR ADC**：τ = (R_src + R_sw)·C_sample；建立誤差 = 2^N·e^(−t_ACQ/τ)；SINAD/ENOB 含量化、熱雜訊（÷√OSR）與建立誤差。
+- **觸控**：32×18 高斯 ΔC 模型、連通元件 blob 偵測、面積分類（手掌/手指/鬼點）。
+- **HDD 伺服**：x″ = u + d（雙積分器）+ PID、電流飽和、RV 正弦擾動；ζ = Kd/(2√Kp)。
+- **LDPC**：raw BER 由 SNR 推得，硬/軟判決有不同可解門檻。
+- **NAND**：64 區塊 × 16 頁頁映射 FTL、貪婪 GC、獨立 GC 寫入串流、動靜態磨損平均、80/20 冷熱資料。
+- **CSI-2 / LPDDR5X / CAN FD / PAM4 / 熱**：頻寬、錯誤率與狀態機皆為簡化模型。
+
+適合用途：韌體/驅動面試準備、教學、系統設計討論。

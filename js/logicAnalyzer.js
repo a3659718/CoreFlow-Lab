@@ -645,6 +645,5 @@
   }
 
   CF.logicAnalyzer = { state: LA, toggle, setProtocol, setMismatch, capture };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  CF.ready(init);   // after the core has booted (all deferred scripts loaded)
 })();

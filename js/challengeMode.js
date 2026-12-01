@@ -27,7 +27,7 @@
       setup() {
         CF.selectProduct('mcu');
         Object.assign(S, { spiDma: false, dmaIrqPrio: 6, usbIrqPrio: 2 });
-        CF.setParams({ packetRateKHz: 8 });
+        CF.setParams({ packetRateKHz: 12.5 });   // 12.5 k frames/s × 8 channels = 100 kSPS
         CF.selectIface('dmabus', true);
         CF.refreshAll();
       },
@@ -52,12 +52,10 @@
       tag: 'NVMe SSD',
       title: '4K random write IOPS collapsed, WAF > 4.0',
       brief: 'A database host filled its NVMe drive to ~90% with no TRIM. Random-write IOPS fell off a cliff and tail latency exploded. Bring write amplification and latency back under control.',
-      hints: ['Click the "ONFI NAND" link: the PCIe/NAND visualizer has Over-Provisioning (OP %) and BG GC controls.', 'More spare area means GC victims hold fewer valid pages. Client drives ship ~7% OP, write-heavy enterprise drives 28% or more: watch the WAF readout settle after each change.'],
+      hints: ['Click the "FTL / GC" link: the PCIe/NAND visualizer has Over-Provisioning (OP %) and BG GC controls.', 'More spare area means GC victims hold fewer valid pages. Client drives ship ~7% OP, write-heavy enterprise drives 28% or more: watch the WAF readout settle after each change.'],
       hold: 5,
       setup() {
-        if (S.productId !== 'storage') CF.selectProduct('storage');
-        if (S.media !== 'ssd') CF.selectMedia('ssd');
-        CF.selectProduct('storage');
+        CF.selectProduct('ssd');
         Object.assign(S, { bgGc: false, wearLeveling: true });
         CF.NAND.fillTo(0.9);
         CF.setParams({ packetRateKHz: 1200, queueDepth: 4096 });
@@ -312,6 +310,5 @@
   }
 
   CF.challenge = { SCENARIOS, state: CH, start, open, close };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  CF.ready(init);   // after the core has booted (all deferred scripts loaded)
 })();

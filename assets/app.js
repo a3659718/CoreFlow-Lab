@@ -167,7 +167,8 @@
       gpuDirect: true, fec: true, laserDegraded: false, serdesRetrained: true, laserOverBias: false,
       fanFail: false, fanBoost: false, powerCap: false, gpuTemp: 64,
       cxlPool: true, dmaIrqPrio: 2, usbIrqPrio: 5, nandOpPct: 7,
-    });
+    }, cloneDefaults());
+    S.media = S.productId === 'hdd' ? 'hdd' : 'ssd';
     NAND.reset();
     HDD.reset();
   }
@@ -428,127 +429,19 @@
   }
 
   /* =====================================================================
-   * 4. Performance models
-   *    Each model returns raw capacity/cost terms; computeMetrics() applies
-   *    a generic CPU-budget + M/M/1-style latency + Little's-law queue model.
+   * 4. Product catalog (js/products.js): tiers, models, faults, OS stacks
    * ===================================================================== */
-  function modelMcu(p, s) {
-    const clk = p.clockMHz;
-    const i2cHz = clk >= 64 ? 1e6 : 4e5;                 // Fm+ needs a fast kernel clock
-    const bits = 87;                                      // ~9 bytes x 9 bits + S/Sr/P
-    const i2cCap = s.i2cStuck ? 0 : i2cHz / bits;
-    const usbCap = 8000;                                  // one interrupt IN per 125 µs microframe
-    const adcSps = Math.min(1e6, (clk * 1e6) / 80);
-    const spiIrq = s.spiDma ? adcSps / 256 : adcSps;      // HT/TC per 512 samples vs per-sample RXNE
-    const spiCost = (s.spiDma ? 2.0 : 0.95) * (160 / clk);
-    const storm = s.intTrigger === 'level' && !s.intAckDeferred;
-    const stormIrq = storm ? 6e5 : 0;
-    const isrUs = 4.0 * (160 / clk);
-    const overrun = !s.spiDma && spiIrq * spiCost > 0.9e6;
-    const drop = mcuStreamDropRate(s);
-    return {
-      capOps: Math.min(i2cCap, usbCap),
-      offeredOps: p.packetRateKHz * 1000,
-      bytesPerOp: 8,
-      baseLatUs: (bits / i2cHz) * 1e6 + isrUs + 62.5,
-      cpuPerOpUs: isrUs,
-      cpuFixedUs: spiIrq * spiCost + stormIrq * 1.7 * (160 / clk) + 30000,
-      cpuBudgetUs: 1e6,
-      irqPerOp: 1,
-      irqFixed: spiIrq + stormIrq,
-      unit: 'reports/s',
-      extras: [
-        ['I2C bus', s.i2cStuck ? 'HUNG · SDA held low' : (i2cHz >= 1e6 ? 'Fm+ 1 MHz · idle OK' : 'Fm 400 kHz · idle OK'), s.i2cStuck ? 'bad' : 'ok'],
-        ['SPI ADC path', `${fmtSI(adcSps)}SPS · ${s.spiDma ? 'GPDMA circular' : 'CPU per-sample IRQ'}`, s.spiDma ? 'ok' : 'bad'],
-        ['SPI OVR', overrun ? 'samples dropping' : 'none', overrun ? 'bad' : 'ok'],
-        ['EXTI INT#', storm ? 'LEVEL · never acked' : 'EDGE · deferred ack', storm ? 'bad' : 'ok'],
-        ['ADC→USB stream drops', `${(drop * 100).toFixed(1)}% · NVIC DMA ${s.dmaIrqPrio} / USB ${s.usbIrqPrio}`, drop > 0 ? 'bad' : 'ok'],
-      ],
-    };
-  }
-
-  /**
-   * ADC → USB streaming loss. Without DMA the per-sample ISR overruns the SPI FIFO.
-   * With DMA, a DMA HT/TC IRQ that cannot pre-empt the (long) USB ISR misses the
-   * ping-pong half-buffer deadline now and then.
-   */
-  function mcuStreamDropRate(s) {
-    if (!s.spiDma) return 0.37;
-    if (s.dmaIrqPrio >= s.usbIrqPrio) return 0.045;
-    return 0;
-  }
-
-  function modelStorage(p, s) {
-    const mode = s.completionMode;
-    const cost = { msix: 4.0, hybrid: 1.6, poll: 0.9 }[mode];       // CPU µs per I/O
-    const irqPerOp = { msix: 1, hybrid: 0.08, poll: 0 }[mode];
-    const spin = mode === 'poll' ? 1e6 : 0;                          // one core burns 100%
-    const modeLabel = { msix: 'MSI-X per completion', hybrid: 'Hybrid polling', poll: 'Busy polling' }[mode];
-    if (s.media === 'ssd') {
-      const waf = NAND.wafEma;
-      const base = (82 - (mode === 'poll' ? 2.5 : mode === 'hybrid' ? 1.2 : 0)) * NAND.latFactor;
-      const ctrlCap = (p.clockMHz * 1500) / Math.max(1, waf);
-      const qdCap = p.queueDepth / (base * 1e-6);
-      const es = NAND.eraseStats();
-      const vf = NAND.validFrac();
-      return {
-        capOps: Math.min(ctrlCap, qdCap), offeredOps: p.packetRateKHz * 1000, bytesPerOp: 4096,
-        baseLatUs: base, cpuPerOpUs: cost, cpuFixedUs: spin, cpuBudgetUs: 4e6,
-        irqPerOp, irqFixed: 0, unit: 'IOPS',
-        extras: [
-          ['Completion', modeLabel, mode === 'msix' && faultActive('ssdIrqStorm') ? 'bad' : 'ok'],
-          ['Write amplification', waf.toFixed(2), waf > 3 ? 'bad' : waf > 1.8 ? 'warn' : 'ok'],
-          ['NAND valid / free blk', `${(vf * 100).toFixed(0)}% / ${NAND.free.length}`, vf > 0.85 ? 'bad' : 'ok'],
-          ['Erase count min/max', `${es.min} / ${es.max}`, es.max - es.min > 12 ? 'warn' : 'ok'],
-          ['Wear leveling · BG GC', `${s.wearLeveling ? 'ON' : 'OFF'} · ${s.bgGc ? 'ON' : 'OFF'}`, s.wearLeveling && s.bgGc ? 'ok' : 'warn'],
-        ],
-      };
-    }
-    const qd = Math.min(32, Math.max(1, p.queueDepth));
-    const mech = 8.5 + 4.17;                                         // avg seek + half rotation (ms)
-    const eff = s.ncq ? mech / (1 + 0.35 * Math.log2(qd)) : mech;
-    const base = (eff + 0.05) * 1000;
-    return {
-      capOps: 1e6 / base, offeredOps: p.packetRateKHz * 1000, bytesPerOp: 4096,
-      baseLatUs: base, cpuPerOpUs: cost, cpuFixedUs: spin, cpuBudgetUs: 4e6,
-      irqPerOp, irqFixed: 0, unit: 'IOPS',
-      extras: [
-        ['Completion', modeLabel, 'ok'],
-        ['NCQ', s.ncq ? `ON · RPO over ${qd} tags` : 'OFF · FIFO seeks', s.ncq ? 'ok' : 'bad'],
-        ['Avg access (sim)', `${HDD.avgAccessMs.toFixed(1)} ms`, HDD.avgAccessMs > 9 ? 'warn' : 'ok'],
-        ['Mechanical model', `${eff.toFixed(1)} ms / IO`, 'ok'],
-      ],
-    };
-  }
-
-  function modelAi(p, s) {
-    const bytes = 65536;
-    const ber = linkBer();
-    const fecFactor = ber.post < 1e-12 ? 1 : ber.post < 1e-6 ? 0.85 : ber.post < 1e-3 ? 0.5 : 0.2;
-    const optical = 200e9 * fecFactor;                   // 1.6 Tb/s CPO port
-    const nic = p.clockMHz * 0.1e9;                      // packet engine
-    const path = s.gpuDirect ? 8 * 55e9 : 48e9;          // P2P via switch vs host-DRAM memcpy
-    const throttled = s.gpuTemp >= 88;
-    const capB = Math.min(optical, nic, path) * (throttled ? 0.55 : 1);
-    const base = s.gpuDirect ? 2.4 : 2.4 + (2 * bytes / 12e9) * 1e6 + 1.5;
-    return {
-      capOps: capB / bytes, offeredOps: p.packetRateKHz * 1000, bytesPerOp: bytes,
-      baseLatUs: base,
-      // Kernel-bypass post/poll cost; the Windows ND path is modeled as slightly heavier.
-      cpuPerOpUs: s.gpuDirect ? (s.os === 'windows' ? 0.35 : 0.12) : (bytes / 10e9) * 1e6 + 0.3,
-      // Without CXL pooling the host runs NUMA balancing / page-migration threads
-      // to stage tensors between host tiers (~2.6 of 8 cores).
-      cpuFixedUs: s.cxlPool ? 0 : 2.6e6, cpuBudgetUs: 8e6,
-      irqPerOp: 0.002, irqFixed: 2000, unit: 'msgs/s',
-      extras: [
-        ['Data path', s.gpuDirect ? 'GPUDirect zero-copy' : 'Host bounce (2 copies)', s.gpuDirect ? 'ok' : 'bad'],
-        ['Pre-FEC BER', ber.pre.toExponential(1), ber.pre > ber.limit ? 'bad' : 'ok'],
-        ['Post-FEC BER', ber.post <= 1e-15 ? '< 1e-15' : ber.post.toExponential(1), ber.post > 1e-12 ? 'bad' : 'ok'],
-        ['GPU temp (SMBus)', `${S.gpuTemp.toFixed(0)} °C${throttled ? ' · THROTTLING' : ''}`, throttled ? 'bad' : S.gpuTemp > 82 ? 'warn' : 'ok'],
-        ['CXL memory pooling', s.cxlPool ? 'ON · CXL.mem tier' : 'OFF · host page migration', s.cxlPool ? 'ok' : 'warn'],
-      ],
-    };
-  }
+  if (typeof window.CoreFlowCatalog !== 'function') throw new Error('js/products.js must load before assets/app.js');
+  const CATALOG = window.CoreFlowCatalog({
+    C, S, NAND, HDD, clamp, rand, randInt, fmtSI, fmtRate, fmtUs, hex, erfc, gauss, TAU,
+    linkBer, linkEye, faultActive,
+    setParams: (...a) => setParams(...a),
+    startI2cRecovery: () => startI2cRecovery(),
+  });
+  const { PRODUCTS, FAULTS, OS_STACKS, SNIPPETS, calc } = CATALOG;
+  const mcuStreamDropRate = CATALOG.mcuStreamDropRate;
+  const cloneDefaults = () => JSON.parse(JSON.stringify(CATALOG.stateDefaults));
+  Object.assign(S, cloneDefaults());
 
   function computeMetrics() {
     const prod = PRODUCTS[S.productId];
@@ -576,433 +469,6 @@
       drops: Math.max(0, offered - cap), util: cap > 0 ? served / cap : 1,
     };
   }
-
-  /* =====================================================================
-   * 5. Product catalog
-   * ===================================================================== */
-  const PRODUCTS = {
-    mcu: {
-      id: 'mcu', tier: 'Lv.1', name: 'Touch & Sensor MCU', chip: 'STM32', view: [960, 400],
-      defaults: () => ({ clockMHz: 160, packetRateKHz: 1, queueDepth: 8 }),
-      limits: { clockMHz: [4, 480], packetRateKHz: [0.01, 20], queueDepth: [1, 64] },
-      steps: { clockMHz: 1, packetRateKHz: 0.01, queueDepth: 1 },
-      defaultIface: 'i2c', visRateScale: 3,
-      faults: ['i2cLockup', 'mcuIrqStorm', 'spiOverrun'],
-      model: modelMcu,
-      hints: (p) => ({
-        clockMHz: `SYSCLK · I2C ${p.clockMHz >= 64 ? 'Fm+ 1 MHz' : 'Fm 400 kHz'} · ADC ${fmtSI(Math.min(1e6, p.clockMHz * 1e6 / 80))}SPS`,
-        packetRateKHz: `Touch HID reports offered: ${fmtSI(p.packetRateKHz * 1000)}/s (USB HS max 8k/s)`,
-        queueDepth: 'HID report FIFO between ISR and USB IN endpoint',
-      }),
-      nodes: [
-        { id: 'pwr', x: 20, y: 24, title: 'Power / Clock', sub: (s) => `PWR · RCC · PLL → ${s.params.clockMHz} MHz` },
-        { id: 'touch', x: 20, y: 150, title: 'Capacitive Touch IC', sub: 'I2C 0x38 · INT# active-low' },
-        { id: 'adc', x: 20, y: 300, title: 'SPI ADC', sub: '12-bit SAR · ≤1 MSPS' },
-        { id: 'mcu', x: 350, y: 130, w: 230, h: 112, title: 'STM32 Cortex-M33', sub: 'NVIC · EXTI · SRAM · HID stack' },
-        { id: 'dma', x: 350, y: 300, w: 230, title: 'GPDMA', sub: 'linked-list · circular · HT/TC' },
-        { id: 'usb', x: 740, y: 150, w: 200, title: 'USB HS PHY', sub: 'HID IN EP 0x81 · 125 µs' },
-        { id: 'host', x: 740, y: 300, w: 200, title: 'Host PC', sub: (s) => (s.os === 'windows' ? 'hidusb.sys → hidclass.sys' : 'usbhid → hid-multitouch') },
-      ],
-      links: [
-        { id: 'clk', label: 'Clock Tree', pts: [[190, 53], [465, 53], [465, 130]], color: C.violet, viz: { kind: 'clock' }, weight: 0.5 },
-        { id: 'i2c', label: 'I2C', pts: [[190, 166], [350, 166]], color: C.cyan, viz: { kind: 'i2c', mode: 'touch' }, dir: 'both' },
-        { id: 'int', label: 'INT#', pts: [[190, 196], [350, 196]], color: C.pink, viz: { kind: 'i2c', mode: 'touch' }, weight: 0.6 },
-        { id: 'spi', label: 'SPI', pts: [[190, 329], [350, 329]], color: C.amber, viz: { kind: 'spi' }, weight: 1.6 },
-        { id: 'dmabus', label: 'AHB → SRAM', pts: [[465, 300], [465, 242]], color: C.blue, viz: { kind: 'bus', bus: 'ahb' } },
-        { id: 'hid', label: 'USB HS', pts: [[580, 179], [740, 179]], color: C.green, viz: { kind: 'bus', bus: 'usb' } },
-        { id: 'usbhost', label: 'HID Report', pts: [[840, 208], [840, 300]], color: C.green, viz: { kind: 'bus', bus: 'usb' } },
-      ],
-    },
-
-    storage: {
-      id: 'storage', tier: 'Lv.2', name: 'Enterprise Storage', chip: 'NVMe SSD / HDD', view: [960, 400],
-      defaults: (s) => (s.media === 'ssd'
-        ? { clockMHz: 2000, packetRateKHz: 300, queueDepth: 64 }
-        : { clockMHz: 800, packetRateKHz: 0.15, queueDepth: 32 }),
-      limits: { clockMHz: [100, 4000], packetRateKHz: [0.01, 5000], queueDepth: [1, 4096] },
-      steps: { clockMHz: 1, packetRateKHz: 0.01, queueDepth: 1 },
-      defaultIface: 'pcie', visRateScale: 0.05,
-      faults: ['ssdIrqStorm', 'nandGcFull', 'hddNcqOff'],
-      model: modelStorage,
-      hints: (p, s) => ({
-        clockMHz: s.media === 'ssd' ? 'Controller cores (FTL / DMA engine throughput)' : 'HBA / drive SoC clock (not the bottleneck)',
-        packetRateKHz: `Offered load: ${fmtSI(p.packetRateKHz * 1000)} IOPS × 4 KiB = ${fmtRate(p.packetRateKHz * 1000 * 4096)}`,
-        queueDepth: s.media === 'ssd' ? 'Outstanding commands per NVMe SQ' : 'Outstanding commands (NCQ uses ≤ 32 tags)',
-      }),
-      nodes: [
-        { id: 'cpu', x: 20, y: 24, w: 200, title: 'Host CPU', sub: (s) => (s.os === 'windows' ? 'Storport + stornvme.sys' : 'blk-mq + nvme-pci') },
-        { id: 'hostmem', x: 20, y: 290, w: 200, title: 'Host DRAM', sub: 'SQ/CQ rings · PRP buffers' },
-        { id: 'ctrl', x: 390, y: 130, w: 220, h: 112, title: (s) => (s.media === 'ssd' ? 'NVMe SSD Controller' : 'HDD Controller SoC'), sub: (s) => (s.media === 'ssd' ? 'DMA · FTL · LDPC ECC' : 'DMA · NCQ · servo DSP') },
-        { id: 'cache', x: 390, y: 300, w: 220, title: 'DRAM Cache', sub: (s) => (s.media === 'ssd' ? 'L2P table · write buffer' : 'track buffer · write cache') },
-        { id: 'media', x: 760, y: 130, w: 180, h: 112, title: (s) => (s.media === 'ssd' ? 'NAND Flash' : 'HDD Platters'), sub: (s) => (s.media === 'ssd' ? 'ONFI · GC · wear' : 'servo · NCQ · 7200 rpm') },
-      ],
-      links: [
-        { id: 'pcie', label: 'PCIe Gen4 x4', pts: [[220, 53], [300, 53], [300, 166], [390, 166]], color: C.cyan, viz: { kind: 'pcie' }, dir: 'both', weight: 1.2 },
-        { id: 'dma', label: 'DMA Ring (SQ/CQ)', pts: [[390, 210], [330, 210], [330, 318], [220, 318]], color: C.amber, viz: { kind: 'pcie' }, dir: 'both' },
-        { id: 'membus', label: 'DDR5', pts: [[120, 82], [120, 290]], color: C.blue, viz: { kind: 'bus', bus: 'ddr' }, weight: 0.7 },
-        { id: 'cachebus', label: 'Cache', pts: [[500, 242], [500, 300]], color: C.violet, viz: { kind: 'bus', bus: 'l2p' }, dir: 'both', weight: 0.7 },
-        { id: 'flash', label: (s) => (s.media === 'ssd' ? 'ONFI NAND' : 'Servo / R-W'), pts: [[610, 186], [760, 186]], color: C.green, viz: { kind: 'pcie' }, dir: 'both' },
-      ],
-    },
-
-    ai: {
-      id: 'ai', tier: 'Lv.3', name: 'Cloud AI Server Cluster', chip: '8× GPU · RDMA · CPO', view: [980, 400],
-      defaults: () => ({ clockMHz: 2100, packetRateKHz: 1500, queueDepth: 256 }),
-      limits: { clockMHz: [500, 4000], packetRateKHz: [1, 6000], queueDepth: [1, 4096] },
-      steps: { clockMHz: 1, packetRateKHz: 1, queueDepth: 1 },
-      defaultIface: 'p2p', visRateScale: 0.01,
-      faults: ['gpuDirectOff', 'cpoEye', 'bmcThermal'],
-      model: modelAi,
-      hints: (p) => ({
-        clockMHz: 'NIC / DPU packet-engine clock',
-        packetRateKHz: `${fmtSI(p.packetRateKHz * 1000)} RDMA msgs/s × 64 KiB = ${fmtRate(p.packetRateKHz * 1000 * 65536)} offered`,
-        queueDepth: 'Outstanding work requests per QP (send queue depth)',
-      }),
-      nodes: [
-        { id: 'cpu', x: 20, y: 20, w: 170, title: 'Host CPU', sub: 'NCCL ctrl · verbs' },
-        { id: 'hostmem', x: 20, y: 130, w: 170, title: 'Host DRAM', sub: 'pinned bounce buffers' },
-        { id: 'bmc', x: 20, y: 300, w: 170, title: 'BMC', sub: 'SMBus · Redfish · IPMI' },
-        { id: 'sw', x: 260, y: 20, w: 220, title: 'PCIe Gen5 / CXL Switch', sub: 'P2P · ACS · CXL.mem' },
-        { id: 'gpus', x: 260, y: 140, w: 300, h: 180, title: '8× GPU / NPU', sub: 'NVLink mesh · HBM', kind: 'gpus' },
-        { id: 'nic', x: 620, y: 20, w: 170, title: 'RDMA NIC', sub: 'RoCEv2 · GPUDirect' },
-        { id: 'cpo', x: 620, y: 170, w: 170, title: 'CPO Optical Engine', sub: 'PAM4 · 1.6 Tb/s' },
-        { id: 'fabric', x: 830, y: 170, w: 130, title: 'Optical Fabric', sub: '→ remote rack' },
-      ],
-      links: [
-        { id: 'pcie5', label: 'PCIe Gen5 / CXL', pts: [[190, 49], [260, 49]], color: C.blue, viz: { kind: 'bus', bus: 'cxl' }, dir: 'both', weight: 0.6 },
-        { id: 'swgpu', label: 'PCIe P2P', pts: [[370, 78], [370, 140]], color: C.cyan, viz: { kind: 'rdma' }, dir: 'both' },
-        { id: 'swnic', label: 'PCIe → NIC', pts: [[480, 36], [620, 36]], color: C.cyan, viz: { kind: 'rdma' } },
-        { id: 'p2p', label: 'GPUDirect RDMA', pts: [[560, 180], [592, 180], [592, 66], [620, 66]], color: C.green, viz: { kind: 'rdma' }, active: (s) => s.gpuDirect, weight: 1.4 },
-        { id: 'bounce', label: 'Bounce copy', pts: [[260, 232], [225, 232], [225, 159], [190, 159]], color: C.amber, viz: { kind: 'rdma' }, active: (s) => !s.gpuDirect, weight: 1.3 },
-        { id: 'cpucopy', label: 'memcpy', pts: [[105, 130], [105, 78]], color: C.amber, viz: { kind: 'rdma' }, active: (s) => !s.gpuDirect },
-        { id: 'nvlink', label: 'NVLink', pts: [[285, 306], [535, 306]], color: C.violet, viz: { kind: 'bus', bus: 'nvlink' }, dir: 'both' },
-        { id: 'serdes', label: '224G SerDes', pts: [[705, 78], [705, 170]], color: C.cyan, viz: { kind: 'rdma' } },
-        { id: 'optical', label: 'Optical PAM4', pts: [[790, 199], [830, 199]], color: C.pink, viz: { kind: 'rdma' }, dir: 'both' },
-        { id: 'smbus', label: 'SMBus', pts: [[190, 329], [232, 329], [232, 292], [260, 292]], color: C.amber, viz: { kind: 'i2c', mode: 'smbus' }, weight: 0.5 },
-      ],
-    },
-  };
-
-  /* =====================================================================
-   * 6. Fault catalog
-   * ===================================================================== */
-  const FAULTS = {
-    i2cLockup: {
-      product: 'mcu', name: 'I2C Bus Lockup', title: 'Inject I2C Bus Lockup', focus: 'i2c',
-      links: ['i2c'], nodes: ['touch'],
-      symptom: 'Touch IC browned out mid-byte while driving a 0: SDA is held LOW forever, the master sees BUS BUSY and every transfer times out.',
-      inject: (s) => { s.i2cStuck = true; },
-      resolved: (s) => !s.i2cStuck,
-      fixes: [
-        { label: 'Soft-reset I2C peripheral (PE 0→1)', correct: false, explain: 'Resetting the MCU-side controller does not help: the SLAVE still holds SDA low because its shift register is waiting for more SCL edges.' },
-        { label: 'Send 9-Clock Recovery Pulse', correct: true, apply: () => startI2cRecovery(), explain: 'Switch SCL to GPIO, clock up to 9 pulses until the slave shifts out its byte and releases SDA, then generate a STOP (I2C spec UM10204 §3.1.16).' },
-      ],
-    },
-    mcuIrqStorm: {
-      product: 'mcu', name: 'Interrupt Storm', title: 'Trigger Interrupt Storm', focus: 'int',
-      links: ['int'], nodes: ['mcu'],
-      symptom: 'EXTI is LEVEL-triggered and the ISR returns without reading TD_STATUS, so INT# never de-asserts: the NVIC re-enters the ISR forever (livelock).',
-      inject: (s) => { s.intTrigger = 'level'; s.intAckDeferred = false; },
-      resolved: (s) => s.intTrigger === 'edge' && s.intAckDeferred,
-      fixes: [
-        { label: 'Raise NVIC priority of EXTI', correct: false, explain: 'Higher priority makes it worse: the storm now also pre-empts the USB and DMA handlers.' },
-        { label: 'Edge-trigger + ack in deferred handler', correct: true, apply: (s) => { s.intTrigger = 'edge'; s.intAckDeferred = true; }, explain: 'Keep the ISR (top-half) tiny: mask/ack, then read the touch registers in a deferred context (RTOS task / threaded IRQ / DPC), which de-asserts INT#.' },
-      ],
-    },
-    spiOverrun: {
-      product: 'mcu', name: 'SPI Overrun (no DMA)', title: 'Disable GPDMA → SPI Overrun', focus: 'spi',
-      links: ['spi', 'dmabus'], nodes: ['adc', 'dma'],
-      symptom: 'ADC samples are copied by the CPU in a per-sample RXNE interrupt; at 1 MSPS the ISR cannot keep up → OVR flag, lost samples, CPU ~100%.',
-      inject: (s) => { s.spiDma = false; },
-      resolved: (s) => s.spiDma,
-      fixes: [
-        { label: 'Increase SPI clock', correct: false, explain: 'A faster SCK delivers samples even faster. The bottleneck is per-sample interrupt overhead, not the wire.' },
-        { label: 'Enable GPDMA Circular Double-Buffer', correct: true, apply: (s) => { s.spiDma = true; }, explain: 'GPDMA streams samples into a ping-pong buffer; the CPU only services Half-Transfer / Transfer-Complete IRQs (2 per 512 samples).' },
-      ],
-    },
-    ssdIrqStorm: {
-      product: 'storage', name: 'NVMe Interrupt Storm', title: 'Trigger Interrupt Storm', focus: 'pcie',
-      links: ['pcie'], nodes: ['cpu'],
-      symptom: '2M IOPS at QD256 with one MSI-X per completion: millions of ISR + DPC / bottom-halves per second; CPUs saturate in interrupt context.',
-      inject: (s) => { s.completionMode = 'msix'; setParams({ packetRateKHz: 2000, queueDepth: 256 }, true); },
-      resolved: (s) => s.completionMode !== 'msix',
-      fixes: [
-        { label: 'Increase Queue Depth to 1024', correct: false, apply: () => setParams({ queueDepth: 1024 }, true), explain: 'More outstanding commands means more completions per second, so more interrupts. Latency grows too (Little\'s law).' },
-        { label: 'Switch to Hybrid Polling', correct: true, apply: (s) => { s.completionMode = 'hybrid'; }, explain: 'Sleep ≈ ½ the mean completion time, then poll the CQ phase bit: ~90% fewer interrupts, lower latency than pure IRQ, far less CPU burn than pure polling.' },
-      ],
-    },
-    nandGcFull: {
-      product: 'storage', media: 'ssd', name: 'NAND 90% Full · GC Thrash', title: 'Simulate NAND 90% Full GC', focus: 'flash',
-      links: ['flash'], nodes: ['media'],
-      symptom: 'Drive filled to 90% without TRIM: every GC victim is still ~90% valid, so each host write drags several page copies (WAF ↑) and foreground GC stalls host I/O.',
-      inject: (s) => { s.wearLeveling = false; s.bgGc = false; NAND.fillTo(0.9); },
-      resolved: (s) => s.wearLeveling && s.bgGc && NAND.validFrac() < 0.75,
-      fixes: [
-        { label: 'Increase Queue Depth', correct: false, apply: () => setParams({ queueDepth: Math.min(4096, S.params.queueDepth * 4) }, true), explain: 'Deeper queues only stack more writes behind the GC stall; tail latency gets worse.' },
-        { label: 'Enable Wear Leveling + BG GC + TRIM', correct: true, apply: (s) => { s.wearLeveling = true; s.bgGc = true; NAND.trim(0.6); }, explain: 'Host TRIM/Deallocate frees stale LBAs so victims are mostly invalid; background GC reclaims blocks during idle time; dynamic + static wear leveling evens out erase counts.' },
-      ],
-    },
-    hddNcqOff: {
-      product: 'storage', media: 'hdd', name: 'NCQ Disabled', title: 'Disable NCQ (FIFO seeks)', focus: 'flash',
-      links: ['flash'], nodes: ['media'],
-      symptom: 'The drive services random requests strictly in arrival order: the head zig-zags across the platter and waits ~½ rotation per I/O.',
-      inject: (s) => { s.ncq = false; },
-      resolved: (s) => s.ncq,
-      fixes: [
-        { label: 'Raise controller clock', correct: false, apply: () => setParams({ clockMHz: Math.min(4000, S.params.clockMHz * 2) }, true), explain: 'The HDD is mechanically bound (seek + rotational latency); a faster SoC changes nothing.' },
-        { label: 'Enable NCQ (RPO reordering)', correct: true, apply: (s) => { s.ncq = true; }, explain: 'Native Command Queuing lets the drive reorder up to 32 tags by rotational position (shortest access time first).' },
-      ],
-    },
-    gpuDirectOff: {
-      product: 'ai', name: 'GPUDirect Broken', title: 'Break GPUDirect (Host Bounce)', focus: 'p2p',
-      links: ['bounce', 'cpucopy'], nodes: ['hostmem'],
-      symptom: 'Peer-memory module missing / ACS forcing P2P upstream: every RDMA send is staged through host DRAM: 2 extra copies, CPU memcpy bound, ~6× latency.',
-      inject: (s) => { s.gpuDirect = false; },
-      resolved: (s) => s.gpuDirect,
-      fixes: [
-        { label: 'Add more CPU memcpy threads', correct: false, explain: 'More threads hit the same host-DRAM bandwidth wall and burn more cores; latency stays high because of the extra copies.' },
-        { label: 'Enable GPUDirect RDMA (peer memory)', correct: true, apply: (s) => { s.gpuDirect = true; }, explain: 'Register GPU memory with the NIC (nvidia-peermem / dma-buf) so the NIC DMA-reads the GPU BAR directly over PCIe P2P: zero-copy, CPU bypassed.' },
-      ],
-    },
-    cpoEye: {
-      product: 'ai', name: 'PAM4 Eye Closure', title: 'Degrade CPO Laser (eye closure)', focus: 'optical',
-      links: ['optical', 'serdes'], nodes: ['cpo'],
-      symptom: 'Laser aging + thermal drift compress the PAM4 levels; the eye closes, pre-FEC BER blows past the KP4 limit (2.4e-4) and links flap with CRC errors.',
-      inject: (s) => { s.laserDegraded = true; s.serdesRetrained = false; s.laserOverBias = false; },
-      resolved: (s) => s.serdesRetrained && s.fec,
-      fixes: [
-        { label: 'Max out laser bias current', correct: false, apply: (s) => { s.laserOverBias = true; }, explain: 'More bias raises average power but worsens extinction ratio and RIN, and accelerates laser aging. The eye gets noisier, not more open.' },
-        { label: 'Retrain SerDes + RS(544,514) FEC', correct: true, apply: (s) => { s.serdesRetrained = true; s.fec = true; s.laserOverBias = false; }, explain: 'Link retraining re-tunes CTLE/DFE/FFE taps and PAM4 level thresholds; KP4 RS-FEC corrects the residual pre-FEC errors to < 1e-15.' },
-      ],
-    },
-    bmcThermal: {
-      product: 'ai', name: 'BMC Thermal Alert', title: 'BMC SMBus Thermal Alert', focus: 'smbus',
-      links: ['smbus'], nodes: ['bmc', 'gpus'],
-      symptom: 'A fan failed: GPU temperature read over SMBus climbs past 85 °C, ALERT# asserts, and GPUs hardware-throttle at 88 °C (throughput −45%).',
-      inject: (s) => { s.fanFail = true; s.fanBoost = false; s.powerCap = false; },
-      resolved: (s) => s.fanBoost && s.powerCap,
-      fixes: [
-        { label: 'Mask SMBALERT# in the BMC', correct: false, explain: 'Masking the alert hides the symptom; GPUs keep heating until hardware throttling or thermal shutdown.' },
-        { label: 'Fan curve boost + GPU power cap', correct: true, apply: (s) => { s.fanBoost = true; s.powerCap = true; }, explain: 'BMC raises PWM on the remaining fans and applies a power cap (e.g. via Redfish / NVML) to keep junction temperature below the throttle point until the fan is replaced.' },
-      ],
-    },
-  };
-
-  /* =====================================================================
-   * 7. OS driver stacks & snippets
-   * ===================================================================== */
-  const OS_STACKS = {
-    mcu: {
-      windows: [
-        { ring: 'user', name: 'Windows Ink / WM_POINTER app', detail: 'pointer messages from the touch digitizer', ifaces: ['i2c', 'int', 'hid', 'usbhost'] },
-        { ring: 'kernel', name: 'win32k + HID touch client', detail: 'digitizer collections → pointer input stack', ifaces: ['i2c', 'int', 'hid', 'usbhost'] },
-        { ring: 'kernel', name: 'hidclass.sys (HID class driver)', detail: 'report-descriptor parsing · IOCTL_HID_*', ifaces: ['i2c', 'int', 'hid', 'usbhost'] },
-        { ring: 'kernel', name: 'HID miniport: hidi2c.sys | hidusb.sys', detail: 'HID-over-I2C (ACPI PNP0C50) or USB HID transport', ifaces: ['i2c', 'int', 'hid', 'usbhost'] },
-        { ring: 'kernel', name: 'SpbCx + GpioClx | usbhub3 → usbxhci', detail: 'Simple Peripheral Bus + GPIO framework / USB host stack', ifaces: ['i2c', 'int', 'spi', 'hid', 'usbhost'] },
-        { ring: 'kernel', name: 'KMDF (WDF) client driver', detail: 'WdfInterruptCreate(PassiveHandling) · EvtIoRead', ifaces: ['int', 'i2c', 'spi', 'dmabus'] },
-        { ring: 'irq', name: 'ISR @ DIRQL → DPC @ DISPATCH → work item', detail: 'ack fast in ISR; SPB I/O must run at PASSIVE_LEVEL', ifaces: ['int'] },
-        { ring: 'firmware', name: 'ACPI / PnP enumeration', detail: '_HID PNP0C50 · _CRS I2cSerialBusV2 + GpioInt', ifaces: ['i2c', 'int', 'clk'] },
-        { ring: 'device', name: 'STM32 firmware (HAL / LL)', detail: 'EXTI ISR · HAL_I2C_Mem_Read_DMA · GPDMA · USB OTG HS', ifaces: ['*'] },
-      ],
-      linux: [
-        { ring: 'user', name: 'libinput / Wayland compositor', detail: 'reads /dev/input/eventX (evdev)', ifaces: ['i2c', 'int', 'hid', 'usbhost'] },
-        { ring: 'kernel', name: 'evdev + input core', detail: 'input_mt_report_slot_state() · input_sync()', ifaces: ['i2c', 'int', 'hid', 'usbhost'] },
-        { ring: 'kernel', name: 'LKM: edt-ft5x06 / i2c-hid | usbhid', detail: 'module_i2c_driver() → .probe() · hid-multitouch', ifaces: ['i2c', 'int', 'hid', 'usbhost'] },
-        { ring: 'kernel', name: 'i2c-core · spi-core · usbcore', detail: 'i2c_transfer() · spi_sync() · xhci-hcd URBs', ifaces: ['i2c', 'spi', 'hid', 'usbhost'] },
-        { ring: 'irq', name: 'Top-half → threaded IRQ (bottom-half)', detail: 'hardirq returns IRQ_WAKE_THREAD; thread may sleep on I2C', ifaces: ['int'] },
-        { ring: 'kernel', name: 'dmaengine slave channels', detail: 'dmaengine_prep_dma_cyclic() for ADC streaming', ifaces: ['spi', 'dmabus'] },
-        { ring: 'firmware', name: 'Device Tree (.dts)', detail: 'compatible · reg = <0x38> · interrupts · clocks', ifaces: ['i2c', 'int', 'spi', 'clk'] },
-        { ring: 'device', name: 'STM32 firmware (HAL / LL)', detail: 'EXTI ISR · HAL_I2C_Mem_Read_DMA · GPDMA · USB OTG HS', ifaces: ['*'] },
-      ],
-    },
-    storage: {
-      windows: [
-        { ring: 'user', name: 'App: ReadFile/WriteFile + IOCP', detail: 'overlapped I/O · completion ports', ifaces: ['*'] },
-        { ring: 'kernel', name: 'I/O Manager (IRP) → NTFS/ReFS → volmgr', detail: 'IRP_MJ_READ / WRITE down the device stack', ifaces: ['pcie', 'dma', 'membus'] },
-        { ring: 'kernel', name: 'disk.sys (storage class driver)', detail: 'SRB / SCSI CDB translation', ifaces: ['pcie', 'dma'] },
-        { ring: 'kernel', name: 'Storport + stornvme.sys / storahci.sys', detail: 'HwStartIo builds SQE, rings doorbell · NCQ for SATA', ifaces: ['pcie', 'dma', 'flash'] },
-        { ring: 'irq', name: 'MSI-X ISR (DIRQL) → StorPortIssueDpc', detail: 'DPC completes SRBs · per-core MSI-X vectors', ifaces: ['pcie', 'dma'] },
-        { ring: 'firmware', name: 'ACPI / PnP · PCI enumeration', detail: 'BAR0 mapping · MSI-X table · IoConnectInterruptEx', ifaces: ['pcie'] },
-        { ring: 'device', name: 'Drive firmware', detail: 'FTL (L2P in DRAM) · GC · LDPC · wear leveling / servo · NCQ', ifaces: ['flash', 'cachebus', 'dma'] },
-      ],
-      linux: [
-        { ring: 'user', name: 'io_uring (shared SQ/CQ rings)', detail: 'IORING_SETUP_IOPOLL / HYBRID_IOPOLL · SQPOLL', ifaces: ['*'] },
-        { ring: 'kernel', name: 'VFS → ext4 / XFS (or O_DIRECT)', detail: 'bio submission', ifaces: ['pcie', 'dma', 'membus'] },
-        { ring: 'kernel', name: 'blk-mq', detail: 'per-CPU sw queues → hw queues (1:1 NVMe SQ/CQ) · mq-deadline for HDD', ifaces: ['pcie', 'dma', 'flash'] },
-        { ring: 'kernel', name: 'LKM: nvme-pci (nvme.ko) / ahci + libata', detail: 'nvme_queue_rq() → SQ tail doorbell', ifaces: ['pcie', 'dma'] },
-        { ring: 'irq', name: 'MSI-X top-half → completion', detail: 'nvme_irq() · or poll_queues: no IRQ at all', ifaces: ['pcie', 'dma'] },
-        { ring: 'firmware', name: 'PCI core enumeration', detail: 'x86: ACPI MCFG · ARM: DT pcie host-bridge node', ifaces: ['pcie'] },
-        { ring: 'device', name: 'Drive firmware', detail: 'FTL (L2P in DRAM) · GC · LDPC · wear leveling / servo · NCQ', ifaces: ['flash', 'cachebus', 'dma'] },
-      ],
-    },
-    ai: {
-      windows: [
-        { ring: 'user', name: 'Training job + CUDA runtime', detail: 'PyTorch / collective library', ifaces: ['*'] },
-        { ring: 'user', name: 'NetworkDirect SPI (ND2)', detail: 'user-mode RDMA: queue pairs, memory regions', ifaces: ['p2p', 'swnic', 'serdes', 'optical', 'bounce'] },
-        { ring: 'kernel', name: 'NDIS + NDKPI (kernel RDMA, SMB Direct)', detail: 'RDMA control path; TCP/IP bypassed on data path', ifaces: ['swnic', 'p2p'] },
-        { ring: 'kernel', name: 'NDIS miniport (vendor RDMA NIC)', detail: 'RSS · MiniportInterrupt → MiniportInterruptDPC', ifaces: ['swnic', 'serdes'] },
-        { ring: 'kernel', name: 'GPU driver (WDDM / TCC mode)', detail: 'TCC for compute · NVLink management', ifaces: ['nvlink', 'swgpu', 'p2p', 'bounce'] },
-        { ring: 'irq', name: 'ISR → DPC (NDIS)', detail: 'Ethernet path; RDMA CQs are polled', ifaces: ['swnic'] },
-        { ring: 'firmware', name: 'ACPI / PnP · PCIe / CXL', detail: 'ACS / ATS for P2P · CXL _OSC handshake', ifaces: ['pcie5', 'swgpu'] },
-        { ring: 'bmc', name: 'BMC: IPMI (ipmidrv.sys) / Redfish', detail: 'host interface; SMBus owned by the BMC', ifaces: ['smbus'] },
-        { ring: 'device', name: 'NIC / CPO firmware', detail: 'RoCEv2 transport · PAM4 SerDes · KP4 FEC', ifaces: ['serdes', 'optical'] },
-      ],
-      linux: [
-        { ring: 'user', name: 'PyTorch + NCCL', detail: 'collectives over IB verbs net plugin', ifaces: ['*'] },
-        { ring: 'user', name: 'libibverbs + rdma-core (mlx5 provider)', detail: 'ibv_post_send / ibv_poll_cq: kernel bypass', ifaces: ['p2p', 'swnic', 'serdes', 'optical', 'bounce'] },
-        { ring: 'kernel', name: 'ib_core + mlx5_ib', detail: 'control path only: QP / MR / CQ setup', ifaces: ['p2p', 'swnic'] },
-        { ring: 'kernel', name: 'nvidia-peermem (peer-memory client)', detail: 'pins GPU BAR pages so the NIC can DMA them', ifaces: ['p2p', 'swgpu', 'bounce'] },
-        { ring: 'kernel', name: 'nvidia.ko + fabric manager', detail: 'NVSwitch / NVLink topology', ifaces: ['nvlink'] },
-        { ring: 'irq', name: 'EQ hardirq → NAPI softirq', detail: 'TCP fallback path; RDMA CQ polled from user space', ifaces: ['swnic'] },
-        { ring: 'firmware', name: 'PCI core · ACPI · cxl_pci / cxl_mem', detail: 'CXL memory → NUMA node', ifaces: ['pcie5', 'swgpu'] },
-        { ring: 'bmc', name: 'BMC: OpenBMC (Device Tree i2c nodes)', detail: 'host side: ipmi_si · i2c-dev SMBus', ifaces: ['smbus'] },
-        { ring: 'device', name: 'NIC / CPO firmware', detail: 'RoCEv2 transport · PAM4 SerDes · KP4 FEC', ifaces: ['serdes', 'optical'] },
-      ],
-    },
-  };
-
-  const SNIPPETS = {
-    mcu: {
-      windows: {
-        title: 'ACPI (ASL) + KMDF: HID-over-I2C touch with GPIO interrupt',
-        code: `// DSDT: PnP enumeration of an I2C touch controller
-Device (TCH0) {
-  Name (_HID, "PNP0C50")                    // HID over I2C
-  Name (_CRS, ResourceTemplate () {
-    I2cSerialBusV2 (0x38, ControllerInitiated, 400000,
-                    AddressingMode7Bit, "\\\\_SB.I2C1")
-    GpioInt (Level, ActiveLow, Exclusive, PullUp, 0,
-             "\\\\_SB.GPI0") { 5 }             // INT#
-  })
-}
-
-// KMDF: GPIO-backed interrupt serviced at PASSIVE_LEVEL,
-// because SPB (I2C) I/O cannot be issued at DIRQL.
-WDF_INTERRUPT_CONFIG cfg;
-WDF_INTERRUPT_CONFIG_INIT(&cfg, EvtTouchIsr, NULL);
-cfg.PassiveHandling = TRUE;
-WdfInterruptCreate(device, &cfg, WDF_NO_OBJECT_ATTRIBUTES, &irq);
-
-BOOLEAN EvtTouchIsr(WDFINTERRUPT irq, ULONG msgId) {
-  ReadTouchStatusOverSpb(irq);   // reading TD_STATUS de-asserts INT#
-  return TRUE;
-}`,
-      },
-      linux: {
-        title: 'Device Tree (.dts) + threaded IRQ in an LKM',
-        code: `&i2c1 {
-    clock-frequency = <400000>;
-    touchscreen@38 {
-        compatible = "focaltech,ft6236";
-        reg = <0x38>;
-        interrupt-parent = <&gpio5>;
-        interrupts = <5 IRQ_TYPE_EDGE_FALLING>;
-        touchscreen-size-x = <1280>;
-        touchscreen-size-y = <800>;
-    };
-};
-
-/* probe(): top-half is NULL (default handler just wakes the thread),
- * the threaded handler may sleep on i2c_transfer(). */
-err = devm_request_threaded_irq(&client->dev, client->irq,
-                                NULL, ts_irq_thread,
-                                IRQF_ONESHOT, "ft6236", ts);
-
-static irqreturn_t ts_irq_thread(int irq, void *dev_id) {
-    read_touch_regs(ts);                   /* clears INT# */
-    input_mt_report_slot_state(ts->input, MT_TOOL_FINGER, true);
-    input_sync(ts->input);                 /* -> evdev */
-    return IRQ_HANDLED;
-}`,
-      },
-    },
-    storage: {
-      windows: {
-        title: 'Storport miniport: MSI-X ISR → DPC completion',
-        code: `// Message-signaled ISR: runs at DIRQL, defer the heavy work
-BOOLEAN HwMSInterruptRoutine(PVOID devExt, ULONG msgId) {
-    StorPortIssueDpc(devExt, &Ext(devExt)->CqDpc[msgId],
-                     (PVOID)(ULONG_PTR)msgId, NULL);
-    return TRUE;
-}
-
-// DPC @ DISPATCH_LEVEL: drain the completion queue
-VOID CqDpc(PSTOR_DPC dpc, PVOID devExt, PVOID a1, PVOID a2) {
-    NVME_CQ *cq = &Ext(devExt)->Cq[(ULONG_PTR)a1];
-    while (CqePhase(cq) == cq->Phase) {
-        CompleteSrb(devExt, CqeCommandId(cq));
-        AdvanceCqHead(cq);                 // flips phase on wrap
-    }
-    WriteCqHeadDoorbell(devExt, cq);
-}
-
-// Storm mitigation on Windows: NVMe Set Features 08h
-// (Interrupt Coalescing) + spread MSI-X vectors per core.`,
-      },
-      linux: {
-        title: 'io_uring with polled completions (blk-mq poll queues)',
-        code: `/* kernel: give NVMe dedicated poll queues (no MSI-X on them) */
-//   modprobe nvme poll_queues=4
-
-struct io_uring ring;
-struct io_uring_params p = {
-    .flags = IORING_SETUP_IOPOLL           /* spin on CQ        */
-           | IORING_SETUP_HYBRID_IOPOLL,   /* sleep, then poll  (6.13+) */
-};
-io_uring_queue_init_params(256, &ring, &p);
-
-int fd = open("/dev/nvme0n1", O_RDONLY | O_DIRECT);
-struct io_uring_sqe *sqe = io_uring_get_sqe(&ring);
-io_uring_prep_read(sqe, fd, buf, 4096, offset);
-io_uring_submit(&ring);         /* blk-mq -> nvme_queue_rq -> SQ doorbell */
-
-struct io_uring_cqe *cqe;
-io_uring_wait_cqe(&ring, &cqe); /* reaps by polling the NVMe CQ */
-io_uring_cqe_seen(&ring, cqe);`,
-      },
-    },
-    ai: {
-      windows: {
-        title: 'NetworkDirect (ND2) RDMA write: sketch',
-        code: `// Windows RDMA: NetworkDirect SPI v2 (user mode) / NDKPI (kernel).
-// Data path bypasses the TCP/IP stack once the QP is connected.
-IND2Adapter      *adapter;
-IND2MemoryRegion *mr;
-IND2QueuePair    *qp;
-
-adapter->CreateMemoryRegion(IID_IND2MemoryRegion, hOvFile, (void**)&mr);
-mr->Register(buf, len, ND_MR_FLAG_ALLOW_REMOTE_WRITE, &ov);
-
-ND2_SGE sge = { buf, (ULONG)len, mr->GetLocalToken() };
-qp->Write(ctx, &sge, 1, remoteAddr, remoteToken, 0); // one-sided WRITE
-// completions are polled from the CQ: no per-packet interrupt
-
-// Note: GPUDirect RDMA is primarily deployed on Linux; check vendor
-// support before assuming GPU-memory registration on Windows.
-// BMC access from the host: IPMI KCS (ipmidrv.sys) or Redfish.`,
-      },
-      linux: {
-        title: 'GPUDirect RDMA with ibverbs (kernel bypass)',
-        code: `// modprobe nvidia-peermem   (peer-memory client for mlx5_ib)
-cudaMalloc(&gpu_buf, len);
-
-struct ibv_mr *mr = ibv_reg_mr(pd, gpu_buf, len,
-        IBV_ACCESS_LOCAL_WRITE | IBV_ACCESS_REMOTE_WRITE);
-
-struct ibv_sge sge = { .addr = (uintptr_t)gpu_buf,
-                       .length = len, .lkey = mr->lkey };
-struct ibv_send_wr wr = { .sg_list = &sge, .num_sge = 1,
-        .opcode = IBV_WR_RDMA_WRITE, .send_flags = IBV_SEND_SIGNALED };
-wr.wr.rdma.remote_addr = raddr;
-wr.wr.rdma.rkey        = rkey;
-
-ibv_post_send(qp, &wr, &bad_wr);  /* user-space doorbell, no syscall */
-
-struct ibv_wc wc;
-while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
-      },
-    },
-  };
 
   /* =====================================================================
    * 8. Visualizers
@@ -1142,25 +608,23 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
   }
 
   function i2cConfig(mode) {
-    const touch = mode === 'touch';
+    const smbus = mode === 'smbus', sensor = mode === 'sensor';
     return {
       kind: 'i2c', mode,
-      channels: touch ? ['INT#', 'SCL', 'SDA'] : ['SCL', 'SDA', 'ALERT#'],
-      colors: touch ? [C.pink, C.cyan, C.amber] : [C.cyan, C.amber, C.red],
+      channels: smbus ? ['SCL', 'SDA', 'ALERT#'] : sensor ? ['SCL', 'SDA', 'WP'] : ['INT#', 'SCL', 'SDA'],
+      colors: smbus ? [C.cyan, C.amber, C.red] : sensor ? [C.cyan, C.amber, C.violet] : [C.pink, C.cyan, C.amber],
       slotW: 6, speed: 44,
-      gen: touch ? genTouch : genSmbus,
-      side: touch ? drawTouchSide : drawSmbusSide,
+      gen: smbus ? genSmbus : sensor ? genSensor : genTouch,
+      side: smbus ? drawSmbusSide : sensor ? drawSensorSide : drawTouchSide,
       onDispose: (v) => { if (v.st.recovering) finishI2cRecovery(); },
     };
   }
 
-  function genTouch(v) {
-    const st = v.st;
-    if (!st.init) Object.assign(st, { init: true, t: 0, trail: [], report: null, count: 0, aux: 1 });
-    const W = (scl, sda) => v.push([st.aux, scl, sda]);
-    const op = i2cOps(v, W);
-    st.aux = 1;
-
+  /**
+   * Shared bus-fault handling for I2C generators (lockup + 9-clock recovery).
+   * Returns true when it produced the slots for this call.
+   */
+  function i2cFaultPrelude(v, W, op, st) {
     if (S.i2cRecoveryRequested) {
       S.i2cRecoveryRequested = false;
       st.recovering = true;
@@ -1173,15 +637,25 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
       op.stop();
       op.idle(8);
       v.at(v.end, () => { st.recovering = false; finishI2cRecovery(); }, true);
-      return;
+      return true;
     }
     if (S.i2cStuck && !st.recovering) {
       const s = v.end;
       for (let i = 0; i < 30; i++) W(1, 0);
       v.label(s, 30, 'SDA STUCK LOW · BUS BUSY', C.red);
-      return;
+      return true;
     }
-    if (st.recovering) { op.idle(10); return; }
+    if (st.recovering) { op.idle(10); return true; }
+    return false;
+  }
+
+  function genTouch(v) {
+    const st = v.st;
+    if (!st.init) Object.assign(st, { init: true, t: 0, trail: [], report: null, count: 0, aux: 1 });
+    const W = (scl, sda) => v.push([st.aux, scl, sda]);
+    const op = i2cOps(v, W);
+    st.aux = 1;
+    if (i2cFaultPrelude(v, W, op, st)) return;
     if (S.intTrigger === 'level' && !S.intAckDeferred) {
       st.aux = 0;
       const s = v.end;
@@ -1189,8 +663,8 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
       v.label(s, 6, 'ISR↻', C.red);
       return;
     }
-
-    // Normal touch read: INT# low -> S, 0x38 W, reg 0x02, Sr, 0x38 R, 5 data bytes, P.
+    // Touch read: INT# low -> S, addr W, register, Sr, addr R, contact bytes, P.
+    const addr = S.productId === 'touch' ? 0x5d : 0x38;
     st.t += 0.23;
     const x = Math.round(640 + 470 * Math.cos(st.t));
     const y = Math.round(400 + 260 * Math.sin(st.t * 1.7));
@@ -1198,12 +672,12 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     st.aux = 0;
     const si = v.end; op.idle(2); v.label(si, 2, 'INT', C.pink);
     op.start();
-    op.byte(0x70, '0x38 W', C.blue, 0);
-    op.byte(0x02, 'reg 0x02', C.violet, 0);
+    op.byte(addr << 1, `${hex(addr)} W`, C.blue, 0);
+    op.byte(0x02, S.productId === 'touch' ? 'input reg' : 'reg 0x02', C.violet, 0);
     op.rstart();
-    op.byte(0x71, '0x38 R', C.blue, 0);
+    op.byte((addr << 1) | 1, `${hex(addr)} R`, C.blue, 0);
     const data = [0x01, 0x80 | ((x >> 8) & 0x0f), x & 0xff, (y >> 8) & 0x0f, y & 0xff];
-    const names = ['TD', 'XH', 'XL', 'YH', 'YL'];
+    const names = ['N', 'XH', 'XL', 'YH', 'YL'];
     data.forEach((d, i) => op.byte(d, `${names[i]} ${hex(d)}`, C.amber, i === data.length - 1 ? 1 : 0));
     op.stop();
     st.aux = 1;
@@ -1213,9 +687,116 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
       if (st.trail.length > 28) st.trail.shift();
       st.count++;
     });
-    const gap = clamp(Math.round(20 / Math.sqrt(Math.max(0.05, S.params.packetRateKHz))), 3, 70);
+    const gap = clamp(Math.round(4 / Math.sqrt(Math.max(0.01, S.params.packetRateKHz))), 3, 70);
     op.idle(gap);
   }
+
+  /** TMP117 temperature read + 24LC256 page write with ACK polling. */
+  function genSensor(v) {
+    const st = v.st;
+    if (!st.init) Object.assign(st, { init: true, n: 0, temps: [], eeAddr: 0x0030, wraps: 0, lastTemp: null, pollNacks: 0, aux: 1 });
+    const W = (scl, sda) => v.push([scl, sda, st.aux]);       // WP held low = writes allowed
+    const op = i2cOps(v, W);
+    st.aux = 0;
+    if (i2cFaultPrelude(v, W, op, st)) return;
+    st.n++;
+    if (st.n % 3 !== 0) {
+      // TMP117: pointer 0x00 (temperature), repeated START, 2 bytes, 7.8125 m°C / LSB
+      const tC = 24 + 3 * Math.sin(st.n * 0.15) + Math.random() * 0.05;
+      const raw = Math.round(tC / 0.0078125) & 0xffff;
+      op.idle(4);
+      op.start();
+      op.byte(0x90, '0x48 W', C.blue, 0);
+      op.byte(0x00, 'ptr TEMP', C.violet, 0);
+      op.rstart();
+      op.byte(0x91, '0x48 R', C.blue, 0);
+      op.byte(raw >> 8, `MSB ${hex(raw >> 8)}`, C.amber, 0);
+      op.byte(raw & 0xff, `LSB ${hex(raw & 0xff)}`, C.amber, 1);
+      op.stop();
+      v.at(v.end, () => { st.lastTemp = tC; st.temps.push(tC); if (st.temps.length > 60) st.temps.shift(); });
+      op.idle(10);
+      return;
+    }
+    // 24LC256 page write: 24 bytes of calibration data per transaction
+    const addr = st.eeAddr;
+    const page = 64;
+    const room = page - (addr % page);
+    const n = S.eepromPageAware ? Math.min(24, room) : 24;
+    const wraps = !S.eepromPageAware && n > room;
+    op.idle(4);
+    op.start();
+    op.byte(0xa0, '0x50 W', C.blue, 0);
+    op.byte(addr >> 8, `A ${hex(addr >> 8)}`, C.violet, 0);
+    op.byte(addr & 0xff, `A ${hex(addr & 0xff)}`, C.violet, 0);
+    for (let i = 0; i < Math.min(n, 4); i++) {
+      const a = addr + i;
+      const wrapped = !S.eepromPageAware && (a % page) < (addr % page) ? true : false;
+      op.byte((0x40 + i) & 0xff, `${hex(a & 0xffff, 4)}`, wrapped ? C.red : C.green, 0);
+    }
+    const s = v.end;
+    op.idle(2);
+    v.label(s, 2, n > 4 ? `+${n - 4}` : '', C.green);
+    op.stop();
+    if (wraps) {
+      const s2 = v.end; op.idle(18);
+      v.label(s2, 18, `ROLLOVER → ${hex(addr - (addr % page), 4)} overwritten`, C.red);
+    }
+    // ACK polling while the internal write cycle (t_WR ≤ 5 ms) runs
+    for (let k = 0; k < 2; k++) {
+      op.start();
+      op.byte(0xa0, 'poll 0x50', C.gray, 1);
+      v.labels[v.labels.length - 1].text = 'NACK (busy)';
+      op.stop();
+      op.idle(3);
+    }
+    op.start();
+    op.byte(0xa0, 'poll 0x50', C.blue, 0);
+    op.stop();
+    v.at(v.end, () => {
+      if (wraps) st.wraps++;
+      st.eeAddr = S.eepromPageAware ? addr + n : addr + n;
+      if (st.eeAddr >= 0x0080) st.eeAddr = 0x0030;
+    });
+    op.idle(10);
+  }
+
+  function drawSensorSide(g, x, y, w, h, v) {
+    const st = v.st;
+    txt(g, 'TMP117 + 24LC256 on one I2C bus', x, y + 6, C.text, 11.5, 'left', SANS, '600');
+    const t = st.lastTemp;
+    txt(g, t == null ? '-- °C' : `${t.toFixed(3)} °C`, x, y + 30, C.amber, 20, 'left', MONO, '700');
+    txt(g, '16-bit two\'s complement · 7.8125 m°C/LSB', x, y + 50, C.dim, 9.5);
+    const hy = y + 60, hh = Math.max(28, h * 0.2), bw = w - 4;
+    g.strokeStyle = C.grid; g.strokeRect(x, hy, bw, hh);
+    const temps = st.temps || [];
+    if (temps.length > 1) {
+      g.strokeStyle = C.amber; g.lineWidth = 1.4; g.beginPath();
+      temps.forEach((tv, i) => { const px = x + (i / 59) * bw, py = hy + hh - ((tv - 20) / 8) * hh; if (i) g.lineTo(px, py); else g.moveTo(px, py); });
+      g.stroke(); g.lineWidth = 1;
+    }
+    // EEPROM page map: 2 pages of 64 bytes around the write pointer
+    let ly = hy + hh + 14;
+    txt(g, 'EEPROM pages (64 B) · write pointer', x, ly, C.muted, 10); ly += 10;
+    const cell = Math.max(2, Math.min(5, (bw - 8) / 64));
+    for (let p = 0; p < 2; p++) {
+      for (let i = 0; i < 64; i++) {
+        const a = p * 64 + i;
+        const written = a >= 0x30 && a < (st.eeAddr || 0x30);
+        const clobbered = st.wraps > 0 && p === 0 && i < 0x30 && !S.eepromPageAware;
+        g.fillStyle = clobbered ? C.red : written ? C.green : '#16203a';
+        g.fillRect(x + i * cell, ly + p * 10, cell - 0.5, 8);
+      }
+    }
+    ly += 30;
+    const rows = [
+      ['Page-aware writes', S.eepromPageAware ? 'yes (split at boundary)' : 'NO', S.eepromPageAware ? C.green : C.red],
+      ['Page rollovers', String(st.wraps || 0), st.wraps ? C.red : C.green],
+      ['Write cycle', 't_WR ≤ 5 ms → ACK polling', C.muted],
+      ['Bus', S.i2cStuck ? 'HUNG' : '400 kHz Fm', S.i2cStuck ? C.red : C.green],
+    ];
+    rows.forEach(([k, vv, c]) => { txt(g, k, x, ly, C.muted, 10.5); txt(g, vv, x + w - 4, ly, c, 10.5, 'right'); ly += 15; });
+  }
+
 
   function genSmbus(v) {
     const st = v.st;
@@ -1261,7 +842,7 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     }
     let ly = py + ph + 14;
     if (stuck || storm) {
-      txt(g, stuck ? '✖ No reports: I2C bus hung' : '✖ CPU livelocked in EXTI ISR', x, ly, C.red, 11, 'left', MONO, '600');
+      txt(g, stuck ? '✖ No reports: I2C bus hung' : '✖ Host livelocked in INT# ISR', x, ly, C.red, 11, 'left', MONO, '600');
       ly += 16;
     }
     const r = st.report || { x: 0, y: 0 };
@@ -1269,7 +850,9 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     txt(g, `X=${r.x}  Y=${r.y}  reports=${st.count || 0}`, x, ly, C.text, 10.5); ly += 15;
     txt(g, 'HID input report (ID 0x01, 8 B):', x, ly, C.muted, 10); ly += 14;
     txt(g, rep.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' '), x, ly, C.green, 10.5); ly += 18;
-    const chain = ['Touch IC', 'I2C', 'EXTI ISR', 'task', 'USB IN EP1', 'host'];
+    const chain = S.os === 'windows'
+      ? ['Touch ctrl', 'INT#', 'GpioClx ISR', 'hidi2c', 'hidclass', 'win32k']
+      : ['Touch ctrl', 'INT#', 'threaded IRQ', 'i2c-hid', 'hid-multitouch', 'evdev'];
     g.font = `10px ${MONO}`;
     let cx = x;
     chain.forEach((c, i) => {
@@ -1318,60 +901,130 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     rows.forEach(([k, vv, c]) => { txt(g, k, x, ly, C.muted, 10.5); txt(g, vv, x + w - 4, ly, c, 10.5, 'right'); ly += 15; });
   }
 
-  function spiConfig() {
+  /**
+   * SPI scope. mode 'adc': 8-ch 16-bit SAR ADC (AD7689-style, 2-deep pipeline)
+   * on CS_ADC# plus a 24-bit DAC write on CS_DAC# every 8 frames.
+   * mode 'hid': HID-over-SPI input report read (touch tier).
+   */
+  function spiConfig(mode = 'adc') {
+    if (mode === 'hid') {
+      return {
+        kind: 'spi', mode, channels: ['INT#', 'CS#', 'SCLK', 'MOSI', 'MISO'], colors: [C.red, C.pink, C.cyan, C.amber, C.green],
+        slotW: 3, speed: 120,
+        gen(v) {
+          const st = v.st;
+          if (!st.init) Object.assign(st, { init: true, n: 0 });
+          st.n++;
+          const P = (cs, sck, mosi, miso, intr = 0) => v.push([intr, cs, sck, mosi, miso]);
+          for (let i = 0; i < 4; i++) P(1, 0, 0, 0, 1);
+          const s0 = v.end; P(1, 0, 0, 0, 0); P(1, 0, 0, 0, 0); v.label(s0, 2, 'INT', C.red);
+          const bytes = [[0x0b, 'READ'], [0x00, 'addr'], [0x10, ''], [0x00, '']];
+          const rsp = [0x01, 0x40, 0x00, 0x01, 0x07];          // header + report id + contact count
+          const sendByte = (mo, mi, text, col) => {
+            const s = v.end;
+            for (let b = 7; b >= 0; b--) { P(0, 0, (mo >> b) & 1, (mi >> b) & 1); P(0, 1, (mo >> b) & 1, (mi >> b) & 1); }
+            if (text) v.label(s, 16, text, col);
+          };
+          bytes.forEach(([b, t]) => sendByte(b, 0xff, t ? `${t} ${hex(b)}` : hex(b), C.amber));
+          rsp.forEach((b, i) => sendByte(0, b, i === 0 ? 'hdr' : hex(b), C.green));
+          const s1 = v.end; for (let i = 0; i < 16; i++) P(0, i % 2, 0, (i >> 2) & 1); v.label(s1, 16, '… 64 B report', C.green);
+          for (let i = 0; i < 8; i++) P(1, 0, 0, 0, 1);
+        },
+        side(g, x, y, w) {
+          txt(g, 'HID-over-SPI report read', x, y + 6, C.text, 11.5, 'left', SANS, '600');
+          const t = calc.touch();
+          const rows = [['SPI clock', '10 MHz (mode 0/3)'], ['Report', '64 B multi-touch'], ['Transfer', `${(t.xferUs).toFixed(0)} µs`], ['Frame budget @240 Hz', '4.17 ms'], ['Why SPI?', '240 Hz+ & pen data without I2C rise-time limits']];
+          let ly = y + 28;
+          g.font = `10.5px ${MONO}`;
+          rows.forEach(([k, vv]) => { txt(g, k, x, ly, C.muted, 10.5); txt(g, vv, x + w - 4, ly, C.cyan, 10.5, 'right'); ly += 16; });
+        },
+      };
+    }
     return {
-      kind: 'spi', channels: ['CS#', 'SCLK', 'MOSI', 'MISO'], colors: [C.pink, C.cyan, C.amber, C.green],
-      slotW: 5, speed: 70,
+      kind: 'spi', mode, channels: ['CS_ADC#', 'CS_DAC#', 'SCLK', 'MOSI', 'MISO'], colors: [C.pink, C.violet, C.cyan, C.amber, C.green],
+      slotW: 4, speed: 80,
       gen(v) {
         const st = v.st;
-        if (!st.init) Object.assign(st, { init: true, n: 0, samples: [], lost: 0 });
+        if (!st.init) Object.assign(st, { init: true, n: 0, ch: 0, pipe: [null, null], last: new Array(8).fill(0), samples: [], lost: 0, dacN: 0 });
+        const P = (csA, csD, sck, mosi, miso) => v.push([csA, csD, sck, mosi, miso]);
         st.n++;
-        const value = (Math.round(2048 + 1500 * Math.sin(st.n * 0.21) + rand(-60, 60)) & 0xfff) >>> 0;
-        const overrun = !S.spiDma && st.n % 3 === 0;
-        v.push([1, 0, 0, 0]); v.push([1, 0, 0, 0]);
-        const s = v.end;
-        const cmd = [1, 1, 0, 0, 0];                    // start, single-ended, ch 0
-        for (let b = 15; b >= 0; b--) {
-          const mosi = b >= 11 ? cmd[15 - b] : 0;
-          const miso = overrun ? (Math.random() < 0.5 ? 1 : 0) : (b < 12 ? (value >> b) & 1 : 0);
-          v.push([0, 0, mosi, miso]); v.push([0, 1, mosi, miso]);
+        const ad = calc.adc();
+        // Every 8th frame: DAC update on the second chip select (24-bit: cmd 0x3 = write & update, addr, 16-bit code)
+        if (st.n % 9 === 0) {
+          const code = Math.round(32768 + 20000 * Math.sin(st.dacN++ * 0.4)) & 0xffff;
+          const word = (0x3 << 20) | (0 << 16) | code;
+          P(1, 1, 0, 0, 0);
+          const s = v.end;
+          for (let b = 23; b >= 0; b--) { const bit = (word >> b) & 1; P(1, 0, 0, bit, 0); P(1, 0, 1, bit, 0); }
+          v.label(s, 8, 'WR&UPD', C.violet);
+          v.label(s + 8, 8, 'DAC A', C.violet);
+          v.label(s + 16, 32, `code ${hex(code, 4)}`, C.violet);
+          P(1, 1, 0, 0, 0); P(1, 1, 0, 0, 0);
+          return;
         }
-        v.label(s, 10, 'CMD ch0', C.amber);
-        v.label(s + 10, 22, overrun ? 'OVR! lost' : `D=${hex(value, 3)}`, overrun ? C.red : C.green);
-        v.push([1, 0, 0, 0]); v.push([1, 0, 0, 0]);
+        // ADC frame: MOSI = 14-bit config (channel select), MISO = result of conversion n-2
+        const ch = st.ch;
+        st.ch = (st.ch + 1) % 8;
+        const settleLsb = Math.min(ad.settleErrLsb, 32767);
+        const ideal = Math.round(32768 + 26000 * Math.sin(st.n * 0.07 + ch * 0.8));
+        // Crosstalk from an unsettled sample cap: pulled toward the previous channel's value
+        const prevVal = st.last[(ch + 7) % 8];
+        const frac = Math.min(1, settleLsb / 65536);
+        const measured = Math.round(ideal * (1 - frac) + prevVal * frac + (Math.random() - 0.5) * 3) & 0xffff;
+        st.pipe.push({ ch, val: measured });
+        const out = st.pipe.shift();                         // 2-deep pipeline
+        const overrun = !S.spiDma && st.n % 3 === 0;
+        P(1, 1, 0, 0, 0); P(1, 1, 0, 0, 0);
+        const s = v.end;
+        const cfg = (1 << 13) | (0b110 << 10) | (ch << 7) | (1 << 6) | (0b001 << 3);   // CFG|INCC|INx|BW|REF
+        for (let b = 15; b >= 0; b--) {
+          const mosi = b >= 2 ? (cfg >> (b - 2)) & 1 : 0;
+          const miso = overrun ? (Math.random() < 0.5 ? 1 : 0) : out ? (out.val >> b) & 1 : 0;
+          P(0, 1, 0, mosi, miso); P(0, 1, 1, mosi, miso);
+        }
+        v.label(s, 14, `CFG IN${ch}`, C.amber);
+        v.label(s + 14, 18, overrun ? 'OVR! lost' : out ? `CH${out.ch}=${hex(out.val, 4)}` : 'pipeline fill', overrun ? C.red : C.green);
+        P(1, 1, 0, 0, 0);
+        const conv = v.end; for (let i = 0; i < 4; i++) P(1, 1, 0, 0, 0);
+        v.label(conv, 4, 'tCONV', C.dim);
         v.at(v.end, () => {
-          st.samples.push(overrun ? null : value);
-          if (overrun) st.lost++;
-          if (st.samples.length > 140) st.samples.shift();
+          if (out) {
+            if (overrun) st.lost++;
+            else st.last[out.ch] = out.val;
+            if (out.ch === 0) { st.samples.push(overrun ? null : out.val); if (st.samples.length > 140) st.samples.shift(); }
+          }
         });
       },
       side(g, x, y, w, h, v) {
         const st = v.st;
-        txt(g, 'ADC stream (12-bit, ch0)', x, y + 6, C.text, 11.5, 'left', SANS, '600');
-        const py = y + 20, ph = h * 0.5;
+        const ad = calc.adc();
+        txt(g, '8-ch 16-bit SAR · latest codes', x, y + 6, C.text, 11.5, 'left', SANS, '600');
+        const bh = Math.max(40, h * 0.34), by = y + 18, bwid = (w - 4) / 8;
+        g.strokeStyle = C.grid; g.strokeRect(x, by, w - 4, bh);
+        (st.last || []).forEach((val, i) => {
+          const f = val / 65535;
+          g.fillStyle = ad.settleErrLsb > 0.5 ? C.amber : C.green;
+          g.fillRect(x + i * bwid + 3, by + bh - f * bh, bwid - 6, f * bh);
+          txt(g, `IN${i}`, x + i * bwid + bwid / 2, by + bh + 9, C.dim, 9, 'center');
+        });
+        const py = by + bh + 22, ph = Math.max(30, h * 0.2);
         g.strokeStyle = C.grid; g.strokeRect(x, py, w - 4, ph);
-        const sm = st.samples || [];
-        g.strokeStyle = C.green; g.lineWidth = 1.5; g.beginPath();
+        g.strokeStyle = C.cyan; g.lineWidth = 1.3; g.beginPath();
         let pen = false;
-        sm.forEach((sv, i) => {
+        (st.samples || []).forEach((sv, i) => {
           const px = x + (i / 139) * (w - 4);
-          if (sv == null) {
-            pen = false;
-            g.save(); g.fillStyle = C.red; g.fillRect(px - 1, py, 2, ph); g.restore();
-            return;
-          }
-          const pyv = py + ph - (sv / 4095) * ph;
+          if (sv == null) { pen = false; g.save(); g.fillStyle = C.red; g.fillRect(px - 1, py, 2, ph); g.restore(); return; }
+          const pyv = py + ph - (sv / 65535) * ph;
           if (pen) g.lineTo(px, pyv); else { g.moveTo(px, pyv); pen = true; }
         });
-        g.stroke();
-        let ly = py + ph + 16;
-        const dma = S.spiDma;
-        txt(g, dma ? 'GPDMA circular ping-pong buffer' : 'CPU copies each sample in RXNE ISR', x, ly, dma ? C.green : C.red, 10.5); ly += 15;
-        txt(g, dma ? 'IRQ: HT + TC per 512 samples' : 'IRQ: 1 per sample → OVR flag set', x, ly, C.muted, 10.5); ly += 15;
-        txt(g, `lost samples: ${st.lost || 0}`, x, ly, st.lost ? C.red : C.muted, 10.5);
+        g.stroke(); g.lineWidth = 1;
+        let ly = py + ph + 14;
+        txt(g, S.spiDma ? 'GPDMA circular ping-pong (HT/TC IRQ)' : 'CPU RXNE IRQ per sample → OVR', x, ly, S.spiDma ? C.green : C.red, 10); ly += 14;
+        txt(g, `LSB ${ad.lsbUv.toFixed(1)} µV · ${fmtSI(ad.spsTotal)}SPS · lost ${st.lost || 0}`, x, ly, C.muted, 10);
       },
     };
   }
+
 
   function clockConfig() {
     return {
@@ -1450,6 +1103,8 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
       info: () => ['GPU-to-GPU links switched by NVSwitch inside an 8-GPU node.', 'Carries all-reduce / all-gather collectives (tensor & data parallel).', 'Much higher bandwidth than PCIe; topology managed by fabric manager.'],
     },
   };
+
+  Object.assign(BUS_PROFILES, CATALOG.BUS_PROFILES);   // tier-specific timelines from js/products.js
 
   class BusViz {
     constructor(bus) {
@@ -1901,11 +1556,21 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     }
   }
 
+  /** Visualizers contributed by plug-ins: kind -> { title, create(link, cfg), caption(win), controls(box, ui) } */
+  const VIZ_REGISTRY = {};
+  function registerViz(kind, def) { VIZ_REGISTRY[kind] = def; }
+  const vizCfg = (link) => val(link.viz);
+
   function makeViz(link) {
-    const cfg = link.viz;
+    const cfg = vizCfg(link);
+    if (VIZ_REGISTRY[cfg.kind]) {
+      const v = VIZ_REGISTRY[cfg.kind].create(link, cfg);
+      v.kind = v.kind || cfg.kind;
+      return v;
+    }
     switch (cfg.kind) {
       case 'i2c': return new WaveViz(i2cConfig(cfg.mode));
-      case 'spi': return new WaveViz(spiConfig());
+      case 'spi': return new WaveViz(spiConfig(S.productId === 'touch' ? 'hid' : 'adc'));
       case 'clock': return new WaveViz(clockConfig());
       case 'bus': return new BusViz(cfg.bus);
       case 'pcie': return new PcieViz();
@@ -1918,19 +1583,25 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     i2c: 'I2C / SMBus Timing', spi: 'SPI Timing', clock: 'Clock Tree', bus: 'Bus Transactions',
     pcie: 'PCIe DMA · NVMe Queues', rdma: 'RDMA · CPO Optical',
   };
+  const vizTitle = (kind) => (VIZ_REGISTRY[kind] && VIZ_REGISTRY[kind].title) || VIZ_TITLES[kind] || kind;
 
   function vizCaption() {
     const v = S.viz;
     if (!v) return '';
     const win = S.os === 'windows';
+    if (VIZ_REGISTRY[v.kind] && VIZ_REGISTRY[v.kind].caption) return VIZ_REGISTRY[v.kind].caption(win);
     switch (v.kind) {
       case 'i2c':
         if (v.mode === 'smbus') {
           return `SMBus "Read Byte" from the GPU thermal sensor (0x4C). ALERT# (red) asserts above 85 °C. ${win ? 'Host sees it through IPMI (ipmidrv.sys) / Redfish events from the BMC.' : 'OpenBMC describes these buses in its Device Tree; the host reads sensors via ipmi_si or Redfish.'}`;
         }
-        return `Logic-analyzer view: newest bits enter on the right. Touch IC pulls INT# low → MCU does S · 0x38 W · reg 0x02 · Sr · 0x38 R · 5 bytes · P, then packs a HID report. ${win ? 'Windows host: hidi2c.sys (ACPI PNP0C50) with a PASSIVE_LEVEL GPIO interrupt, or hidusb.sys over USB.' : 'Linux host: edt-ft5x06 / i2c-hid with a threaded IRQ (IRQF_ONESHOT) → evdev.'}`;
+        if (v.mode === 'sensor') {
+          return `Two I2C devices on one bus: TMP117 temperature read (S · 0x48 W · ptr 0x00 · Sr · 0x48 R · MSB · LSB · NACK · P, 7.8125 m°C/LSB) and a 24LC256 EEPROM write (S · 0xA0 · addr hi/lo · data… · P, then ACK polling while the internal write cycle t_WR runs). ${S.eepromPageAware ? 'Writes are split at 64-byte page boundaries.' : 'One write crosses a page boundary → the address counter wraps (red).'} ${win ? 'Windows: SpbCx client driver (KMDF) on the I2C controller.' : 'Linux: hwmon tmp117 + at24/nvmem drivers.'}`;
+        }
+        return `Logic-analyzer view: newest bits enter on the right. Touch controller pulls INT# low → host does S · addr W · register · Sr · addr R · report bytes · P. ${win ? 'Windows host: hidi2c.sys (ACPI PNP0C50) with a PASSIVE_LEVEL GPIO interrupt.' : 'Linux host: i2c-hid with a threaded IRQ (IRQF_ONESHOT) → hid-multitouch → evdev.'}`;
       case 'spi':
-        return `SPI mode 0: CS# low, 16 SCLK edges, command on MOSI, 12-bit result on MISO. ${S.spiDma ? 'GPDMA moves samples to SRAM without the CPU.' : 'Without DMA each sample costs an interrupt → overrun (red).'} ${win ? 'Windows: SpbCx client driver.' : 'Linux: spi-core + dmaengine (cyclic) or IIO buffer.'}`;
+        if (v.mode === 'hid') return `HID-over-SPI: INT# asserts, host clocks out a read command and the controller returns an input-report header + 64-byte multi-touch report at 10 MHz. ${win ? 'Windows 11: hidspicx.sys.' : 'Linux: vendor spi-hid driver.'}`;
+        return `SPI mode 0 with two chip selects: the 8-channel 16-bit SAR ADC gets a configuration word on MOSI (next channel) while MISO returns the result of the conversion started TWO frames earlier (pipelined sequencer); every 8th frame a 24-bit DAC write goes to CS_DAC#. ${S.spiDma ? 'GPDMA moves samples to SRAM without the CPU.' : 'Without DMA each sample costs an interrupt → overrun (red).'} ${win ? 'Windows (if on a SoC): SpbCx client driver.' : 'Linux: spi-core + IIO triggered buffer.'}`;
       case 'clock':
         return 'Derived clocks from the PLL. Every interface timing (I2C SCL, SPI SCK, ISR cost) scales from these dividers: change the Clock Frequency field to see it.';
       case 'bus':
@@ -2028,23 +1699,29 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
       const title = svgEl('text', { class: 'title', x: n.x + 10, y: n.y + 20 }, g);
       const sub = svgEl('text', { class: 'sub', x: n.x + 10, y: n.y + 37 }, g);
       const entry = { def: n, g, title, sub, minis: [] };
-      if (n.kind === 'gpus') {
-        const cw = 56, ch = 38, gx = n.x + 18, gy = n.y + 48;
-        const gapX = (w - 36 - 4 * cw) / 3, gapY = 16;
+      if (n.grid) {
+        // Sub-units drawn inside a node: 8 GPUs (NVLink mesh) or 4 cameras.
+        const G = n.grid;
+        const cw = G.w, ch = G.h, gx = n.x + G.x0, gy = n.y + G.y0;
+        const cols = G.cols, rows = Math.ceil(G.n / cols);
+        const gapX = cols > 1 ? (w - 2 * G.x0 - cols * cw) / (cols - 1) : 0, gapY = G.gapY;
         const centers = [];
-        for (let i = 0; i < 8; i++) {
-          const col = i % 4, row = i >> 2;
+        for (let i = 0; i < G.n; i++) {
+          const col = i % cols, row = Math.floor(i / cols);
           centers.push([gx + col * (cw + gapX) + cw / 2, gy + row * (ch + gapY) + ch / 2]);
         }
-        for (let i = 0; i < 8; i++) {
-          for (let j = i + 1; j < 8; j++) {
-            svgEl('line', { class: 'mesh', x1: centers[i][0], y1: centers[i][1], x2: centers[j][0], y2: centers[j][1] }, g);
+        if (G.mesh) {
+          for (let i = 0; i < G.n; i++) {
+            for (let j = i + 1; j < G.n; j++) {
+              svgEl('line', { class: 'mesh', x1: centers[i][0], y1: centers[i][1], x2: centers[j][0], y2: centers[j][1] }, g);
+            }
           }
         }
+        void rows;
         centers.forEach(([cx, cy], i) => {
           const r = svgEl('rect', { class: 'mini', x: cx - cw / 2, y: cy - ch / 2, width: cw, height: ch, rx: 5, fill: '#12352b', stroke: C.green }, g);
           const t = svgEl('text', { class: 'mini-label', x: cx, y: cy + 4, 'text-anchor': 'middle' }, g);
-          t.textContent = `GPU${i}`;
+          t.textContent = G.label(i);
           entry.minis.push(r);
         });
       }
@@ -2118,7 +1795,14 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
       const t = val(n.def.title), s = val(n.def.sub);
       if (n.title.textContent !== t) n.title.textContent = t;
       if (n.sub.textContent !== s) n.sub.textContent = s;
-      if (n.minis.length) {
+      if (n.minis.length && n.def.id === 'cams') {
+        // camera 2 is the one behind the long FPC (CSI-2 lane-skew fault)
+        n.minis.forEach((r, i) => {
+          const bad = i === 2 && S.csiSiFault && !S.csiDeskew;
+          r.setAttribute('fill', bad ? '#3b1418' : '#12352b');
+          r.setAttribute('stroke', bad ? C.red : C.green);
+        });
+      } else if (n.minis.length) {
         const temp = S.gpuTemp;
         const [fill, stroke] = temp >= 88 ? ['#3b1418', C.red] : temp >= 80 ? ['#3a2e0f', C.amber] : ['#12352b', C.green];
         n.minis.forEach((r, i) => {
@@ -2145,10 +1829,10 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     const nav = $('#tierSelector');
     nav.replaceChildren();
     for (const p of Object.values(PRODUCTS)) {
-      const b = htmlEl('button', { type: 'button', class: 'tier-btn', 'aria-pressed': String(S.productId === p.id), onclick: () => { if (S.productId !== p.id) selectProduct(p.id); } });
+      const b = htmlEl('button', { type: 'button', class: 'tier-btn', title: `${p.tier} ${p.name} · ${p.chip}`, 'aria-pressed': String(S.productId === p.id), onclick: () => { if (S.productId !== p.id) selectProduct(p.id); } });
       b.append(htmlEl('span', { class: 'lv' }, p.tier));
       const t = htmlEl('span');
-      t.append(document.createTextNode(p.name), htmlEl('small', null, p.chip));
+      t.append(document.createTextNode(p.short || p.name), htmlEl('small', null, p.chip));
       b.append(t);
       nav.append(b);
     }
@@ -2179,21 +1863,6 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); onParamInput(e); } });
       iw.append(input, htmlEl('span', { class: 'suffix' }, `${lo}–${hi}`));
       wrap.append(lab, iw, htmlEl('small', { id: 'hint-' + f.key }));
-      form.append(wrap);
-    }
-    if (S.productId === 'storage') {
-      const wrap = htmlEl('div', { class: 'field' });
-      wrap.append(htmlEl('label', { for: 'in-media' }, 'Storage Media'));
-      const iw = htmlEl('div', { class: 'input-wrap' });
-      const sel = htmlEl('select', { id: 'in-media' });
-      [['ssd', 'NVMe SSD · ONFI NAND (FTL / GC / ECC)'], ['hdd', 'HDD · servo / NCQ']].forEach(([v, l]) => {
-        const o = htmlEl('option', { value: v }, l);
-        if (S.media === v) o.selected = true;
-        sel.append(o);
-      });
-      sel.addEventListener('change', () => selectMedia(sel.value));
-      iw.append(sel);
-      wrap.append(iw);
       form.append(wrap);
     }
     const actions = htmlEl('div', { class: 'form-actions' });
@@ -2260,20 +1929,6 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     updateDiagramState();
   }
 
-  function selectMedia(m) {
-    if (S.media === m) return;
-    S.media = m;
-    for (const id of PRODUCTS.storage.faults) delete S.faultStatus[id];
-    S.ncq = true; S.wearLeveling = true; S.bgGc = true; S.completionMode = 'msix';
-    NAND.reset(); HDD.reset();
-    S.params = PRODUCTS.storage.defaults(S);
-    renderParamForm();
-    renderDiagram();
-    renderFaults();
-    selectIface('pcie', true);
-    log(`Storage media → ${m === 'ssd' ? 'NVMe SSD (NAND)' : 'HDD (servo / NCQ)'}`, 'info');
-  }
-
   const TILE_KEYS = ['thr', 'lat', 'irq', 'cpu', 'queue', 'drops'];
   function renderMetricsSkeleton() {
     const box = $('#metrics');
@@ -2307,9 +1962,9 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     if (pid === 'ai') setTile('thr', fmtRate(m.served * m.bytesPerOp), `${fmtSI(m.served)} msgs/s of ${fmtSI(m.offered)}`, m.served < m.offered * 0.98 ? 'warn' : '');
     else setTile('thr', `${fmtSI(m.served)} ${m.unit}`, fmtRate(m.served * m.bytesPerOp) + ` · offered ${fmtSI(m.offered)}`, m.served < m.offered * 0.98 ? 'warn' : '');
     setTile('lat', `${fmtUs(m.lat)}`, `p99 ≈ ${fmtUs(m.p99)} · base ${fmtUs(m.baseLatUs)}`, !isFinite(m.lat) ? 'bad' : m.lat > m.baseLatUs * 5 ? 'warn' : '');
-    setTile('irq', `${fmtSI(m.irq)}/s`, pid === 'ai' ? 'RDMA CQs are polled' : S.completionMode === 'poll' && pid === 'storage' ? 'completions polled' : 'IRQs per second', m.irq > 1.5e6 || (pid === 'mcu' && m.irq > 2e5) ? 'bad' : '');
+    setTile('irq', `${fmtSI(m.irq)}/s`, pid === 'ai' ? 'RDMA CQs are polled' : S.completionMode === 'poll' && pid === 'ssd' ? 'completions polled' : 'IRQs per second', m.irq > 1.5e6 || ((pid === 'mcu' || pid === 'touch') && m.irq > 2e5) ? 'bad' : '');
     const cpuCol = m.cpu > 90 ? C.red : m.cpu > 70 ? C.amber : C.green;
-    setTile('cpu', `${m.cpu.toFixed(0)}%${m.livelock ? ' LIVELOCK' : ''}`, pid === 'mcu' ? '1 core (Cortex-M)' : pid === 'storage' ? '4 I/O cores' : '8 host cores', m.cpu > 90 ? 'bad' : m.cpu > 70 ? 'warn' : '', m.cpu, cpuCol);
+    setTile('cpu', `${m.cpu.toFixed(0)}%${m.livelock ? ' LIVELOCK' : ''}`, PRODUCTS[pid].ioCores || '', m.cpu > 90 ? 'bad' : m.cpu > 70 ? 'warn' : '', m.cpu, cpuCol);
     const qd = S.params.queueDepth;
     const qp = (m.qOcc / qd) * 100;
     setTile('queue', `${m.qOcc.toFixed(1)} / ${qd}`, `ρ = ${isFinite(m.rho) ? m.rho.toFixed(2) : '∞'} (offered / capacity)`, qp > 95 ? 'bad' : qp > 70 ? 'warn' : '', qp, qp > 95 ? C.red : qp > 70 ? C.amber : C.cyan);
@@ -2336,7 +1991,8 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     const ol = $('#osStack');
     ol.replaceChildren();
     const stack = OS_STACKS[S.productId][S.os];
-    const stormish = faultActive('mcuIrqStorm') || faultActive('ssdIrqStorm');
+    const stormFault = Object.keys(S.faultStatus).find((id) => faultActive(id) && FAULTS[id].storm);
+    const stormish = !!stormFault;
     for (const l of stack) {
       const hot = l.ifaces.includes('*') || l.ifaces.includes(S.ifaceId);
       const li = htmlEl('li', { class: (hot ? 'hot' : '') + (stormish && l.ring === 'irq' ? ' storm' : '') });
@@ -2348,7 +2004,7 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
 
     const ip = $('#irqPath');
     ip.replaceChildren();
-    const polled = (S.productId === 'storage' && S.completionMode !== 'msix') || (S.productId === 'ai' && ['p2p', 'swnic', 'serdes', 'optical', 'bounce', 'cpucopy', 'swgpu'].includes(S.ifaceId));
+    const polled = (S.productId === 'ssd' && S.completionMode !== 'msix') || (S.productId === 'ai' && ['p2p', 'swnic', 'serdes', 'optical', 'bounce', 'cpucopy', 'swgpu'].includes(S.ifaceId));
     const steps = win
       ? ['Device MSI / GPIO INT', 'ISR @ DIRQL (ack, queue DPC)', 'DPC @ DISPATCH_LEVEL', 'work item @ PASSIVE']
       : ['Device MSI / GPIO INT', 'top-half (hardirq)', 'bottom-half: softirq / NAPI / threaded IRQ', 'process ctx / workqueue'];
@@ -2359,10 +2015,9 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     ip.className = 'irq-path' + (stormish ? ' storm' : polled ? ' polled' : '');
 
     let note = '';
-    if (faultActive('mcuIrqStorm')) note = win ? '⚠ Level-triggered GPIO never cleared: ISR re-enters at DIRQL, DPCs starve (watchdog / DPC_WATCHDOG_VIOLATION risk).' : '⚠ Level IRQ never cleared: kernel may disable it ("irq N: nobody cared"); use IRQF_ONESHOT + threaded handler.';
-    else if (faultActive('ssdIrqStorm')) note = win ? '⚠ Interrupt storm: ISR+DPC per completion. Mitigate with NVMe interrupt coalescing / per-core MSI-X.' : '⚠ Interrupt storm: hardirq per completion. Mitigate with poll_queues + io_uring (HYBRID_)IOPOLL.';
-    else if (S.productId === 'storage' && S.completionMode === 'poll') note = win ? 'Polling mode: Storport has no app-level CQ busy-poll; shown for comparison (one core spins).' : 'Polling: io_uring IOPOLL spins on the CQ phase bit (blk_mq_poll), zero MSI-X, one core at 100%.';
-    else if (S.productId === 'storage' && S.completionMode === 'hybrid') note = win ? 'Hybrid polling has no direct Storport knob; the Windows equivalent is NVMe interrupt coalescing (Set Features 08h).' : 'Hybrid polling: IORING_SETUP_HYBRID_IOPOLL sleeps ≈ ½ the mean latency, then polls.';
+    if (stormFault && FAULTS[stormFault].osNote) note = FAULTS[stormFault].osNote[S.os];
+    else if (S.productId === 'ssd' && S.completionMode === 'poll') note = win ? 'Polling mode: Storport has no app-level CQ busy-poll; shown for comparison (one core spins).' : 'Polling: io_uring IOPOLL spins on the CQ phase bit (blk_mq_poll), zero MSI-X, one core at 100%.';
+    else if (S.productId === 'ssd' && S.completionMode === 'hybrid') note = win ? 'Hybrid polling has no direct Storport knob; the Windows equivalent is NVMe interrupt coalescing (Set Features 08h).' : 'Hybrid polling: IORING_SETUP_HYBRID_IOPOLL sleeps ≈ ½ the mean latency, then polls.';
     else if (polled) note = win ? 'RDMA data path: CQ polled through NetworkDirect, no per-packet interrupt.' : 'RDMA data path: ibv_poll_cq from user space: kernel bypass, zero IRQ.';
     $('#modeNote').textContent = note;
 
@@ -2393,7 +2048,7 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
         }, l));
       });
       box.append(seg);
-      if (S.media === 'ssd') {
+      if (S.productId === 'ssd') {
         check('Wear leveling', 'wearLeveling');
         check('Background GC', 'bgGc');
         const l = htmlEl('label', { class: 'check' }, 'OP %');
@@ -2416,12 +2071,58 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
       check('CXL pool', 'cxlPool');
     } else if (v.kind === 'bus' && S.ifaceId === 'pcie5') {
       check('CXL memory pooling', 'cxlPool');
-    } else if (v.kind === 'spi') {
+    } else if (v.kind === 'spi' && S.productId === 'mcu') {
       check('GPDMA circular ping-pong', 'spiDma');
+    } else if (v.kind === 'i2c' && v.mode === 'sensor') {
+      check('Page-aware EEPROM writes', 'eepromPageAware');
     } else if (v.kind === 'i2c' && v.mode === 'smbus') {
       check('Fan boost', 'fanBoost');
       check('Power cap', 'powerCap');
     }
+    // Visualizers registered by plug-ins (js/vizEmbedded.js) add their own controls.
+    const reg = VIZ_REGISTRY[v.kind];
+    if (reg && reg.controls) reg.controls(box, vizUi(box));
+  }
+
+  /** Small widget kit handed to plug-in visualizers for their control bar. */
+  function vizUi(box) {
+    const done = (msg) => { if (msg) log(msg, 'dim'); afterToggle(); };
+    return {
+      check(label, get, set) {
+        const l = htmlEl('label', { class: 'check' });
+        const i = htmlEl('input', { type: 'checkbox' });
+        i.checked = !!get();
+        i.addEventListener('change', () => { set(i.checked); done(`${label}: ${i.checked ? 'ON' : 'OFF'}`); });
+        l.append(i, document.createTextNode(label));
+        box.append(l);
+      },
+      num(label, get, set, min, max, step = 1) {
+        const l = htmlEl('label', { class: 'check' }, label + ' ');
+        const i = htmlEl('input', { type: 'number', min, max, step, class: 'mini-num', 'aria-label': label });
+        i.value = get();
+        i.addEventListener('change', () => {
+          let x = parseFloat(i.value);
+          if (!isFinite(x)) x = get();
+          x = clamp(x, min, max);
+          i.value = x;
+          set(x);
+          done(`${label} = ${x}`);
+        });
+        l.append(i);
+        box.append(l);
+      },
+      select(label, get, set, options) {
+        const l = htmlEl('label', { class: 'check' }, label + ' ');
+        const sel = htmlEl('select', { class: 'mini-sel', 'aria-label': label });
+        options.forEach(([v, t]) => { const o = htmlEl('option', { value: v }, t); if (String(get()) === String(v)) o.selected = true; sel.append(o); });
+        sel.addEventListener('change', () => { set(sel.value); done(`${label} → ${sel.options[sel.selectedIndex].text}`); });
+        l.append(sel);
+        box.append(l);
+      },
+      button(label, fn) {
+        box.append(htmlEl('button', { type: 'button', class: 'btn', onclick: () => { fn(); done(); } }, label));
+      },
+    };
   }
 
   function afterToggle() {
@@ -2503,7 +2204,7 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
 
   function startI2cRecovery() {
     const v = S.viz;
-    if (v && v.kind === 'i2c' && v.mode === 'touch') {
+    if (v && v.kind === 'i2c' && v.mode !== 'smbus') {
       if (v.st.recovering || S.i2cRecoveryRequested) return;
       S.i2cRecoveryRequested = true;
       v.onStateChange();
@@ -2524,20 +2225,19 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     if (S.viz && S.viz.dispose) S.viz.dispose();
     S.ifaceId = id;
     S.viz = makeViz(link);
-    $('#vizTitle').textContent = `${val(link.label)} · ${VIZ_TITLES[link.viz.kind]}`;
+    $('#vizTitle').textContent = `${val(link.label)} · ${vizTitle(vizCfg(link).kind)}`;
     $('#vizCaption').textContent = vizCaption();
     $('#vizCanvas').setAttribute('aria-label', `${val(link.label)} visualizer. ${vizCaption()}`);
     renderVizControls();
     updateDiagramState();
     renderOsStack();
-    if (!quiet) log(`Zoom → ${val(link.label)} (${VIZ_TITLES[link.viz.kind]})`, 'dim');
+    if (!quiet) log(`Zoom → ${val(link.label)} (${vizTitle(vizCfg(link).kind)})`, 'dim');
     emit('iface', id);
   }
 
   function selectProduct(id) {
     S.productId = id;
     resetDeviceState();
-    if (id === 'storage') S.media = S.media || 'ssd';
     S.params = PRODUCTS[id].defaults(S);
     renderTierSelector();
     $('#productName').textContent = `${PRODUCTS[id].tier} ${PRODUCTS[id].name}`;
@@ -2583,13 +2283,19 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     renderMetrics();
   }
 
+  /** Plug-in modules call CoreFlow.ready(fn): runs after the core has booted. */
+  let booted = false;
+  const readyQueue = [];
+  function ready(fn) { if (booted) fn(); else readyQueue.push(fn); }
+
   window.CoreFlow = {
-    version: '1.1.0',
-    S, PRODUCTS, FAULTS, NAND, HDD, C,
-    util: { clamp, rand, randInt, fmtSI, fmtRate, fmtUs, hex, txt, roundRect, wrapLines, htmlEl, svgEl, MONO, SANS, TAU },
-    on, emit, log,
-    setParams, selectProduct, selectIface, selectMedia, setOs, injectFault, refreshAll,
-    computeMetrics, mcuStreamDropRate,
+    version: '1.2.0',
+    S, PRODUCTS, FAULTS, NAND, HDD, C, calc, CATALOG,
+    util: { clamp, rand, randInt, fmtSI, fmtRate, fmtUs, hex, txt, roundRect, wrapLines, htmlEl, svgEl, gauss, smooth, erfc, MONO, SANS, TAU },
+    viz: { WaveViz, BusViz, i2cOps, drawHdd, drawNand },
+    on, emit, log, ready, registerViz,
+    setParams, selectProduct, selectIface, setOs, injectFault, refreshAll,
+    computeMetrics, mcuStreamDropRate, faultActive,
     nodeEl: (id) => (nodeEls[id] ? nodeEls[id].g : null),
   };
 
@@ -2606,16 +2312,31 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     cw = Math.max(280, r.width); ch = Math.max(200, r.height);
     canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Resizing clears the bitmap: repaint now instead of waiting for the next frame.
+    if (S.viz) {
+      ctx.fillStyle = C.bg;
+      ctx.fillRect(0, 0, cw, ch);
+      try { S.viz.draw(ctx, cw, ch); } catch (err) { console.error(err); }
+    }
   }
 
   function simulate(dt) {
-    if (S.productId === 'storage') {
-      if (S.media === 'ssd') {
-        NAND.step(clamp(Math.round(Math.log10(1 + S.params.packetRateKHz) * 1.3), 1, 5));
-        NAND.decay(dt);
-      } else HDD.update(dt);
-    } else if (S.productId === 'ai') {
+    const pid = S.productId;
+    if (pid === 'ssd') {
+      NAND.step(clamp(Math.round(Math.log10(1 + S.params.packetRateKHz) * 1.3), 1, 5));
+      NAND.decay(dt);
+    } else if (pid === 'hdd') {
+      HDD.update(dt);
+    } else if (pid === 'ai') {
       updateThermal(dt);
+    } else if (pid === 'edge') {
+      // CAN error counters: +8 per error frame (missing termination), −1 per good frame.
+      if (!S.canTerm) S.canTec = Math.min(300, S.canTec + dt * 48);
+      else if (S.canTec < 256) S.canTec = Math.max(0, S.canTec - dt * 20);
+      S.canTec = Math.round(S.canTec * 10) / 10;
+    } else if (pid === 'touch') {
+      // a palm rests on the glass now and then
+      S.palmPresent = faultActive('palmOff') || Math.sin(performance.now() / 4000) > 0.6;
     }
   }
 
@@ -2661,10 +2382,11 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
     new ResizeObserver(resizeCanvas).observe(canvas);
     resizeCanvas();
     bindGlobalControls();
-    // Deep links, e.g. ?tier=storage&media=ssd&iface=flash&os=linux&fault=nandGcFull
+    // Deep links, e.g. ?tier=ssd&iface=flash&os=linux&fault=nandGcFull
     const q = new URLSearchParams(location.search);
-    const tier = PRODUCTS[q.get('tier')] ? q.get('tier') : 'mcu';
-    if (tier === 'storage' && q.get('media') === 'hdd') S.media = 'hdd';
+    const alias = { storage: q.get('media') === 'hdd' ? 'hdd' : 'ssd' };   // v1.1 links
+    const req = alias[q.get('tier')] || q.get('tier');
+    const tier = PRODUCTS[req] ? req : 'mcu';
     selectProduct(tier);
     if (q.get('os') === 'linux') setOs('linux');
     if (q.get('iface')) selectIface(q.get('iface'), true);
@@ -2691,9 +2413,12 @@ while (ibv_poll_cq(cq, 1, &wc) == 0) ;  /* busy-poll, zero IRQ */`,
       }, 400);
     }
     log('CoreFlow Lab ready: pick a tier, click an interface, then break something in the Fault Lab.', 'ok');
+    booted = true;
+    readyQueue.splice(0).forEach((fn) => { try { fn(); } catch (err) { console.error('[CoreFlow] module init failed', err); } });
     requestAnimationFrame((t) => { last = t; requestAnimationFrame(frame); });
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
+  // Boot after every deferred script (catalog, visualizer plug-ins, modules) has executed.
+  if (document.readyState === 'complete') boot();
+  else document.addEventListener('DOMContentLoaded', boot);
 })();

@@ -318,6 +318,5 @@
   }
 
   CF.sandbox = { SB, compute, addItem, loadPreset, renderAll: () => renderAll() };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  CF.ready(init);   // after the core has booted (all deferred scripts loaded)
 })();

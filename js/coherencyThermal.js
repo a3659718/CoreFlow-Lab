@@ -211,8 +211,11 @@
    * ================================================================= */
   const DOMAINS = {
     mcu: { node: 'mcu', name: 'STM32 core domain', V0: 1100, Ceff: 0.45e-9, leak0: 0.004, Rth: 260, Tamb: 25, fNom: 160, unit: 'mW' },
-    storage: { node: 'ctrl', name: 'SSD controller SoC', V0: 850, Ceff: 2.6e-9, leak0: 0.35, Rth: 8.5, Tamb: 35, fNom: 2000, unit: 'W' },
-    ai: { node: 'gpus', name: 'GPU / NPU complex (8 dies)', V0: 900, Ceff: 3.36e-6, leak0: 200, Rth: 0.0105, Tamb: 30, fNom: 2100, unit: 'W' },
+    touch: { node: 'dsp', name: 'Touch controller ASIC', V0: 1000, Ceff: 0.9e-9, leak0: 0.002, Rth: 420, Tamb: 30, fNom: 48, unit: 'mW' },
+    hdd: { node: 'soc', name: 'HDD SoC (Cortex-R)', V0: 900, Ceff: 1.6e-9, leak0: 0.15, Rth: 22, Tamb: 45, fNom: 800, unit: 'W' },
+    ssd: { node: 'ctrl', name: 'SSD controller SoC', V0: 850, Ceff: 2.6e-9, leak0: 0.35, Rth: 8.5, Tamb: 35, fNom: 2000, unit: 'W' },
+    edge: { node: 'npu', name: 'Edge AI SoC (ISP + NPU)', V0: 800, Ceff: 30e-9, leak0: 1.5, Rth: 2.2, Tamb: 40, fNom: 600, unit: 'W' },
+    ai: { node: 'gpus', name: 'GPU / TPU complex (8 dies)', V0: 900, Ceff: 3.36e-6, leak0: 200, Rth: 0.0105, Tamb: 30, fNom: 2100, unit: 'W' },
   };
   const TH = {
     vUser: 1100, limit: 95, temp: 40, capMHz: null, actualMHz: 0, actualMV: 0,
@@ -490,6 +493,5 @@
   }
 
   CF.coherencyThermal = { COH, TH, run };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  CF.ready(init);   // after the core has booted (all deferred scripts loaded)
 })();

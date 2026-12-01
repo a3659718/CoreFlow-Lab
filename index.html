@@ -7,7 +7,7 @@
   <meta name="description" content="CoreFlow: SoC, Interface &amp; OS Architecture Lab - interactive simulator for MCU, storage and AI-cluster interfaces, OS driver stacks and fault injection.">
   <meta name="theme-color" content="#070b16">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1527'/%3E%3Cpath d='M6 16h6l3-7 4 14 3-7h4' fill='none' stroke='%2322d3ee' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="assets/app.css?v=1.1.0">
+  <link rel="stylesheet" href="assets/app.css?v=1.2.0">
 </head>
 <body>
   <header class="topbar">
@@ -38,7 +38,7 @@
 
   <main class="dashboard">
     <!-- Row 1: block diagram + parameters/metrics -->
-    <section class="panel diagram-panel" aria-labelledby="diagramTitle">
+    <section class="panel diagram-panel" id="diagramPanel" aria-labelledby="diagramTitle">
       <div class="panel-head">
         <h2 id="diagramTitle">System Block Diagram · <span id="productName"></span></h2>
         <span class="hint">Click any bus / interface line to zoom into its protocol &amp; timing</span>
@@ -52,7 +52,7 @@
       </div>
     </section>
 
-    <section class="panel control-panel" aria-labelledby="paramTitle">
+    <section class="panel control-panel" id="controlPanel" aria-labelledby="paramTitle">
       <div class="panel-head"><h2 id="paramTitle">Parameters</h2></div>
       <form id="paramForm" novalidate></form>
       <div class="panel-head metrics-head"><h2>Live Metrics</h2><span class="hint">first-order queueing model</span></div>
@@ -61,7 +61,7 @@
     </section>
 
     <!-- Row 2: protocol visualizer + OS stack -->
-    <section class="panel viz-panel" aria-labelledby="vizTitle">
+    <section class="panel viz-panel" id="vizPanel" aria-labelledby="vizTitle">
       <div class="panel-head">
         <h2 id="vizTitle">Protocol &amp; Timing Visualizer</h2>
         <div class="viz-tools">
@@ -73,7 +73,7 @@
       <p id="vizCaption" class="caption"></p>
     </section>
 
-    <section class="panel os-panel" aria-labelledby="osTitle">
+    <section class="panel os-panel" id="osPanel" aria-labelledby="osTitle">
       <div class="panel-head">
         <h2 id="osTitle">OS Driver Stack · <span id="osName"></span></h2>
         <span class="hint">highlighted = path used by selected interface</span>
@@ -121,10 +121,13 @@
   </footer>
 
   <noscript><p class="noscript">CoreFlow Lab needs JavaScript enabled to run the simulation.</p></noscript>
-  <script src="assets/app.js?v=1.1.0" defer></script>
-  <script src="js/logicAnalyzer.js?v=1.1.0" defer></script>
-  <script src="js/coherencyThermal.js?v=1.1.0" defer></script>
-  <script src="js/challengeMode.js?v=1.1.0" defer></script>
-  <script src="js/sandbox.js?v=1.1.0" defer></script>
+  <script src="js/products.js?v=1.2.0" defer></script>
+  <script src="assets/app.js?v=1.2.0" defer></script>
+  <script src="js/vizEmbedded.js?v=1.2.0" defer></script>
+  <script src="js/logicAnalyzer.js?v=1.2.0" defer></script>
+  <script src="js/coherencyThermal.js?v=1.2.0" defer></script>
+  <script src="js/challengeMode.js?v=1.2.0" defer></script>
+  <script src="js/sandbox.js?v=1.2.0" defer></script>
+  <script src="js/staffLab.js?v=1.2.0" defer></script>
 </body>
 </html>
