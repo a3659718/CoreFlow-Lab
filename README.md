@@ -4,9 +4,18 @@
 > 從微瓦級的觸控 IC 到百萬瓦級的 AI 叢集，共 **6 個產品層級**：每一層都有自己的方塊圖、會動的匯流排流量、協定時序視覺化、Windows ⇄ Linux 驅動堆疊對照，以及「先弄壞再修好」的故障注入題。
 > 純 HTML5 + CSS3 + Vanilla JavaScript（Canvas / SVG），**零相依套件、免建置**，可直接放到 Apache 或 GitHub Pages。
 
-**線上 Demo：** https://a3659718.github.io/CoreFlow-Lab/
+**線上 Demo：** https://a3659718.github.io/CoreFlow-Lab/ （中文介面：`?lang=zh`，右上角可切換 EN / 中文）
+**v0.1 單檔垂直切片（NVMe / PCIe DMA）：** https://a3659718.github.io/CoreFlow-Lab/slice/
 
-![Lv.1 Industrial MCU：SAR ADC](docs/screenshots/01-lv1-mcu-adc.png)
+![中文介面總覽](docs/screenshots/24-overview-zh.png)
+
+### v1.3 新增
+- **中英介面切換**：右上角 `EN / 中文`，選擇會記住；故障題、視覺化說明、指標、模組介面全部有中文。
+- **滑鼠提示**：滑鼠停在任何方塊、匯流排、指標、參數、OS 堆疊層或 IRQ 路徑上，會跳出小方框說明「這是什麼、做什麼用」（約 110 個名詞，中英對照）。
+- **GPU 架構**：Lv.6 新增 `HBM / SM` 視覺化：SM 內 4 個分區、warp 排程與記憶體停頓、記憶體階層、合併存取（coalescing）、佔用率計算器與 roofline；新增 2 題 GPU 故障題。
+- **開機流程**：x86 UEFI（電源時序 → Boot Guard → SEC/PEI 記憶體訓練 → DXE PCIe 列舉/ACPI → BDS Secure Boot → bootloader → kernel → 驅動/root → 使用者空間）、ARM 嵌入式（BootROM → TF-A/SPL → U-Boot → Linux + DT）、Cortex-M（向量表 → SystemInit → C runtime → RTOS），每段都有「做什麼、常見故障、怎麼除錯、面試題」與可注入的開機故障。
+- **面試知識庫**：Linux kernel、GPU 架構、嵌入式 C/RTOS（附程式碼）、除錯情境題、頂尖大廠考法，30 張題卡，可搜尋、隨機模擬題，並可一鍵跳到對應的模擬畫面。
+- **v0.1 垂直切片**：`slice/index.html` 單一檔案的 NVMe/PCIe DMA 模擬器（雙層 Canvas、除錯器式控制、PCI Command/Status 暫存器檢視器、Windows/Linux 終端機對照輸出）。
 
 ---
 
@@ -15,7 +24,7 @@
 - [6 個產品層級](#6-個產品層級)
 - [截圖導覽](#截圖導覽)
 - [架構示意圖](#架構示意圖)
-- [故障注入題庫（23 題）](#故障注入題庫23-題)
+- [故障注入題庫（25 題）](#故障注入題庫25-題)
 - [Staff-Level 系統面試實驗室](#staff-level-系統面試實驗室)
 - [其他模組](#其他模組)
 - [快速開始與 URL 參數](#快速開始與-url-參數)
@@ -99,6 +108,22 @@ SPI Slave 改用相反 CPHA，MISO 解碼變紅（`0xF7 ≠ 0xEF`）；改正 Ma
 | 優先權反轉（無 PI → H 錯過 deadline） | 無鎖環形緩衝區 + 記憶體屏障 | SG-DMA：關閉 IOMMU 時的惡意 DMA |
 |---|---|---|
 | ![PI](docs/screenshots/15-staff-priority-inversion.png) | ![Barrier](docs/screenshots/16-staff-memory-barrier.png) | ![IOMMU](docs/screenshots/17-staff-iommu.png) |
+
+### GPU 架構：SM、warp、記憶體階層、佔用率（Lv.6 → HBM / SM）
+stride 32 的存取讓每個 warp 抓 32 個 sector、只有 13% 有效頻寬；右邊是佔用率計算器與 roofline。
+![GPU SM](docs/screenshots/18-gpu-sm.png)
+
+### 滑鼠提示（中文）
+![Tooltip](docs/screenshots/19-tooltip-zh.png)
+
+### 開機流程：initramfs 缺 NVMe 驅動 → VFS 無法掛載 root
+![Boot flow](docs/screenshots/22-boot-flow.png)
+
+### 面試知識庫
+![Knowledge base](docs/screenshots/23-knowledge-base.png)
+
+### v0.1 垂直切片：PCIe DMA & NVMe NAND（單一 HTML 檔）
+![Slice](docs/screenshots/20-slice-overview.png)
 
 ---
 
@@ -198,7 +223,7 @@ sequenceDiagram
 
 ---
 
-## 故障注入題庫（23 題）
+## 故障注入題庫（25 題）
 
 每題都有一個「看起來合理但錯誤」的修法與一個正確修法；選錯會在事件紀錄中說明為什麼錯。
 
@@ -227,6 +252,8 @@ sequenceDiagram
 | Lv.6 | GPUDirect 失效（繞道主機記憶體） | 增加 memcpy 執行緒 | 啟用 GPUDirect RDMA（peer memory） |
 | Lv.6 | CPO 雷射劣化，眼圖閉合 | 把雷射偏壓電流開到最大 | SerDes 重新訓練 + RS(544,514) FEC |
 | Lv.6 | 風扇故障，SMBus 過熱警報 | 遮蔽 SMBALERT# | 風扇曲線拉高 + GPU 功耗上限 |
+| Lv.6 | GPU stride 存取 → 未合併記憶體存取 | 每個 block 加到 1024 執行緒 | 改成 SoA / 連續存取 |
+| Lv.6 | 每執行緒 255 個暫存器 → 佔用率 12.5% | 每個 block 多配 shared memory | `__launch_bounds__` / `-maxrregcount=64` |
 
 ---
 
@@ -278,6 +305,10 @@ python -m http.server 8080
 
 | 參數 | 範例 | 說明 |
 |---|---|---|
+| `lang` | `zh` / `en` | 介面語言（也可按右上角按鈕） |
+| `tip` | `node.ssd.ctrl` | 開頁就把滑鼠提示釘在某個方塊上 |
+| `boot` | `x86` `arm:dtb` `mcu:vtor` | 開機流程平台（可加 `:故障`），搭配 `settle=1` 直接跑到故障點 |
+| `kb` | `linux` `gpu` `company` | 知識庫預先篩選並展開題卡 |
 | `tier` | `mcu` `touch` `hdd` `ssd` `edge` `ai` | 產品層級（舊連結 `storage` 會自動轉成 `ssd` / `hdd`） |
 | `iface` | `ain` `scan` `vcm` `onfi` `c2h` `csi` `canlink` `optical`… | 預設開啟的介面視覺化 |
 | `os` | `linux` | OS 堆疊 |
@@ -296,19 +327,24 @@ python -m http.server 8080
 ```
 CoreFlow-Lab/
 ├── index.html
+├── slice/index.html            v0.1 單檔垂直切片（NVMe / PCIe DMA 模擬器）
 ├── .htaccess                   Apache：Gzip、快取、安全標頭
 ├── .github/workflows/pages.yml GitHub Pages 自動部署
 ├── assets/
 │   ├── app.css
 │   └── app.js                  核心：狀態、模擬、通用模型、內建視覺化、方塊圖、模組橋接
 ├── js/
+│   ├── i18n.js                 中英翻譯（介面、故障、說明文字）
 │   ├── products.js             6 層級目錄（節點/連線/模型/故障/OS 堆疊/範例/計算器）
-│   ├── vizEmbedded.js          韌體向視覺化（ADC、觸控、伺服、LDPC、ONFI、DMA ring、CSI-2、dma-buf、CAN FD）
+│   ├── glossary.js             滑鼠提示引擎 + 約 110 個名詞說明
+│   ├── vizEmbedded.js          韌體向視覺化（ADC、觸控、伺服、LDPC、ONFI、DMA ring、CSI-2、dma-buf、CAN FD、GPU SM）
 │   ├── logicAnalyzer.js
 │   ├── coherencyThermal.js
 │   ├── challengeMode.js
 │   ├── sandbox.js
-│   └── staffLab.js
+│   ├── staffLab.js
+│   ├── bootFlow.js             開機流程（x86 UEFI / ARM / Cortex-M）
+│   └── interviewBank.js        面試知識庫
 └── docs/screenshots/
 ```
 
@@ -325,7 +361,7 @@ CoreFlow-Lab/
 - HTML 每次重新驗證；CSS/JS 快取 1 年（`immutable`）
 - `X-Content-Type-Options`、`Referrer-Policy`、`X-Frame-Options`、嚴格的 `Content-Security-Policy`
 
-**每次發佈新版本請更新 `index.html` 中的 `?v=1.2.0`**，否則瀏覽器會沿用快取的舊 JS/CSS。
+**每次發佈新版本請更新 `index.html` 中的 `?v=1.3.0`**，否則瀏覽器會沿用快取的舊 JS/CSS。
 
 ---
 

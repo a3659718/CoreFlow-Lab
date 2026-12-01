@@ -16,6 +16,7 @@
   const { clamp, txt, roundRect, htmlEl, MONO, SANS } = CF.util;
   const C = CF.C;
   const S = CF.S;
+  const tr = (window.CoreFlowI18n || { tr: (e) => e }).tr;
 
   /* =================================================================
    * Part 1: cache coherency
@@ -26,7 +27,7 @@
     attr: 'cacheable',         // MPU/MMU attribute of the DMA buffer
     l1: null, dram: null, dma: null, cpuReg: null,
     steps: [], cur: null, t: 0,
-    narration: 'Pick a direction and run the transfer.',
+    narration: tr('Pick a direction and run the transfer.', '選擇方向後執行傳輸。'),
     verdict: null,             // null | 'ok' | 'bad'
     verdictText: '',
     lastAction: 'none',
@@ -55,21 +56,21 @@
     const cacheable = COH.attr === 'cacheable';
     const step = (text, from, to, label, color, apply, dur = 1.0) => st.push({ text, from, to, label, color, apply, dur });
     if (COH.dir === 'rx') {
-      step('DMA writes fresh sensor samples (0xFF) straight into DRAM: the CPU cache is NOT snooped on this MCU.', 'dma', 'dram', '0xFF × 8', C.green, () => { COH.dram = COH.dram.map(() => 0xff); COH.dma = COH.dma.map(() => null); });
-      step('DMA Transfer-Complete IRQ fires → driver hands rx_buf[] to the application.', 'dma', 'cpu', 'TC IRQ', C.amber, null, 0.7);
+      step(tr('DMA writes fresh sensor samples (0xFF) straight into DRAM: the CPU cache is NOT snooped on this MCU.', 'DMA 把新的感測資料（0xFF）直接寫進 DRAM：這顆 MCU 的 CPU cache 不會被 snoop。'), 'dma', 'dram', '0xFF × 8', C.green, () => { COH.dram = COH.dram.map(() => 0xff); COH.dma = COH.dma.map(() => null); });
+      step(tr('DMA Transfer-Complete IRQ fires → driver hands rx_buf[] to the application.', 'DMA 傳輸完成中斷觸發 → 驅動把 rx_buf[] 交給應用程式。'), 'dma', 'cpu', 'TC IRQ', C.amber, null, 0.7);
       if (action === 'clean' && cacheable) {
-        step('SCB_CleanDCache_by_Addr(rx_buf): the stale DIRTY line (0x00) is written BACK over the DMA data!', 'l1', 'dram', '0x00 write-back', C.red, () => { if (COH.l1.state === 'dirty') { COH.dram = COH.l1.vals.slice(); COH.l1.state = 'valid'; } });
+        step(tr('SCB_CleanDCache_by_Addr(rx_buf): the stale DIRTY line (0x00) is written BACK over the DMA data!', 'SCB_CleanDCache_by_Addr(rx_buf)：舊的 DIRTY cache line（0x00）被寫回，蓋掉 DMA 的資料！'), 'l1', 'dram', '0x00 write-back', C.red, () => { if (COH.l1.state === 'dirty') { COH.dram = COH.l1.vals.slice(); COH.l1.state = 'valid'; } });
       }
       if (action === 'invalidate' && cacheable) {
-        step('SCB_InvalidateDCache_by_Addr(rx_buf, 32): drop the L1 copy (dirty data is discarded, DRAM is the truth).', 'cpu', 'l1', 'invalidate', C.violet, () => { COH.l1.state = 'invalid'; });
+        step(tr('SCB_InvalidateDCache_by_Addr(rx_buf, 32): drop the L1 copy (dirty data is discarded, DRAM is the truth).', 'SCB_InvalidateDCache_by_Addr(rx_buf, 32)：丟掉 L1 的副本（dirty 資料作廢，以 DRAM 為準）。'), 'cpu', 'l1', 'invalidate', C.violet, () => { COH.l1.state = 'invalid'; });
       }
       if (!cacheable) {
-        step('Buffer is Non-cacheable (MPU region): the load goes straight to DRAM.', 'dram', 'cpu', 'uncached LDR', C.cyan, () => { COH.cpuReg = COH.dram[0]; });
+        step(tr('Buffer is Non-cacheable (MPU region): the load goes straight to DRAM.', '緩衝區設為 Non-cacheable（MPU 區域）：讀取直接到 DRAM。'), 'dram', 'cpu', 'uncached LDR', C.cyan, () => { COH.cpuReg = COH.dram[0]; });
       } else if (COH.l1.state === 'invalid' || action === 'invalidate') {
-        step('CPU load misses in L1 → line fill from DRAM.', 'dram', 'l1', 'line fill', C.cyan, () => { COH.l1 = { state: 'valid', vals: COH.dram.slice() }; });
-        step('CPU reads rx_buf[0] from the freshly filled line.', 'l1', 'cpu', 'LDR hit', C.cyan, () => { COH.cpuReg = COH.l1.vals[0]; });
+        step(tr('CPU load misses in L1 → line fill from DRAM.', 'CPU 讀取在 L1 miss → 從 DRAM 填入 cache line。'), 'dram', 'l1', 'line fill', C.cyan, () => { COH.l1 = { state: 'valid', vals: COH.dram.slice() }; });
+        step(tr('CPU reads rx_buf[0] from the freshly filled line.', 'CPU 從剛填入的 cache line 讀 rx_buf[0]。'), 'l1', 'cpu', 'LDR hit', C.cyan, () => { COH.cpuReg = COH.l1.vals[0]; });
       } else {
-        step('CPU load HITS the old L1 line: it never sees the DMA data.', 'l1', 'cpu', 'LDR hit (stale)', C.red, () => { COH.cpuReg = COH.l1.vals[0]; });
+        step(tr('CPU load HITS the old L1 line: it never sees the DMA data.', 'CPU 讀取命中舊的 L1 line：永遠看不到 DMA 的資料。'), 'l1', 'cpu', 'LDR hit (stale)', C.red, () => { COH.cpuReg = COH.l1.vals[0]; });
       }
       st.push({ final: () => {
         const ok = COH.cpuReg === 0xff;
@@ -77,17 +78,17 @@
       } });
     } else {
       if (cacheable) {
-        step('CPU fills tx_buf[] with 0xA5: write-back cache keeps it in L1 (line DIRTY), DRAM untouched.', 'cpu', 'l1', 'STR 0xA5', C.amber, () => { COH.l1 = { state: 'dirty', vals: new Array(WORDS).fill(0xa5) }; });
+        step(tr('CPU fills tx_buf[] with 0xA5: write-back cache keeps it in L1 (line DIRTY), DRAM untouched.', 'CPU 把 tx_buf[] 填成 0xA5：write-back cache 把它留在 L1（DIRTY），DRAM 沒變。'), 'cpu', 'l1', 'STR 0xA5', C.amber, () => { COH.l1 = { state: 'dirty', vals: new Array(WORDS).fill(0xa5) }; });
       } else {
-        step('Buffer is Non-cacheable: CPU stores go straight to DRAM (slower, but always coherent).', 'cpu', 'dram', 'uncached STR', C.cyan, () => { COH.dram = new Array(WORDS).fill(0xa5); });
+        step(tr('Buffer is Non-cacheable: CPU stores go straight to DRAM (slower, but always coherent).', '緩衝區為 Non-cacheable：CPU 寫入直接到 DRAM（較慢，但永遠一致）。'), 'cpu', 'dram', 'uncached STR', C.cyan, () => { COH.dram = new Array(WORDS).fill(0xa5); });
       }
       if (action === 'clean' && cacheable) {
-        step('SCB_CleanDCache_by_Addr(tx_buf, 32): write the dirty line back to DRAM before the DMA starts.', 'l1', 'dram', 'clean 0xA5', C.violet, () => { if (COH.l1.state === 'dirty') { COH.dram = COH.l1.vals.slice(); COH.l1.state = 'valid'; } });
+        step(tr('SCB_CleanDCache_by_Addr(tx_buf, 32): write the dirty line back to DRAM before the DMA starts.', 'SCB_CleanDCache_by_Addr(tx_buf, 32)：DMA 開始前把 dirty line 寫回 DRAM。'), 'l1', 'dram', 'clean 0xA5', C.violet, () => { if (COH.l1.state === 'dirty') { COH.dram = COH.l1.vals.slice(); COH.l1.state = 'valid'; } });
       }
       if (action === 'invalidate' && cacheable) {
-        step('SCB_InvalidateDCache_by_Addr(tx_buf): the DIRTY line is thrown away: the CPU\'s data is lost!', 'cpu', 'l1', 'invalidate', C.red, () => { COH.l1.state = 'invalid'; });
+        step(tr('SCB_InvalidateDCache_by_Addr(tx_buf): the DIRTY line is thrown away: the CPU\'s data is lost!', 'SCB_InvalidateDCache_by_Addr(tx_buf)：DIRTY line 被丟掉：CPU 的資料不見了！'), 'cpu', 'l1', 'invalidate', C.red, () => { COH.l1.state = 'invalid'; });
       }
-      step('CPU starts the TX DMA: the DMA engine reads tx_buf[] from DRAM, not from the cache.', 'dram', 'dma', 'DMA read', C.green, () => { COH.dma = COH.dram.slice(); });
+      step(tr('CPU starts the TX DMA: the DMA engine reads tx_buf[] from DRAM, not from the cache.', 'CPU 啟動 TX DMA：DMA 引擎從 DRAM 讀 tx_buf[]，不是從 cache。'), 'dram', 'dma', 'DMA read', C.green, () => { COH.dma = COH.dram.slice(); });
       st.push({ final: () => {
         const ok = COH.dma[0] === 0xa5;
         return [ok, ok ? 'Peripheral transmitted 0xA5 ✔' : `Peripheral transmitted ${hexb(COH.dma[0])}, CPU wrote 0xA5`];
@@ -336,22 +337,22 @@
     const panel = document.getElementById('coherencyPanel');
     if (!panel) return;
     const head = htmlEl('div', { class: 'panel-head' });
-    head.append(htmlEl('h2', null, 'Memory Coherency Lab · DMA vs CPU cache'), htmlEl('span', { class: 'hint' }, 'classic embedded bug on Cortex-M7 / A-class without hardware coherency'));
+    head.append(htmlEl('h2', null, tr('Memory Coherency Lab · DMA vs CPU cache', '記憶體一致性實驗室 · DMA vs CPU Cache')), htmlEl('span', { class: 'hint' }, tr('classic embedded bug on Cortex-M7 / A-class without hardware coherency', '沒有硬體一致性的 Cortex-M7 / A 系列上的經典 bug')));
     panel.append(head);
     const ctl = htmlEl('div', { class: 'coh-controls' });
     const seg = htmlEl('div', { class: 'seg', role: 'group', 'aria-label': 'DMA direction' });
-    const dirBtns = [['rx', 'RX: sensor → CPU'], ['tx', 'TX: CPU → peripheral']].map(([v, l]) => {
-      const b = htmlEl('button', { type: 'button', 'aria-pressed': String(COH.dir === v), onclick: () => { COH.dir = v; dirBtns.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === v))); COH.steps = []; COH.cur = null; resetMemory(); COH.narration = 'Direction changed. Run the transfer.'; } }, l);
+    const dirBtns = [['rx', tr('RX: sensor → CPU', 'RX：感測器 → CPU')], ['tx', tr('TX: CPU → peripheral', 'TX：CPU → 周邊')]].map(([v, l]) => {
+      const b = htmlEl('button', { type: 'button', 'aria-pressed': String(COH.dir === v), onclick: () => { COH.dir = v; dirBtns.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === v))); COH.steps = []; COH.cur = null; resetMemory(); COH.narration = tr('Direction changed. Run the transfer.', '方向已切換，請執行傳輸。'); } }, l);
       b.dataset.v = v;
       return b;
     });
     dirBtns.forEach((b) => seg.append(b));
     ctl.append(seg,
-      htmlEl('button', { type: 'button', class: 'btn btn-inject', onclick: () => run('none') }, '▶ Run DMA transfer (no maintenance)'),
-      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { COH.attr = 'cacheable'; run('invalidate'); } }, 'Execute Cache Invalidate (RX)'),
-      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { COH.attr = 'cacheable'; run('clean'); } }, 'Execute Cache Clean/Flush (TX)'),
-      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { COH.attr = 'noncacheable'; CF.log('MPU: rx/tx buffer region marked Non-cacheable (Normal, non-shareable, no cache)', 'dim'); run('noncache'); } }, 'Mark Buffer Non-Cacheable (MPU/MMU)'),
-      htmlEl('button', { type: 'button', class: 'btn ghost', onclick: () => { COH.attr = 'cacheable'; COH.steps = []; COH.cur = null; resetMemory(); COH.narration = 'Reset: buffer is cacheable again.'; } }, 'Reset'));
+      htmlEl('button', { type: 'button', class: 'btn btn-inject', onclick: () => run('none') }, tr('▶ Run DMA transfer (no maintenance)', '▶ 執行 DMA 傳輸（不做快取維護）')),
+      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { COH.attr = 'cacheable'; run('invalidate'); } }, tr('Execute Cache Invalidate (RX)', '執行 Cache Invalidate（RX）')),
+      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { COH.attr = 'cacheable'; run('clean'); } }, tr('Execute Cache Clean/Flush (TX)', '執行 Cache Clean/Flush（TX）')),
+      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { COH.attr = 'noncacheable'; CF.log('MPU: rx/tx buffer region marked Non-cacheable (Normal, non-shareable, no cache)', 'dim'); run('noncache'); } }, tr('Mark Buffer Non-Cacheable (MPU/MMU)', '把緩衝設為 Non-Cacheable（MPU/MMU）')),
+      htmlEl('button', { type: 'button', class: 'btn ghost', onclick: () => { COH.attr = 'cacheable'; COH.steps = []; COH.cur = null; resetMemory(); COH.narration = tr('Reset: buffer is cacheable again.', '已重置：緩衝區恢復為可快取。'); } }, tr('Reset', '重置')));
     panel.append(ctl);
     const wrap = htmlEl('div', { class: 'coh-canvas-wrap' });
     cohCanvas = htmlEl('canvas', { 'aria-label': 'Cache coherency animation' });
@@ -388,14 +389,14 @@
     const panel = document.getElementById('dvfsPanel');
     if (!panel) return;
     const head = htmlEl('div', { class: 'panel-head' });
-    head.append(htmlEl('h2', null, 'Thermal & DVFS Engine'), htmlEl('span', { class: 'hint', id: 'thDomain' }, ''));
+    head.append(htmlEl('h2', null, tr('Thermal & DVFS Engine', '熱管理與 DVFS 引擎')), htmlEl('span', { class: 'hint', id: 'thDomain' }, ''));
     panel.append(head);
     const form = htmlEl('div', { class: 'th-form' });
     const P = () => CF.PRODUCTS[S.productId].limits.clockMHz;
     form.append(
-      thField('clock', 'Target Clock', 'MHz', () => P()[0], () => P()[1], 1),
-      thField('mv', 'Core Voltage', 'mV', () => 550, () => 1400, 5),
-      thField('limit', 'Thermal Limit', '°C', () => 50, () => 125, 1));
+      thField('clock', tr('Target Clock', '目標時脈'), 'MHz', () => P()[0], () => P()[1], 1),
+      thField('mv', tr('Core Voltage', '核心電壓'), 'mV', () => 550, () => 1400, 5),
+      thField('limit', tr('Thermal Limit', '溫度上限'), '°C', () => 50, () => 125, 1));
     panel.append(form);
     const wrap = htmlEl('div', { class: 'th-canvas-wrap' });
     gaugeCanvas = htmlEl('canvas', { 'aria-label': 'Die temperature gauge' });
@@ -404,7 +405,7 @@
     gaugeCtx = gaugeCanvas.getContext('2d');
     thRead = htmlEl('dl', { class: 'extras th-read' });
     panel.append(thRead);
-    panel.append(htmlEl('p', { class: 'caption' }, 'P_dyn = C_eff · V² · f · activity (activity follows live bus/CPU utilization). Raise Target Clock or Core Voltage until the die crosses the limit and watch the governor step down, and the packets in the block diagram slow down.'));
+    panel.append(htmlEl('p', { class: 'caption' }, tr(tr('P_dyn = C_eff · V² · f · activity (activity follows live bus/CPU utilization). Raise Target Clock or Core Voltage until the die crosses the limit and watch the governor step down, and the packets in the block diagram slow down.', 'P_dyn = C_eff · V² · f · activity（activity 跟著即時匯流排/CPU 使用率）。把目標時脈或核心電壓調高到晶片溫度超過上限，就會看到調速器逐步降頻降壓，方塊圖上的封包也跟著變慢。'), 'P_dyn = C_eff · V² · f · activity（activity 跟著即時匯流排/CPU 使用率）。把目標時脈或核心電壓調高到晶片溫度超過上限，就會看到調速器逐步降頻降壓，方塊圖上的封包也跟著變慢。')));
   }
 
   function syncThermalInputs() {
@@ -429,12 +430,12 @@
     const d = dom();
     const total = TH.pDyn + TH.pLeak;
     const rows = [
-      ['Actual clock', `${TH.actualMHz.toFixed(0)} MHz (${(S.perfScale * 100).toFixed(0)}%)`, TH.throttling ? 'bad' : 'ok'],
-      ['Actual Vcore', `${TH.actualMV.toFixed(0)} mV`, ''],
-      ['P dynamic / leakage', `${fmtP(TH.pDyn)} / ${fmtP(TH.pLeak)}`, ''],
-      ['Total power', fmtP(total), ''],
-      ['θ (junction→ambient)', `${d.Rth} °C/W · T_amb ${d.Tamb} °C`, ''],
-      ['Governor', TH.throttling ? `THROTTLING (${TH.steps} steps)` : TH.undervolt ? 'UNDERVOLT: clock limited by V/f curve' : 'nominal', TH.throttling ? 'bad' : TH.undervolt ? 'warn' : 'ok'],
+      [tr('Actual clock', '實際時脈'), `${TH.actualMHz.toFixed(0)} MHz (${(S.perfScale * 100).toFixed(0)}%)`, TH.throttling ? 'bad' : 'ok'],
+      [tr('Actual Vcore', '實際核心電壓'), `${TH.actualMV.toFixed(0)} mV`, ''],
+      [tr('P dynamic / leakage', '動態 / 漏電功耗'), `${fmtP(TH.pDyn)} / ${fmtP(TH.pLeak)}`, ''],
+      [tr('Total power', '總功耗'), fmtP(total), ''],
+      [tr('θ (junction→ambient)', '熱阻 θ（接面→環境）'), `${d.Rth} °C/W · T_amb ${d.Tamb} °C`, ''],
+      [tr('Governor', '調速器'), TH.throttling ? `THROTTLING (${TH.steps} steps)` : TH.undervolt ? 'UNDERVOLT: clock limited by V/f curve' : 'nominal', TH.throttling ? 'bad' : TH.undervolt ? 'warn' : 'ok'],
     ];
     thRead.replaceChildren();
     for (const [k, v, c] of rows) thRead.append(htmlEl('dt', null, k), htmlEl('dd', { class: c }, v));

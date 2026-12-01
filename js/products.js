@@ -36,6 +36,8 @@ window.CoreFlowCatalog = function buildCatalog(K) {
     ring: { size: 256, coalesce: 16, mode: 'irq' },
     // Lv.5 edge AI
     csiSiFault: false, csiDeskew: true, zeroCopy: true, canTerm: true, canTec: 0, nocQos: true, npuBurst: false,
+    // Lv.6 GPU kernel launch configuration (occupancy / coalescing)
+    gpu: { threadsPerBlock: 256, regsPerThread: 64, smemKB: 32, strideElems: 1 },
   };
 
   /* =====================================================================
@@ -112,6 +114,28 @@ window.CoreFlowCatalog = function buildCatalog(K) {
       const palmFalse = s.palmPresent && !s.palmReject ? 6 : 0;
       const pullup = { i2c100: '10 kΩ · tr ≈ 850 ns', i2c400: '4.7 kΩ · tr ≈ 280 ns', i2c1m: '2.2 kΩ · tr ≈ 110 ns', spi: 'push-pull' }[s.touchBus];
       return { busHz, bits, xferUs, scanUs, ghostsPerS, palmFalse, pullup };
+    },
+    /**
+     * GPU SM occupancy + memory coalescing (H100-class limits, illustrative):
+     * 64 warps / SM, 64K registers / SM (256-register warp allocation granularity),
+     * 228 KB shared memory / SM (+1 KB reserved per block), 32 blocks / SM.
+     */
+    gpu(s = S) {
+      const g = s.gpu;
+      const warpsPerBlock = Math.ceil(g.threadsPerBlock / 32);
+      const regsPerWarp = Math.ceil((g.regsPerThread * 32) / 256) * 256;
+      const byRegs = Math.floor(65536 / Math.max(1, regsPerWarp * warpsPerBlock));
+      const bySmem = g.smemKB > 0 ? Math.floor(228 / (g.smemKB + 1)) : 32;
+      const byWarps = Math.floor(64 / warpsPerBlock);
+      const blocks = Math.max(0, Math.min(32, byRegs, bySmem, byWarps));
+      const limiter = blocks === byRegs ? 'registers' : blocks === bySmem ? 'shared memory' : blocks === byWarps ? 'warp slots' : 'block slots';
+      const activeWarps = blocks * warpsPerBlock;
+      const occupancy = activeWarps / 64;
+      const sectors = Math.min(32, Math.max(4, 4 * g.strideElems));       // 32 threads × 4 B, 32-B sectors
+      const coalesceEff = 4 / sectors;
+      const latencyHide = clamp(occupancy / 0.35, 0.05, 1);                 // enough warps to hide ~600-cycle DRAM latency?
+      const effBW = coalesceEff * latencyHide;
+      return { warpsPerBlock, regsPerWarp, byRegs, bySmem, byWarps, blocks, limiter, activeWarps, occupancy, sectors, coalesceEff, latencyHide, effBW, peakTflops: 990, hbmTBs: 3.35 };
     },
     /** Edge AI camera pipeline. */
     edge(s = S, p = S.params) {
@@ -270,7 +294,9 @@ window.CoreFlowCatalog = function buildCatalog(K) {
     const nic = p.clockMHz * 0.1e9;
     const path = s.gpuDirect ? 8 * 55e9 : 48e9;
     const throttled = s.gpuTemp >= 88;
-    const capB = Math.min(optical, nic, path) * (throttled ? 0.55 : 1);
+    const gp = calc.gpu(s);
+    const gpuFactor = clamp(gp.effBW / 0.6, 0.15, 1);                    // inefficient kernels produce gradients more slowly
+    const capB = Math.min(optical, nic, path) * (throttled ? 0.55 : 1) * gpuFactor;
     const base = s.gpuDirect ? 2.4 : 2.4 + (2 * bytes / 12e9) * 1e6 + 1.5;
     return {
       capOps: capB / bytes, offeredOps: p.packetRateKHz * 1000, bytesPerOp: bytes, baseLatUs: base,
@@ -283,6 +309,8 @@ window.CoreFlowCatalog = function buildCatalog(K) {
         ['Post-FEC BER', ber.post <= 1e-15 ? '< 1e-15' : ber.post.toExponential(1), ber.post > 1e-12 ? 'bad' : 'ok'],
         ['GPU temp (SMBus)', `${S.gpuTemp.toFixed(0)} °C${throttled ? ' · THROTTLING' : ''}`, throttled ? 'bad' : S.gpuTemp > 82 ? 'warn' : 'ok'],
         ['CXL memory pooling', s.cxlPool ? 'ON · CXL.mem tier' : 'OFF · host page migration', s.cxlPool ? 'ok' : 'warn'],
+        ['GPU occupancy', `${(gp.occupancy * 100).toFixed(0)}% · ${gp.activeWarps}/64 warps · limit: ${gp.limiter}`, gp.occupancy < 0.3 ? 'bad' : 'ok'],
+        ['Memory coalescing', `${gp.sectors} sectors/request · ${(gp.coalesceEff * 100).toFixed(0)}% useful`, gp.coalesceEff < 0.5 ? 'bad' : 'ok'],
       ],
     };
   }
@@ -461,7 +489,7 @@ window.CoreFlowCatalog = function buildCatalog(K) {
       limits: { clockMHz: [500, 4000], packetRateKHz: [1, 6000], queueDepth: [1, 4096] },
       steps: { clockMHz: 1, packetRateKHz: 1, queueDepth: 1 },
       defaultIface: 'p2p', visRateScale: 0.01, ioCores: '8 host cores',
-      faults: ['gpuDirectOff', 'cpoEye', 'bmcThermal'],
+      faults: ['gpuDirectOff', 'cpoEye', 'bmcThermal', 'gpuUncoalesced', 'gpuOccupancy'],
       model: modelAi,
       hints: (p) => ({
         clockMHz: 'NIC / DPU packet-engine clock',
@@ -477,6 +505,7 @@ window.CoreFlowCatalog = function buildCatalog(K) {
         { id: 'nic', x: 620, y: 20, w: 170, title: 'RDMA NIC', sub: 'RoCEv2 · GPUDirect' },
         { id: 'cpo', x: 620, y: 170, w: 170, title: 'CPO Optical Engine', sub: 'PAM4 · 1.6 Tb/s' },
         { id: 'fabric', x: 830, y: 170, w: 130, title: 'Optical Fabric', sub: '→ remote rack' },
+        { id: 'hbm', x: 620, y: 300, w: 170, title: 'HBM3e Stacks', sub: '~3.35 TB/s per GPU' },
       ],
       links: [
         { id: 'pcie5', label: 'PCIe Gen5 / CXL', pts: [[190, 49], [260, 49]], color: C.blue, viz: { kind: 'bus', bus: 'cxl' }, dir: 'both', weight: 0.6 },
@@ -489,6 +518,7 @@ window.CoreFlowCatalog = function buildCatalog(K) {
         { id: 'serdes', label: '224G SerDes', pts: [[705, 78], [705, 170]], color: C.cyan, viz: { kind: 'rdma' } },
         { id: 'optical', label: 'Optical PAM4', pts: [[790, 199], [830, 199]], color: C.pink, viz: { kind: 'rdma' }, dir: 'both' },
         { id: 'smbus', label: 'SMBus', pts: [[190, 329], [232, 329], [232, 292], [260, 292]], color: C.amber, viz: { kind: 'i2c', mode: 'smbus' }, weight: 0.5 },
+        { id: 'hbm', label: 'HBM / SM', pts: [[560, 290], [590, 290], [590, 329], [620, 329]], color: C.violet, viz: { kind: 'gpu' }, dir: 'both', weight: 1.2 },
       ],
     },
   };
@@ -770,6 +800,28 @@ window.CoreFlowCatalog = function buildCatalog(K) {
         { label: 'Fan curve boost + GPU power cap', correct: true, apply: (s) => { s.fanBoost = true; s.powerCap = true; }, explain: 'BMC raises PWM on the remaining fans and applies a power cap (e.g. via Redfish / NVML) to keep junction temperature below the throttle point until the fan is replaced.' },
       ],
     },
+    gpuUncoalesced: {
+      product: 'ai', name: 'Uncoalesced GPU Memory Access', title: 'Strided access → uncoalesced loads', focus: 'hbm',
+      links: ['hbm'], nodes: ['gpus', 'hbm'],
+      symptom: 'A kernel walks an array-of-structs with stride 32 elements: the 32 threads of a warp touch 32 different 32-byte sectors, so each warp request needs 32 memory transactions and useful HBM bandwidth drops to ~1/8.',
+      inject: (s) => { s.gpu.strideElems = 32; },
+      resolved: () => calc.gpu().coalesceEff >= 0.5,
+      fixes: [
+        { label: 'Raise threads per block to 1024', correct: false, apply: (s) => { s.gpu.threadsPerBlock = 1024; }, explain: 'More threads issue more uncoalesced requests; the fraction of useful bytes per transaction does not change.' },
+        { label: 'Switch to SoA / coalesced access', correct: true, apply: (s) => { s.gpu.strideElems = 1; }, explain: 'Make neighbouring threads read neighbouring addresses (structure of arrays, or stage through shared memory and transpose): a warp then needs 4 sectors for 128 bytes and bandwidth returns to near peak.' },
+      ],
+    },
+    gpuOccupancy: {
+      product: 'ai', name: 'Low GPU Occupancy', title: '255 registers/thread → low occupancy', focus: 'hbm',
+      links: ['hbm'], nodes: ['gpus'],
+      symptom: 'The compiler assigned 255 registers per thread: one SM\'s 64K registers fit only 8 warps (12.5% occupancy), too few to hide ~600-cycle HBM latency, so SMs mostly stall on memory.',
+      inject: (s) => { s.gpu.regsPerThread = 255; },
+      resolved: () => calc.gpu().occupancy >= 0.4,
+      fixes: [
+        { label: 'Give each block more shared memory', correct: false, apply: (s) => { s.gpu.smemKB = 96; }, explain: 'More shared memory per block lets even fewer blocks fit on an SM: occupancy goes down, not up.' },
+        { label: '__launch_bounds__ / -maxrregcount=64', correct: true, apply: (s) => { s.gpu.regsPerThread = 64; s.gpu.smemKB = Math.min(s.gpu.smemKB, 32); }, explain: 'Capping registers at 64/thread fits 32 warps per SM (50%), plenty to hide memory latency with some ILP. Check Nsight Compute for register spills to local memory.' },
+      ],
+    },
   };
 
   /* =====================================================================
@@ -900,7 +952,8 @@ window.CoreFlowCatalog = function buildCatalog(K) {
         L('user', 'NetworkDirect SPI (ND2)', 'user-mode RDMA: queue pairs, memory regions', ['p2p', 'swnic', 'serdes', 'optical', 'bounce']),
         L('kernel', 'NDIS + NDKPI (kernel RDMA, SMB Direct)', 'RDMA control path; TCP/IP bypassed on data path', ['swnic', 'p2p']),
         L('kernel', 'NDIS miniport (vendor RDMA NIC)', 'RSS · MiniportInterrupt → MiniportInterruptDPC', ['swnic', 'serdes']),
-        L('kernel', 'GPU driver (WDDM / TCC mode)', 'TCC for compute · NVLink management', ['nvlink', 'swgpu', 'p2p', 'bounce']),
+        L('kernel', 'GPU driver (WDDM / TCC mode)', 'TCC for compute · NVLink management · push-buffer submission', ['nvlink', 'swgpu', 'p2p', 'bounce', 'hbm']),
+        L('kernel', 'GPU command submission (channels)', 'cudaLaunchKernel writes methods into a push buffer; doorbell → GPU front end → work distributor → SMs', ['hbm']),
         L('irq', 'ISR → DPC (NDIS)', 'Ethernet path; RDMA CQs are polled', ['swnic']),
         L('firmware', 'ACPI / PnP · PCIe / CXL', 'ACS / ATS for P2P · CXL _OSC handshake', ['pcie5', 'swgpu']),
         L('bmc', 'BMC: IPMI (ipmidrv.sys) / Redfish', 'host interface; SMBus owned by the BMC', ['smbus']),
@@ -911,7 +964,8 @@ window.CoreFlowCatalog = function buildCatalog(K) {
         L('user', 'libibverbs + rdma-core (mlx5 provider)', 'ibv_post_send / ibv_poll_cq: kernel bypass', ['p2p', 'swnic', 'serdes', 'optical', 'bounce']),
         L('kernel', 'ib_core + mlx5_ib', 'control path only: QP / MR / CQ setup', ['p2p', 'swnic']),
         L('kernel', 'nvidia-peermem (peer-memory client)', 'pins GPU BAR pages so the NIC can DMA them', ['p2p', 'swgpu', 'bounce']),
-        L('kernel', 'nvidia.ko + fabric manager', 'NVSwitch / NVLink topology', ['nvlink']),
+        L('kernel', 'nvidia.ko + fabric manager', 'NVSwitch / NVLink topology · GPU MMU / UVM page faults', ['nvlink', 'hbm']),
+        L('kernel', 'GPU command submission (channels)', 'cudaLaunchKernel writes methods into a push buffer; doorbell → GPU front end → work distributor → SMs', ['hbm']),
         L('irq', 'EQ hardirq → NAPI softirq', 'TCP fallback path; RDMA CQ polled from user space', ['swnic']),
         L('firmware', 'PCI core · ACPI · cxl_pci / cxl_mem', 'CXL memory → NUMA node', ['pcie5', 'swgpu']),
         L('bmc', 'BMC: OpenBMC (Device Tree i2c nodes)', 'host side: ipmi_si · i2c-dev SMBus · Redfish', ['smbus']),

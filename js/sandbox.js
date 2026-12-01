@@ -12,6 +12,7 @@
   const CF = window.CoreFlow;
   if (!CF) return;
   const { clamp, htmlEl, svgEl } = CF.util;
+  const tr = (window.CoreFlowI18n || { tr: (e) => e }).tr;
 
   /* ------------------------------------------------------------------
    * Catalog (typical figures; edit the numbers in the UI)
@@ -100,7 +101,7 @@
     let power = host.powerW;
     SB.items.forEach((i) => { power += i.count * i.powerW; });
     if (power > SB.powerLimitW) findings.push({ lvl: 'bad', text: `Power ${fmtW(power)} exceeds the ${fmtW(SB.powerLimitW)} budget by ${fmtW(power - SB.powerLimitW)}.` });
-    if (!findings.length) findings.push({ lvl: 'ok', text: 'All buses below 80% and inside the power budget.' });
+    if (!findings.length) findings.push({ lvl: 'ok', text: tr('All buses below 80% and inside the power budget.', '所有匯流排都低於 80%，且在功耗預算內。') });
     return { host, buses: list, fabric, power, findings };
   }
 
@@ -116,11 +117,11 @@
     panel = document.getElementById('sandboxPanel');
     if (!panel) return;
     const head = htmlEl('div', { class: 'panel-head' });
-    head.append(htmlEl('h2', null, 'Custom Architecture Sandbox · bottleneck & power budget'));
+    head.append(htmlEl('h2', null, tr('Custom Architecture Sandbox · bottleneck & power budget', '自訂架構沙盒 · 瓶頸與功耗預算')));
     const pre = htmlEl('div', { class: 'sb-presets' });
-    pre.append(htmlEl('span', { class: 'hint' }, 'Presets:'));
+    pre.append(htmlEl('span', { class: 'hint' }, tr('Presets:', '範例組態：')));
     Object.entries(PRESETS).forEach(([k, p]) => pre.append(htmlEl('button', { type: 'button', class: 'btn ghost', onclick: () => { loadPreset(k); renderAll(); } }, p.label)));
-    pre.append(htmlEl('button', { type: 'button', class: 'btn ghost', onclick: () => { SB.items = []; renderAll(); } }, 'Clear'));
+    pre.append(htmlEl('button', { type: 'button', class: 'btn ghost', onclick: () => { SB.items = []; renderAll(); } }, tr('Clear', '清空')));
     head.append(pre);
     panel.append(head);
 
@@ -130,18 +131,18 @@
     // global settings
     const glob = htmlEl('div', { class: 'sb-globals' });
     const hl = htmlEl('label', { class: 'la-field' });
-    hl.append(htmlEl('span', null, 'Host'));
+    hl.append(htmlEl('span', null, tr('Host', '主機')));
     hostSel = htmlEl('select');
     Object.entries(HOSTS).forEach(([k, h]) => hostSel.append(htmlEl('option', { value: k }, h.label)));
     hostSel.addEventListener('change', () => { SB.host = hostSel.value; renderAll(); });
     hl.append(hostSel);
     const el = htmlEl('label', { class: 'la-field' });
-    el.append(htmlEl('span', null, 'Usable efficiency (%)'));
+    el.append(htmlEl('span', null, tr('Usable efficiency (%)', '可用效率（%）')));
     effIn = htmlEl('input', { type: 'number', min: 10, max: 100, step: 1 });
     effIn.addEventListener('change', () => { SB.eff = clamp(Math.round(+effIn.value || 80), 10, 100); renderAll(); });
     el.append(effIn);
     const pl = htmlEl('label', { class: 'la-field' });
-    pl.append(htmlEl('span', null, 'Power limit (W)'));
+    pl.append(htmlEl('span', null, tr('Power limit (W)', '功耗上限（W）')));
     limIn = htmlEl('input', { type: 'number', min: 0.01, max: 10000, step: 'any' });
     limIn.addEventListener('change', () => { SB.powerLimitW = clamp(+limIn.value || 1, 0.01, 10000); renderAll(); });
     pl.append(limIn);
@@ -156,7 +157,7 @@
       Object.entries(cat).forEach(([k, c]) => g.append(htmlEl('button', { type: 'button', class: 'btn', onclick: () => { addItem(kind, k); renderAll(); } }, '+ ' + c.label)));
       return g;
     };
-    pal.append(group('Interfaces', IFACES, 'iface'), group('Peripherals', PERIPHS, 'periph'));
+    pal.append(group(tr('Interfaces', '介面'), IFACES, 'iface'), group(tr('Peripherals', '周邊'), PERIPHS, 'periph'));
     left.append(pal);
 
     listEl = htmlEl('div', { class: 'sb-list' });
@@ -176,13 +177,13 @@
     const ifaceTypes = [...new Set(SB.items.filter((i) => i.kind === 'iface').map((i) => i.type))];
     const table = htmlEl('table', { class: 'sb-table' });
     const thead = htmlEl('tr');
-    ['Component', 'Count', 'Data rate', 'Power / unit (W)', 'Attached bus', ''].forEach((h) => thead.append(htmlEl('th', null, h)));
+    [tr('Component', '元件'), tr('Count', '數量'), tr('Data rate', '資料速率'), tr('Power / unit (W)', '單位功耗（W）'), tr('Attached bus', '連接的匯流排'), ''].forEach((h) => thead.append(htmlEl('th', null, h)));
     table.append(thead);
     if (!SB.items.length) {
-      const tr = htmlEl('tr');
-      const td = htmlEl('td', { colspan: 6, class: 'hint' }, 'Empty system: add interfaces and peripherals from the palette.');
-      tr.append(td);
-      table.append(tr);
+      const row = htmlEl('tr');
+      const td = htmlEl('td', { colspan: 6, class: 'hint' }, tr('Empty system: add interfaces and peripherals from the palette.', '系統是空的：從上方元件盤加入介面與周邊。'));
+      row.append(td);
+      table.append(row);
     }
     const num = (it, key, min, max, step) => {
       const i = htmlEl('input', { type: 'number', min, max, step, class: 'mini-num', 'aria-label': key });
@@ -197,17 +198,17 @@
       return i;
     };
     for (const it of SB.items) {
-      const tr = htmlEl('tr', { class: it.kind });
+      const row = htmlEl('tr', { class: it.kind });
       const name = it.kind === 'iface' ? IFACES[it.type].label : PERIPHS[it.type].label;
-      tr.append(htmlEl('td', null, (it.kind === 'iface' ? '⇄ ' : '◉ ') + name));
-      const c = htmlEl('td'); c.append(num(it, 'count', 0, 64, 1)); tr.append(c);
+      row.append(htmlEl('td', null, (it.kind === 'iface' ? '⇄ ' : '◉ ') + name));
+      const c = htmlEl('td'); c.append(num(it, 'count', 0, 64, 1)); row.append(c);
       const r = htmlEl('td', { class: 'sb-rate' });
       const us = htmlEl('select', { 'aria-label': 'unit' });
       ['Mbps', 'Gbps'].forEach((u) => { const o = htmlEl('option', { value: u }, u); if (u === it.unit) o.selected = true; us.append(o); });
       us.addEventListener('change', () => { it.unit = us.value; renderAll(false); });
       r.append(num(it, 'rate', 0, 100000, 'any'), us);
-      tr.append(r);
-      const p = htmlEl('td'); p.append(num(it, 'powerW', 0, 5000, 'any')); tr.append(p);
+      row.append(r);
+      const p = htmlEl('td'); p.append(num(it, 'powerW', 0, 5000, 'any')); row.append(p);
       const b = htmlEl('td');
       if (it.kind === 'periph') {
         const bs = htmlEl('select', { 'aria-label': 'bus' });
@@ -215,12 +216,12 @@
         opts.forEach((t) => { const o = htmlEl('option', { value: t }, IFACES[t].label + (ifaceTypes.includes(t) ? '' : ' (missing)')); if (t === it.bus) o.selected = true; bs.append(o); });
         bs.addEventListener('change', () => { it.bus = bs.value; renderAll(false); });
         b.append(bs);
-      } else b.append(htmlEl('span', { class: 'hint' }, 'shared bus'));
-      tr.append(b);
+      } else b.append(htmlEl('span', { class: 'hint' }, tr('shared bus', '共享匯流排')));
+      row.append(b);
       const x = htmlEl('td');
       x.append(htmlEl('button', { type: 'button', class: 'btn ghost', 'aria-label': 'Remove ' + name, onclick: () => { SB.items = SB.items.filter((i) => i !== it); renderAll(); } }, '✕'));
-      tr.append(x);
-      table.append(tr);
+      row.append(x);
+      table.append(row);
     }
     listEl.append(table);
   }
@@ -287,9 +288,9 @@
     const over = res.power > SB.powerLimitW;
     const stats = htmlEl('div', { class: 'sb-stats' });
     const stat = (k, v, cls) => { const d = htmlEl('div', { class: 'tile ' + (cls || '') }); d.append(htmlEl('div', { class: 'k' }, k), htmlEl('div', { class: 'v' }, v)); stats.append(d); };
-    stat('Total bandwidth demand', fmtMB(res.fabric.demand));
+    stat(tr('Total bandwidth demand', '總頻寬需求'), fmtMB(res.fabric.demand));
     stat(res.fabric.label, `${(res.fabric.util * 100).toFixed(0)}%`, res.fabric.util > 1 ? 'bad' : res.fabric.util > 0.8 ? 'warn' : '');
-    stat('System power', `${fmtW(res.power)} / ${fmtW(SB.powerLimitW)}`, over ? 'bad' : res.power > 0.85 * SB.powerLimitW ? 'warn' : '');
+    stat(tr('System power', '系統功耗'), `${fmtW(res.power)} / ${fmtW(SB.powerLimitW)}`, over ? 'bad' : res.power > 0.85 * SB.powerLimitW ? 'warn' : '');
     summaryEl.append(stats);
     const ul = htmlEl('ul', { class: 'sb-findings' });
     res.findings.forEach((f) => ul.append(htmlEl('li', { class: f.lvl }, f.text)));

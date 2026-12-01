@@ -16,6 +16,7 @@
   if (!CF) return;
   const { clamp, txt, roundRect, htmlEl, hex, MONO, SANS } = CF.util;
   const C = CF.C;
+  const tr = (window.CoreFlowI18n || { tr: (e) => e }).tr;
 
   const SPI_HALF_NS = 62.5;      // 8 MHz SCLK
   const SPI_TCO_NS = 9;          // slave clock-to-output delay
@@ -301,7 +302,7 @@
     if (!drawer) return;
     const head = htmlEl('div', { class: 'la-head' });
     const title = htmlEl('button', { type: 'button', class: 'la-handle', 'aria-expanded': 'false' });
-    title.append(htmlEl('span', { class: 'la-title' }, 'Virtual Logic Analyzer'));
+    title.append(htmlEl('span', { class: 'la-title' }, tr('Virtual Logic Analyzer', '虛擬邏輯分析儀')));
     summaryEl = htmlEl('span', { class: 'la-summary' }, '');
     title.append(summaryEl, htmlEl('span', { class: 'la-caret' }, '▲'));
     title.addEventListener('click', () => toggle());
@@ -311,19 +312,19 @@
     body = htmlEl('div', { class: 'la-body' });
     const ctl = htmlEl('div', { class: 'la-controls' });
     const proto = htmlEl('label', { class: 'la-field' });
-    proto.append(htmlEl('span', null, 'Probe'));
+    proto.append(htmlEl('span', null, tr('Probe', '探測匯流排')));
     const ps = htmlEl('select');
     [['spi', 'SPI (flash / ADC bus)'], ['i2c', 'I2C (sensor @ 0x48)']].forEach(([v, l]) => ps.append(htmlEl('option', { value: v }, l)));
     ps.addEventListener('change', () => setProtocol(ps.value));
     inputs.proto = ps;
     proto.append(ps);
     ctl.append(proto,
-      numField('sampleMHz', 'Sample Rate', 'MHz', 0.5, 1000, 'any'),
-      numField('delayUs', 'Trigger Delay', 'µs', -1000, 1000, 'any'),
-      numField('tbUs', 'Timebase', 'µs/div', 0.005, 500, 'any'),
-      numField('channels', 'Channels', '4–8', 4, 8, 1));
+      numField('sampleMHz', tr('Sample Rate', '取樣率'), 'MHz', 0.5, 1000, 'any'),
+      numField('delayUs', tr('Trigger Delay', '觸發延遲'), 'µs', -1000, 1000, 'any'),
+      numField('tbUs', tr('Timebase', '時基'), 'µs/div', 0.005, 500, 'any'),
+      numField('channels', tr('Channels', '通道數'), '4–8', 4, 8, 1));
     const mode = htmlEl('label', { class: 'la-field spi-only' });
-    mode.append(htmlEl('span', null, 'SPI Mode (master)'));
+    mode.append(htmlEl('span', null, tr('SPI Mode (master)', 'SPI 模式（主端）')));
     const ms = htmlEl('select');
     ['0 · CPOL0 CPHA0', '1 · CPOL0 CPHA1', '2 · CPOL1 CPHA0', '3 · CPOL1 CPHA1'].forEach((l, i) => ms.append(htmlEl('option', { value: i }, l)));
     ms.addEventListener('change', () => {
@@ -339,12 +340,12 @@
     const mmi = htmlEl('input', { type: 'checkbox' });
     mmi.addEventListener('change', () => setMismatch(mmi.checked));
     inputs.mismatch = mmi;
-    mm.append(mmi, document.createTextNode('CPOL/CPHA mismatch bug'));
+    mm.append(mmi, document.createTextNode(tr('CPOL/CPHA mismatch bug', 'CPOL/CPHA 不匹配 bug')));
     const btns = htmlEl('div', { class: 'la-btns' });
     btns.append(
-      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { resetView(); } }, 'Reset view'),
-      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { LA.cursors = []; LA.dirty = true; } }, 'Clear cursors'),
-      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { capture(); CF.log('Logic analyzer re-armed: new capture', 'dim'); } }, 'Re-arm'));
+      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { resetView(); } }, tr('Reset view', '重設視圖')),
+      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { LA.cursors = []; LA.dirty = true; } }, tr('Clear cursors', '清除游標')),
+      htmlEl('button', { type: 'button', class: 'btn', onclick: () => { capture(); CF.log('Logic analyzer re-armed: new capture', 'dim'); } }, tr('Re-arm', '重新觸發')));
     ctl.append(mode, mm, btns);
     body.append(ctl);
 
@@ -354,7 +355,7 @@
     body.append(cw);
     statusEl = htmlEl('div', { class: 'la-status' });
     body.append(statusEl);
-    body.append(htmlEl('p', { class: 'la-help' }, 'Wheel = zoom · drag = pan · click = place cursor A/B (snaps to edges) · double-click = clear cursors'));
+    body.append(htmlEl('p', { class: 'la-help' }, tr(tr('Wheel = zoom · drag = pan · click = place cursor A/B (snaps to edges) · double-click = clear cursors', '滾輪 = 縮放 · 拖曳 = 平移 · 點擊 = 放置游標 A/B（會吸附到邊緣）· 雙擊 = 清除游標'), '滾輪 = 縮放 · 拖曳 = 平移 · 點擊 = 放置游標 A/B（會吸附到邊緣）· 雙擊 = 清除游標')));
     drawer.append(body);
     ctx = canvas.getContext('2d');
     bindCanvas();
@@ -404,11 +405,11 @@
     statusEl.replaceChildren();
     const ok = LA.decode.ok;
     const add = (text, cls) => statusEl.append(htmlEl('span', { class: 'la-pill ' + (cls || '') }, text));
-    add(ok ? 'DECODE OK' : `DECODE ERRORS: ${LA.decode.errors}`, ok ? 'ok' : 'bad');
+    add(ok ? tr('DECODE OK', '解碼正確') : `${tr('DECODE ERRORS: ', '解碼錯誤：')}${LA.decode.errors}`, ok ? 'ok' : 'bad');
     const busHz = LA.protocol === 'spi' ? 1e9 / (2 * SPI_HALF_NS) : 1e9 / I2C_PERIOD_NS;
     const ratio = (LA.sampleMHz * 1e6) / busHz;
     add(`fs / f_bus = ${ratio.toFixed(1)}×`, ratio < 2 ? 'bad' : ratio < 4 ? 'warn' : 'ok');
-    if (ratio < 4) add(ratio < 2 ? 'Below Nyquist: edges alias, decode unreliable' : 'Under 4× oversampling: edge jitter of one sample', ratio < 2 ? 'bad' : 'warn');
+    if (ratio < 4) add(ratio < 2 ? tr('Below Nyquist: edges alias, decode unreliable', '低於 Nyquist：邊緣混疊，解碼不可靠') : tr('Under 4× oversampling: edge jitter of one sample', '不到 4 倍過取樣：邊緣有一個樣本的抖動'), ratio < 2 ? 'bad' : 'warn');
     if (LA.protocol === 'spi') {
       add(`Master/decoder mode ${LA.masterMode}`, '');
       add('Slave datasheet: ' + (LA.mismatch ? `latches MOSI on ${((LA.deviceMode & 1) === 0) === ((LA.deviceMode >> 1) === 0) ? 'rising' : 'falling'} edge, SCLK idle ${LA.deviceMode >> 1 ? 'high' : 'low'}` : 'matches master'), LA.mismatch && !ok ? 'warn' : '');

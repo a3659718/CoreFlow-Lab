@@ -1009,4 +1009,165 @@
       ui.button('Bus-off recovery', () => { if (S.canTerm) { S.canTec = 0; CF.log('CAN: bus-off recovery complete (128 × 11 recessive bits observed)', 'ok'); } else CF.log('CAN: recovery started but errors continue: termination still missing', 'warn'); });
     },
   });
+  /* =================================================================
+   * 11. GPU internals: SM, warps, memory hierarchy, coalescing, roofline
+   * ================================================================= */
+  class GpuViz {
+    constructor() {
+      this.kind = 'gpu'; this.t = 0; this.tick = 0;
+      this.slots = Array.from({ length: 64 }, () => ({ st: 'empty', wait: 0 }));   // 4 partitions × 16 warp slots
+      this.issued = 0; this.stalls = 0;
+    }
+    update(dt) {
+      this.t += dt;
+      const gp = calc.gpu();
+      const resident = gp.activeWarps;
+      this.slots.forEach((w, i) => {
+        if (i >= resident) { w.st = 'empty'; return; }
+        if (w.st === 'empty') w.st = 'eligible';
+      });
+      this.tick += dt;
+      if (this.tick < 0.08) return;
+      this.tick = 0;
+      for (let p = 0; p < 4; p++) {
+        // memory replies come back
+        for (let k = 0; k < 16; k++) {
+          const w = this.slots[p * 16 + k];
+          if (w.st === 'stall') { w.wait -= 1; if (w.wait <= 0) w.st = 'eligible'; }
+          else if (w.st === 'issue') w.st = 'eligible';
+        }
+        // each warp scheduler issues one eligible warp per cycle
+        const cands = [];
+        for (let k = 0; k < 16; k++) if (this.slots[p * 16 + k].st === 'eligible') cands.push(this.slots[p * 16 + k]);
+        if (!cands.length) { this.stalls++; continue; }
+        const w = cands[Math.floor(Math.random() * cands.length)];
+        this.issued++;
+        // every few instructions is a global load: stall for HBM latency (longer if uncoalesced)
+        if (Math.random() < 0.35) { w.st = 'stall'; w.wait = Math.round(6 + 10 * (1 / gp.coalesceEff) ** 0.5); }
+        else w.st = 'issue';
+      }
+    }
+    draw(g, W, H) {
+      bg(g, W, H);
+      const gp = calc.gpu();
+      const s = S.gpu;
+      const cA = W * 0.38, cB = W * 0.68;
+      // ---- A: one SM
+      title(g, 'Streaming Multiprocessor (1 of ~132)', 10);
+      const smX = 12, smY = 26, smW = cA - 24, smH = H - 70;
+      g.strokeStyle = C.boxLine; g.strokeRect(smX, smY, smW, smH);
+      const pw = (smW - 30) / 2, ph = (smH - 70) / 2;
+      for (let p = 0; p < 4; p++) {
+        const px = smX + 10 + (p % 2) * (pw + 10), py = smY + 10 + Math.floor(p / 2) * (ph + 8);
+        g.fillStyle = '#0d1528'; g.strokeStyle = '#22304f';
+        roundRect(g, px, py, pw, ph, 5); g.fill(); g.stroke();
+        txt(g, `SMSP${p} · warp scheduler`, px + 6, py + 9, C.muted, 9);
+        // 16 warp slots
+        const cs = Math.min(14, (pw - 14) / 16);
+        for (let k = 0; k < 16; k++) {
+          const w = this.slots[p * 16 + k];
+          g.fillStyle = { empty: '#16203a', eligible: C.cyan + '99', issue: C.green, stall: C.amber }[w.st];
+          g.fillRect(px + 6 + k * cs, py + 18, cs - 2, 10);
+        }
+        const units = [['RF 64K', C.violet], ['FP32×32', C.green], ['INT32×16', C.blue], ['Tensor', C.pink], ['LD/ST', C.amber], ['SFU', C.cyan]];
+        units.forEach(([u, col], i) => {
+          const ux = px + 6 + (i % 3) * ((pw - 12) / 3), uy = py + 36 + Math.floor(i / 3) * 18;
+          g.fillStyle = col + '22'; g.strokeStyle = col;
+          g.fillRect(ux, uy, (pw - 12) / 3 - 4, 14); g.strokeRect(ux, uy, (pw - 12) / 3 - 4, 14);
+          txt(g, u, ux + 3, uy + 7, col, 8.5);
+        });
+      }
+      const ly = smY + smH - 48;
+      g.fillStyle = '#0b2633'; g.strokeStyle = C.cyan;
+      roundRect(g, smX + 10, ly, smW - 20, 20, 4); g.fill(); g.stroke();
+      txt(g, `L1 / shared memory (256 KB) · this kernel: ${s.smemKB} KB × ${gp.blocks} blocks`, smX + 16, ly + 10, C.cyan, 9.5);
+      txt(g, 'warp slots:', smX + 10, smY + smH - 14, C.dim, 9);
+      let lgx = smX + 74;
+      [['eligible', C.cyan], ['issuing', C.green], ['stalled (mem)', C.amber], ['empty', '#16203a']].forEach(([l, col]) => {
+        g.fillStyle = col; g.fillRect(lgx, smY + smH - 19, 9, 9); txt(g, l, lgx + 12, smY + smH - 14, C.dim, 8.5);
+        g.font = `8.5px ${MONO}`; lgx += g.measureText(l).width + 26;
+      });
+      txt(g, `issue rate ${(this.issued / Math.max(1, this.issued + this.stalls) * 100).toFixed(0)}% of scheduler cycles`, 12, H - 12, C.muted, 10);
+
+      // ---- B: memory hierarchy + coalescing
+      sep(g, cA, H);
+      const bx = cA + 12, bw = cB - cA - 24;
+      title(g, 'Memory hierarchy (per GPU, approx.)', bx);
+      const levels = [
+        ['Registers', '0–1 cyc', '~256 KB/SM', C.violet, 0.55],
+        ['L1 / shared', '~30 cyc', '256 KB/SM', C.cyan, 0.7],
+        ['L2 cache', '~200 cyc', '~50 MB', C.green, 0.85],
+        ['HBM3', '~600 cyc', `${gp.hbmTBs} TB/s`, C.amber, 1],
+      ];
+      levels.forEach(([n, lat, cap, col, wf], i) => {
+        const y = 30 + i * 26, w = bw * wf;
+        g.fillStyle = col + '2a'; g.strokeStyle = col;
+        g.fillRect(bx + (bw - w) / 2, y, w, 20); g.strokeRect(bx + (bw - w) / 2, y, w, 20);
+        txt(g, `${n} · ${lat} · ${cap}`, bx + bw / 2, y + 10, col, 9.5, 'center');
+      });
+      const cy = 30 + 4 * 26 + 14;
+      txt(g, `One warp load: 32 threads × 4 B, stride ${s.strideElems}`, bx, cy, C.text, 10.5, 'left', SANS, '600');
+      const laneW = bw / 32;
+      for (let l = 0; l < 32; l++) {
+        g.fillStyle = C.blue; g.fillRect(bx + l * laneW, cy + 10, laneW - 1, 8);
+      }
+      txt(g, 'threads 0…31', bx, cy + 26, C.dim, 9);
+      // sectors: show up to 32 sector boxes
+      const secW = bw / 32;
+      for (let k = 0; k < 32; k++) {
+        const used = k < gp.sectors;
+        g.fillStyle = used ? (gp.coalesceEff < 0.5 ? C.red + '88' : C.green + '88') : '#16203a';
+        g.fillRect(bx + k * secW, cy + 34, secW - 1, 14);
+      }
+      txt(g, `${gp.sectors} × 32-B sectors fetched for 128 useful bytes → ${(gp.coalesceEff * 100).toFixed(0)}% efficiency`, bx, cy + 60, gp.coalesceEff < 0.5 ? C.red : C.green, 9.5);
+      para(g, 'Coalesced: neighbouring threads → neighbouring addresses → 4 sectors per warp. Strided / AoS layouts touch one sector per thread.', bx, cy + 78, bw, C.dim, 9.5);
+
+      // ---- C: occupancy + roofline
+      sep(g, cB, H);
+      const rx = cB + 12, rw = W - cB - 22;
+      title(g, 'Occupancy calculator', rx);
+      let y = kv(g, [
+        ['threads / block', `${s.threadsPerBlock} (${gp.warpsPerBlock} warps)`],
+        ['regs / thread', `${s.regsPerThread} → ${gp.regsPerWarp} per warp`],
+        ['smem / block', `${s.smemKB} KB`],
+        ['blocks / SM (regs·smem·warps)', `${gp.byRegs} · ${gp.bySmem} · ${gp.byWarps} → ${gp.blocks}`],
+        ['active warps', `${gp.activeWarps} / 64 (${(gp.occupancy * 100).toFixed(0)}%)`, gp.occupancy < 0.3 ? C.red : C.green],
+        ['limited by', gp.limiter, gp.occupancy < 0.3 ? C.amber : C.muted],
+        ['effective HBM BW', `${(gp.effBW * 100).toFixed(0)}% of ${gp.hbmTBs} TB/s`, gp.effBW < 0.5 ? C.red : C.green],
+      ], rx, 30, rw, 14);
+      // roofline
+      const fx = rx, fy = y + 6, fw = rw, fh = H - fy - 18;
+      if (fh > 40) {
+        g.strokeStyle = C.grid; g.strokeRect(fx, fy, fw, fh);
+        const lx = (ai) => fx + (Math.log10(ai) + 1) / 4 * fw;              // AI 0.1 … 1000 FLOP/B
+        const ly2 = (tf) => fy + fh - (Math.log10(Math.max(tf, 0.1)) + 1) / 5 * fh;  // 0.1 … 10 000 TFLOPS
+        const bwEff = gp.hbmTBs * gp.effBW;
+        g.strokeStyle = C.amber; g.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const ai = 10 ** (-1 + (i / 40) * 4);
+          const att = Math.min(gp.peakTflops, ai * bwEff);
+          const X = lx(ai), Y = ly2(att);
+          if (i) g.lineTo(X, Y); else g.moveTo(X, Y);
+        }
+        g.stroke();
+        const kAI = 60;                                                        // e.g. a GEMM-ish fused kernel
+        const att = Math.min(gp.peakTflops, kAI * bwEff);
+        g.fillStyle = att < gp.peakTflops ? C.red : C.green;
+        g.beginPath(); g.arc(lx(kAI), ly2(att), 4, 0, TAU); g.fill();
+        txt(g, `roofline · kernel AI=${kAI} → ${att.toFixed(0)} TFLOPS ${att < gp.peakTflops ? '(memory-bound)' : '(compute-bound)'}`, fx + 4, fy + 9, C.dim, 9);
+      }
+    }
+  }
+  CF.registerViz('gpu', {
+    title: 'GPU SM · Memory Hierarchy · Occupancy',
+    create: () => new GpuViz(),
+    caption: (win) => `Inside a GPU: each SM has 4 partitions (warp scheduler, register file, FP32/INT32 units, Tensor Core) sharing L1/shared memory; a warp is 32 threads executing in SIMT lock-step. Left: warp scheduling and memory stalls; middle: memory hierarchy and coalescing; right: occupancy and roofline. ${win ? 'Windows: the CUDA driver submits push buffers in TCC/WDDM mode.' : 'Linux: nvidia.ko + CUDA driver API; Nsight Compute reports occupancy, sectors/request and stall reasons.'}`,
+    controls(box, ui) {
+      ui.num('threads/blk', () => S.gpu.threadsPerBlock, (v) => { S.gpu.threadsPerBlock = Math.max(32, Math.round(v / 32) * 32); }, 32, 1024, 32);
+      ui.num('regs/thr', () => S.gpu.regsPerThread, (v) => { S.gpu.regsPerThread = Math.round(v); }, 16, 255, 1);
+      ui.num('smem KB', () => S.gpu.smemKB, (v) => { S.gpu.smemKB = Math.round(v); }, 0, 227, 1);
+      ui.num('stride', () => S.gpu.strideElems, (v) => { S.gpu.strideElems = Math.round(v); }, 1, 32, 1);
+    },
+  });
 })();
+

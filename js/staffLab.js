@@ -15,6 +15,7 @@
   const { clamp, txt, roundRect, wrapLines, htmlEl, hex, MONO, SANS, TAU } = CF.util;
   const C = CF.C;
   const S = CF.S;
+  const tr = (window.CoreFlowI18n || { tr: (e) => e }).tr;
 
   const LAB = { mode: 'faults', scenario: 'pi', canvas: null, ctx: null, controls: null, telemetry: null, narr: null };
 
@@ -168,12 +169,12 @@
     // explanation
     g.strokeStyle = C.grid; g.beginPath(); g.moveTo(L + 0.5, 8); g.lineTo(L + 0.5, H - 8); g.stroke();
     const rx = L + 12, rw = W - L - 22;
-    txt(g, 'What happens', rx, 14, C.text, 11.5, 'left', SANS, '600');
+    txt(g, tr('What happens', '發生了什麼'), rx, 14, C.text, 11.5, 'left', SANS, '600');
     const story = PI.lock === 'spin'
-      ? 'L takes a spinlock, which disables preemption on this core. H (t=3) and M (t=5) must wait until L leaves the short critical section: inversion is bounded by the critical-section length. On SMP, H would spin and burn another core instead. Never hold spinlocks across sleeping calls.'
+      ? tr('L takes a spinlock, which disables preemption on this core. H (t=3) and M (t=5) must wait until L leaves the short critical section: inversion is bounded by the critical-section length. On SMP, H would spin and burn another core instead. Never hold spinlocks across sleeping calls.', 'L 拿了 spinlock，這顆核心的搶占被關閉。H（t=3）與 M（t=5）都要等 L 離開很短的臨界區：反轉時間被限制在臨界區長度。在 SMP 上，H 會改成在另一顆核心空轉。持有 spinlock 時絕不能呼叫會睡眠的函式。')
       : PI.inherit
-        ? 'H blocks on the mutex at t=4; L INHERITS H\'s priority (p3). When M arrives at t=5 it can no longer preempt L, L releases the mutex, drops back to p1 and H runs immediately: deadline met.'
-        : 'L holds the mutex. H blocks on it at t=4. M (medium priority, unrelated to the mutex) preempts L at t=5 and runs for 9 ticks, so H waits on M indirectly: unbounded priority inversion (Mars Pathfinder, 1997).';
+        ? tr('H blocks on the mutex at t=4; L INHERITS H\'s priority (p3). When M arrives at t=5 it can no longer preempt L, L releases the mutex, drops back to p1 and H runs immediately: deadline met.', 'H 在 t=4 被 mutex 擋住；L「繼承」H 的優先權（p3）。M 在 t=5 到達時無法再搶占 L，L 釋放 mutex 後降回 p1，H 立即執行：趕上 deadline。')
+        : tr('L holds the mutex. H blocks on it at t=4. M (medium priority, unrelated to the mutex) preempts L at t=5 and runs for 9 ticks, so H waits on M indirectly: unbounded priority inversion (Mars Pathfinder, 1997).', 'L 持有 mutex，H 在 t=4 等這把鎖而阻塞。M（中優先權、跟 mutex 無關）在 t=5 搶占 L 並跑 9 個 tick，所以 H 間接在等 M：無上限的優先權反轉（1997 年火星探路者號）。');
     let y = para(g, story, rx, 34, rw, C.muted, 10.5);
     y += 6;
     const apis = S.os === 'windows'
@@ -420,9 +421,9 @@
    * DOM: mode switch inside the Fault-Injection Lab
    * ================================================================= */
   const SCN = {
-    pi: { label: 'Priority Inversion', update: piUpdate, draw: piDraw },
-    rb: { label: 'Lock-Free Ring + Memory Barrier', update: rbUpdate, draw: rbDraw },
-    sg: { label: 'Scatter-Gather DMA + IOMMU', update: sgUpdate, draw: sgDraw },
+    pi: { label: tr('Priority Inversion', '優先權反轉'), update: piUpdate, draw: piDraw },
+    rb: { label: tr('Lock-Free Ring + Memory Barrier', '無鎖環形緩衝 + 記憶體屏障'), update: rbUpdate, draw: rbDraw },
+    sg: { label: tr('Scatter-Gather DMA + IOMMU', 'Scatter-Gather DMA + IOMMU'), update: sgUpdate, draw: sgDraw },
   };
 
   function build() {
@@ -432,7 +433,7 @@
     const tools = panel.querySelector('.fault-head-tools');
     const seg = htmlEl('div', { class: 'seg lab-mode', role: 'group', 'aria-label': 'Lab mode' });
     const mk = (m, l) => htmlEl('button', { type: 'button', 'data-m': m, 'aria-pressed': String(LAB.mode === m), onclick: () => setMode(m) }, l);
-    seg.append(mk('faults', 'Fault Cards'), mk('staff', 'Staff-Level Lab'));
+    seg.append(mk('faults', tr('Fault Cards', '故障題卡')), mk('staff', tr('Staff-Level Lab', 'Staff 級實驗室')));
     tools.prepend(seg);
     const wrap = htmlEl('div', { id: 'staffLab', class: 'staff-lab', hidden: true });
     const scn = htmlEl('div', { class: 'seg staff-scn', role: 'group', 'aria-label': 'Staff lab scenario' });
@@ -478,26 +479,26 @@
     };
     const btn = (label, fn, cls = 'btn') => box.append(htmlEl('button', { type: 'button', class: cls, onclick: fn }, label));
     if (LAB.scenario === 'pi') {
-      check('Enable Priority Inheritance', () => PI.inherit, (v) => { PI.inherit = v; if (v && PI.lock === 'spin') PI.lock = 'mutex'; piRebuild(); });
-      const l = htmlEl('label', { class: 'check' }, 'Lock ');
+      check(tr('Enable Priority Inheritance', '啟用優先權繼承'), () => PI.inherit, (v) => { PI.inherit = v; if (v && PI.lock === 'spin') PI.lock = 'mutex'; piRebuild(); });
+      const l = htmlEl('label', { class: 'check' }, tr('Lock ', '鎖類型 '));
       const sel = htmlEl('select', { class: 'mini-sel' });
-      [['mutex', 'Mutex (sleeping)'], ['spin', 'Spinlock (preempt off)']].forEach(([v, t]) => { const o = htmlEl('option', { value: v }, t); if (PI.lock === v) o.selected = true; sel.append(o); });
+      [['mutex', tr('Mutex (sleeping)', 'Mutex（會睡眠）')], ['spin', tr('Spinlock (preempt off)', 'Spinlock（關閉搶占）')]].forEach(([v, t]) => { const o = htmlEl('option', { value: v }, t); if (PI.lock === v) o.selected = true; sel.append(o); });
       sel.addEventListener('change', () => { PI.lock = sel.value; piRebuild(); });
       l.append(sel); box.append(l);
-      btn('Replay', () => { PI.play = 0; });
+      btn(tr('Replay', '重播'), () => { PI.play = 0; });
     } else if (LAB.scenario === 'rb') {
-      btn(RB.wmb ? 'Remove Memory Barrier' : 'Insert Memory Barrier (smp_wmb)', () => { RB.wmb = !RB.wmb; RB.msgs = 0; RB.bad = 0; CF.log(RB.wmb ? 'Lock-free ring: smp_wmb() inserted between payload store and index publish' : 'Lock-free ring: producer barrier removed', RB.wmb ? 'fix' : 'warn'); renderControls(); renderTelemetry(); }, RB.wmb ? 'btn' : 'btn btn-inject');
-      check('Consumer smp_rmb()', () => RB.rmb, (v) => { RB.rmb = v; RB.msgs = 0; RB.bad = 0; renderTelemetry(); });
-      const l = htmlEl('label', { class: 'check' }, 'Arch ');
+      btn(RB.wmb ? tr('Remove Memory Barrier', '移除記憶體屏障') : tr('Insert Memory Barrier (smp_wmb)', '插入記憶體屏障（smp_wmb）'), () => { RB.wmb = !RB.wmb; RB.msgs = 0; RB.bad = 0; CF.log(RB.wmb ? 'Lock-free ring: smp_wmb() inserted between payload store and index publish' : 'Lock-free ring: producer barrier removed', RB.wmb ? 'fix' : 'warn'); renderControls(); renderTelemetry(); }, RB.wmb ? 'btn' : 'btn btn-inject');
+      check(tr('Consumer smp_rmb()', '消費端 smp_rmb()'), () => RB.rmb, (v) => { RB.rmb = v; RB.msgs = 0; RB.bad = 0; renderTelemetry(); });
+      const l = htmlEl('label', { class: 'check' }, tr('Arch ', '架構 '));
       const sel = htmlEl('select', { class: 'mini-sel' });
       [['arm', 'ARMv8 (weak)'], ['x86', 'x86-64 (TSO)']].forEach(([v, t]) => { const o = htmlEl('option', { value: v }, t); if (RB.arch === v) o.selected = true; sel.append(o); });
       sel.addEventListener('change', () => { RB.arch = sel.value; RB.msgs = 0; RB.bad = 0; renderTelemetry(); });
       l.append(sel); box.append(l);
     } else {
-      check('IOMMU enabled', () => SG.iommu, (v) => { SG.iommu = v; SG.panic = false; SG.corrupted = []; SG.filled = []; SG.steps = []; SG.cur = null; sgRun(); CF.log(v ? 'IOMMU on: device sees only IOVAs mapped for this frame' : 'IOMMU off: device DMA uses raw physical addresses', v ? 'fix' : 'warn'); renderTelemetry(); });
-      btn('Run SG-DMA frame', () => { SG.panic = false; sgRun(); });
-      btn('Inject Rogue DMA Write', () => { sgRogue(); }, 'btn btn-inject');
-      btn('Reset', () => { SG.panic = false; SG.corrupted = []; SG.filled = []; SG.steps = []; SG.cur = null; SG.faults = 0; SG.narr = 'Reset.'; renderTelemetry(); }, 'btn ghost');
+      check(tr('IOMMU enabled', '啟用 IOMMU'), () => SG.iommu, (v) => { SG.iommu = v; SG.panic = false; SG.corrupted = []; SG.filled = []; SG.steps = []; SG.cur = null; sgRun(); CF.log(v ? 'IOMMU on: device sees only IOVAs mapped for this frame' : 'IOMMU off: device DMA uses raw physical addresses', v ? 'fix' : 'warn'); renderTelemetry(); });
+      btn(tr('Run SG-DMA frame', '執行 SG-DMA 傳一張 frame'), () => { SG.panic = false; sgRun(); });
+      btn(tr('Inject Rogue DMA Write', '注入惡意 DMA 寫入'), () => { sgRogue(); }, 'btn btn-inject');
+      btn(tr('Reset', '重置'), () => { SG.panic = false; SG.corrupted = []; SG.filled = []; SG.steps = []; SG.cur = null; SG.faults = 0; SG.narr = tr('Reset.', '已重置。'); renderTelemetry(); }, 'btn ghost');
     }
   }
 
@@ -509,19 +510,19 @@
     if (LAB.scenario === 'pi') {
       const s = PI.sched;
       if (!s) return;
-      pill(s.miss ? `DEADLINE MISS · H done t=${s.hFinish}` : `H meets deadline · done t=${s.hFinish}`, s.miss ? 'bad' : 'ok');
-      pill(PI.lock === 'spin' ? 'spinlock: preemption disabled while held' : PI.inherit ? 'priority inheritance ON' : 'no inheritance', PI.inherit || PI.lock === 'spin' ? 'ok' : 'warn');
+      pill(s.miss ? `${tr('DEADLINE MISS', '錯過 DEADLINE')} · H t=${s.hFinish}` : `${tr('H meets deadline', 'H 趕上 deadline')} · t=${s.hFinish}`, s.miss ? 'bad' : 'ok');
+      pill(PI.lock === 'spin' ? tr('spinlock: preemption disabled while held', 'spinlock：持鎖期間關閉搶占') : PI.inherit ? tr('priority inheritance ON', '優先權繼承：開') : tr('no inheritance', '沒有優先權繼承'), PI.inherit || PI.lock === 'spin' ? 'ok' : 'warn');
       pill('H: deadline t=12 · M: CPU-bound 9 ticks · L: 4-tick critical section');
     } else if (LAB.scenario === 'rb') {
       const pct = RB.msgs ? (RB.bad / RB.msgs) * 100 : 0;
-      pill(`messages ${RB.msgs} · corrupted ${RB.bad} (${pct.toFixed(0)}%)`, RB.bad ? 'bad' : 'ok');
+      pill(`${tr('messages', '訊息')} ${RB.msgs} · ${tr('corrupted', '損壞')} ${RB.bad} (${pct.toFixed(0)}%)`, RB.bad ? 'bad' : 'ok');
       pill(RB.arch === 'arm' ? (RB.wmb ? 'producer: DMB ISHST' : 'producer: NO barrier') : 'x86 TSO: stores already ordered', RB.arch === 'x86' || RB.wmb ? 'ok' : 'bad');
       pill(RB.rmb ? 'consumer: smp_rmb()' : 'consumer: NO barrier', RB.rmb || RB.arch === 'x86' ? 'ok' : 'warn');
       pill('Alternative: smp_store_release() / smp_load_acquire()');
     } else {
       pill(SG.iommu ? 'IOMMU: ON (DMA remapping)' : 'IOMMU: OFF', SG.iommu ? 'ok' : 'bad');
       pill(`frame pages ${SG.filled.length}/8`, SG.filled.length === 8 ? 'ok' : '');
-      pill(SG.panic ? 'kernel memory CORRUPTED' : 'kernel memory intact', SG.panic ? 'bad' : 'ok');
+      pill(SG.panic ? tr('kernel memory CORRUPTED', '核心記憶體已損壞') : tr('kernel memory intact', '核心記憶體完好'), SG.panic ? 'bad' : 'ok');
       pill(`IOMMU faults ${SG.faults}`, SG.faults ? 'warn' : '');
     }
   }

@@ -1,0 +1,2349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoreFlow Slice</title>
+<meta name="description" content="CoreFlow: PCIe DMA & NVMe NAND Architecture Simulator - v0.1 vertical slice">
+<style>
+/* =====================================================================
+   CoreFlow v0.1 slice - styles
+   Dark engineering theme, telemetry colors, single-screen dashboard.
+   ===================================================================== */
+:root {
+  --bg: #070b16;
+  --panel: #0e1527;
+  --panel-2: #111b33;
+  --line: #1d2945;
+  --line-2: #2a3a60;
+  --text: #dbe5f5;
+  --muted: #7f8db0;
+  --dim: #4b5878;
+  --cyan: #22d3ee;
+  --amber: #fbbf24;
+  --red: #f87171;
+  --green: #34d399;
+  --violet: #a78bfa;
+  --orange: #fb923c;
+  --pink: #f472b6;
+  --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SFMono-Regular", Menlo, "DejaVu Sans Mono", monospace;
+  --sans: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.35 var(--sans); }
+body { display: flex; flex-direction: column; min-height: 100vh; }
+button, input, select { font: inherit; color: inherit; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- top bar ---------- */
+.topbar {
+  flex: 0 0 auto; height: 54px; display: flex; align-items: center; gap: 14px;
+  padding: 0 14px; border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, #0c1428 0%, #080d1b 100%);
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+.brand > div { min-width: 0; }
+.logo { width: 28px; height: 28px; border-radius: 6px; flex: 0 0 auto;
+  background: conic-gradient(from 210deg, var(--cyan), #0ea5b7, var(--amber), var(--cyan));
+  box-shadow: 0 0 14px rgba(34, 211, 238, .35); position: relative; }
+.logo::after { content: ""; position: absolute; inset: 7px; border-radius: 3px; background: var(--bg); }
+.brand h1 { font-size: 15px; margin: 0; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand h1 b { color: var(--cyan); }
+.brand .h1-short { display: none; }
+.brand small { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spacer { flex: 1 1 auto; }
+.clock { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.badge { font: 700 11px/1 var(--mono); padding: 6px 9px; border-radius: 5px; letter-spacing: .08em; border: 1px solid; }
+.badge.run { color: var(--green); border-color: rgba(52, 211, 153, .5); background: rgba(52, 211, 153, .08); }
+.badge.pause { color: var(--amber); border-color: rgba(251, 191, 36, .55); background: rgba(251, 191, 36, .1); }
+.cyc { font: 12px/1 var(--mono); color: var(--muted); min-width: 150px; }
+.cyc b { color: var(--text); font-weight: 600; }
+.btn {
+  background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 6px; padding: 6px 10px;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px;
+}
+.btn:hover { border-color: var(--cyan); }
+.btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+kbd { font: 10px/1 var(--mono); padding: 2px 4px; border-radius: 3px; border: 1px solid var(--line-2); color: var(--muted); background: #0a1020; }
+.fault-pill { font: 700 11px/1 var(--mono); padding: 7px 10px; border-radius: 5px; border: 1px solid; max-width: 360px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .04em; }
+.fault-pill.ok { color: var(--green); border-color: rgba(52, 211, 153, .45); background: rgba(52, 211, 153, .07); }
+.fault-pill.bad { color: #fff; border-color: var(--red); background: rgba(248, 113, 113, .22); animation: blink 1s steps(2, end) infinite; }
+@keyframes blink { 50% { background: rgba(248, 113, 113, .08); } }
+.os-switch { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); user-select: none; }
+.os-switch .lbl.on { color: var(--text); font-weight: 600; }
+.switch { position: relative; width: 44px; height: 22px; border-radius: 11px; border: 1px solid var(--line-2);
+  background: #0a1122; cursor: pointer; padding: 0; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--cyan); transition: left .18s ease; }
+.switch[aria-checked="true"]::after { left: 24px; background: var(--amber); }
+
+/* ---------- main grid ---------- */
+main.grid {
+  flex: 1 1 auto; min-height: 0; display: grid; gap: 10px; padding: 10px;
+  grid-template-columns: 296px minmax(0, 1fr) 420px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 0; min-width: 0; }
+.panel h2 { font: 600 11px/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+  margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel h2 .tag { font: 10px/1 var(--mono); letter-spacing: .04em; text-transform: none; color: var(--dim); }
+
+/* controls */
+.fields { display: grid; grid-template-columns: 1fr 112px; gap: 6px 8px; align-items: center; }
+.fields label { font-size: 12px; color: var(--text); }
+.fields label .range { display: block; font: 10px/1.2 var(--mono); color: var(--dim); }
+.fields input[type=number], .fields select {
+  width: 100%; background: #070d1c; border: 1px solid var(--line-2); border-radius: 5px; padding: 5px 7px;
+  font-family: var(--mono); font-size: 12px; color: var(--cyan);
+}
+.fields input.clamped { border-color: var(--amber); color: var(--amber); }
+.toggle-row { display: flex; align-items: center; gap: 8px; }
+.hint { margin-top: 8px; font: 10.5px/1.4 var(--mono); color: var(--muted); min-height: 30px; }
+.hint .warn { color: var(--amber); }
+
+/* faults */
+.fault-btns { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.btn.fault { justify-content: space-between; border-color: rgba(248, 113, 113, .45); }
+.btn.fault:hover { border-color: var(--red); background: rgba(248, 113, 113, .1); }
+.btn.fault.active { background: rgba(248, 113, 113, .2); border-color: var(--red); }
+.fault-note { font: 10.5px/1.4 var(--mono); color: var(--muted); margin-top: 6px; }
+.fault-note b { color: var(--amber); font-weight: 600; }
+
+/* telemetry */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tile { background: #0a1122; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; min-width: 0; }
+.tile .k { font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font: 600 15px/1.25 var(--mono); color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.tile .v small { font-size: 10px; color: var(--muted); font-weight: 400; }
+.tile.warn .v { color: var(--amber); }
+.tile.bad .v { color: var(--red); }
+.tile.good .v { color: var(--green); }
+.bar { height: 4px; border-radius: 2px; background: #18223b; margin-top: 3px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--cyan); transition: width .2s linear; }
+.tile.warn .bar > i { background: var(--amber); }
+.tile.bad .bar > i { background: var(--red); }
+.spark-wrap { margin-top: 7px; position: relative; height: 46px; }
+.spark-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.model-note { margin-top: 6px; font: 10px/1.45 var(--mono); color: var(--dim); }
+.model-note b { color: var(--muted); font-weight: 400; }
+
+/* architecture canvas */
+.arch { flex: 1 1 auto; display: flex; flex-direction: column; padding: 8px 10px 10px; }
+.canvas-stack { position: relative; flex: 1 1 auto; min-height: 340px; border-radius: 6px; overflow: hidden; background: #060a14; }
+.canvas-stack canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+
+/* register inspector */
+.reg { flex: 0 0 auto; }
+.reg-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 5px; }
+.reg-hex { font: 700 20px/1 var(--mono); color: var(--cyan); letter-spacing: .03em; }
+.reg-sub { font: 11px/1.3 var(--mono); color: var(--muted); }
+.reg-row { display: grid; grid-template-columns: 92px repeat(16, minmax(0, 1fr)); gap: 3px; margin-bottom: 3px; align-items: stretch; }
+.reg-row .rl { font: 10px/1.2 var(--mono); color: var(--muted); align-self: center; }
+.reg-row .rl b { display: block; color: var(--text); font-size: 10.5px; }
+.bit { border: 1px solid var(--line); border-radius: 4px; padding: 2px 0 3px; text-align: center; background: #0a1122;
+  user-select: none; min-width: 0; position: relative; }
+.bit .n { font: 9px/1 var(--mono); color: var(--dim); display: block; }
+.bit .val { font: 700 14px/1.15 var(--mono); display: block; color: var(--muted); }
+.bit .m { font: 8.5px/1 var(--mono); display: block; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.bit.set .val { color: var(--cyan); }
+.bit.set { background: rgba(34, 211, 238, .08); border-color: rgba(34, 211, 238, .35); }
+.bit.rw { cursor: pointer; border-style: solid; }
+.bit.rw:hover, .bit.rw1c.set:hover { border-color: var(--amber); }
+.bit.rw1c.set { cursor: pointer; }
+.bit.rw1c.set .val { color: var(--red); }
+.bit.ro { opacity: .55; cursor: not-allowed; background: repeating-linear-gradient(135deg, #0a1122 0 4px, #0c1427 4px 8px); }
+.bit.named .m { color: var(--muted); }
+.bit.key { border-color: rgba(251, 191, 36, .4); }
+.bit.key.set { border-color: rgba(34, 211, 238, .6); }
+.bit.flash { box-shadow: 0 0 0 2px var(--amber) inset; }
+.reg-info { font: 10.5px/1.35 var(--mono); color: var(--muted); min-height: 29px; margin-top: 4px; border-top: 1px dashed var(--line); padding-top: 4px; }
+.reg-info b { color: var(--amber); font-weight: 600; }
+.reg-decode { font: 10.5px/1.45 var(--mono); color: var(--text); white-space: pre-wrap; word-break: break-word; }
+.reg-decode .p { color: var(--green); } .reg-decode .m { color: var(--red); }
+.legend-chips { display: flex; gap: 10px; font: 10px/1 var(--mono); color: var(--muted); }
+.chip { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; border: 1px solid var(--line-2); }
+
+/* driver stack */
+.stack { flex: 0 0 auto; }
+.stack-list { display: flex; flex-direction: column; gap: 3px; }
+.layer { display: grid; grid-template-columns: 4px 1fr; gap: 8px; padding: 3px 6px 3px 0; border-radius: 4px; background: #0a1122; }
+.layer > i { border-radius: 2px; background: var(--line-2); }
+.layer .t { font: 600 11.5px/1.25 var(--sans); }
+.layer .d { font: 10px/1.3 var(--mono); color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.layer.hot > i { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.layer.hot .t { color: var(--cyan); }
+.layer.hot-amber > i { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.layer.hot-amber .t { color: var(--amber); }
+.layer.fault > i { background: var(--red); box-shadow: 0 0 8px var(--red); }
+.layer.fault .t { color: var(--red); }
+
+/* terminal */
+.term { flex: 1 1 auto; display: flex; flex-direction: column; }
+.term-tools { display: flex; gap: 6px; }
+.term-tools .btn { padding: 3px 7px; font-size: 11px; font-family: var(--mono); }
+#termOut { flex: 1 1 auto; min-height: 0; overflow-y: auto; background: #04070f; border: 1px solid var(--line); border-radius: 6px;
+  padding: 7px 8px; font: 11px/1.42 var(--mono); white-space: pre-wrap; word-break: break-word; color: #c3cee3; }
+#termOut .ln { min-height: 1em; }
+#termOut .ts { color: #52607f; }
+#termOut .cmd { color: var(--cyan); }
+#termOut .ok { color: var(--green); }
+#termOut .warn { color: var(--amber); }
+#termOut .err { color: var(--red); }
+#termOut .fw { color: #9aa7c7; }
+#termOut .dim { color: #6b7896; }
+#termOut .ban { color: var(--violet); }
+
+/* responsive */
+@media (min-width: 1100px) {
+  body { height: 100vh; overflow: hidden; }
+  .col.left { overflow-y: auto; }
+}
+@media (max-width: 1400px) {
+  main.grid { grid-template-columns: 270px minmax(0, 1fr) 350px; }
+  .tile .v { font-size: 13.5px; }
+}
+/* 1100-1350 px: two columns (controls | architecture); driver stack + terminal move below, page scrolls */
+@media (min-width: 1100px) and (max-width: 1350px) {
+  body { height: auto; min-height: 100vh; overflow: auto; }
+  .brand .h1-long, .brand small { display: none; }
+  .brand .h1-short { display: inline; }
+  .fault-pill { max-width: 220px; }
+  .cyc { min-width: 0; }
+  .btn kbd { display: none; }
+  main.grid { grid-template-columns: 270px minmax(0, 1fr); grid-template-rows: auto auto; }
+  .col.left { overflow: visible; }
+  .canvas-stack { flex: none; height: 540px; }
+  .col.right { grid-column: 1 / -1; flex-direction: row; align-items: stretch; }
+  .col.right > .panel { flex: 1 1 0; min-width: 0; }
+  #termOut { flex: none; height: 380px; }
+}
+@media (max-width: 1099.98px) {
+  .topbar { height: auto; flex-wrap: wrap; padding: 8px 14px; }
+  .brand .h1-long { display: none; } .brand .h1-short { display: inline; }
+  .spacer { display: none; }
+  main.grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .canvas-stack { flex: none; height: 520px; }
+  #termOut { flex: none; height: 380px; }
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .reg-row { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .reg-row .rl { grid-column: 1 / -1; }
+  .canvas-stack { height: 440px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===================================================================
+     Top bar: brand, clock/debugger controls, fault status, OS toggle
+     =================================================================== -->
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <h1><b>CoreFlow</b><span class="h1-long">: PCIe DMA &amp; NVMe NAND Architecture Simulator</span><span class="h1-short"> &middot; PCIe DMA / NVMe NAND</span></h1>
+      <small>v0.1 vertical slice &middot; Lv.4 NVMe SSD / PCIe DMA &middot; toy model, real ordering</small>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="clock">
+    <span id="runBadge" class="badge run">RUNNING</span>
+    <span class="cyc mono">CYCLE <b id="cycleNo">0</b> &middot; t=<b id="simTime">0.00</b>s</span>
+    <button class="btn" id="btnPause" title="Pause / Resume (Space)"><span id="pauseLbl">Pause</span> <kbd>Space</kbd></button>
+    <button class="btn" id="btnStep" title="Single-step one simulation cycle while paused (.)" disabled>Step <kbd>.</kbd></button>
+    <button class="btn" id="btnReset" title="Reset faults and restore defaults (R)">Reset <kbd>R</kbd></button>
+  </div>
+  <div id="faultPill" class="fault-pill ok" role="status" aria-live="polite">NOMINAL</div>
+  <div class="os-switch" title="Toggle host OS (O)">
+    <span class="lbl" id="lblWin">Windows</span>
+    <button class="switch" id="osSwitch" role="switch" aria-checked="true" aria-label="Host OS: Linux when on, Windows when off"></button>
+    <span class="lbl on" id="lblLinux">Linux</span>
+    <kbd>O</kbd>
+  </div>
+</header>
+
+<main class="grid">
+  <!-- ================= Left column: controls, faults, telemetry ================= -->
+  <section class="col left">
+    <div class="panel" id="controls">
+      <h2>Workload &amp; Host <span class="tag">4 KiB random I/O</span></h2>
+      <div class="fields">
+        <label for="inQd">Queue Depth <span class="range">range 1&ndash;1024 cmds</span></label>
+        <input type="number" id="inQd" min="1" max="1024" step="1" value="64">
+        <label for="inRate">Packet Rate (kHz) <span class="range">range 1&ndash;2000 kcmd/s offered</span></label>
+        <input type="number" id="inRate" min="1" max="2000" step="10" value="200">
+        <label for="inOp">Over-Provisioning (%) <span class="range">range 20&ndash;50 %</span></label>
+        <input type="number" id="inOp" min="20" max="50" step="1" value="28">
+        <label for="selMix">Read / Write mix</label>
+        <select id="selMix">
+          <option value="0">100 / 0</option>
+          <option value="30" selected>70 / 30</option>
+          <option value="70">30 / 70</option>
+        </select>
+        <label for="selMode">Completion mode</label>
+        <select id="selMode">
+          <option value="msix" selected>MSI-X</option>
+          <option value="poll">Polling</option>
+          <option value="hybrid">Hybrid Polling</option>
+        </select>
+        <label for="chkBg">Background GC</label>
+        <div class="toggle-row"><button class="switch" id="chkBg" role="switch" aria-checked="true" aria-label="Background GC"></button><span id="bgLbl" class="mono" style="font-size:11px;color:var(--green)">ON</span></div>
+      </div>
+      <div class="hint" id="ctlHint"></div>
+    </div>
+
+    <div class="panel" id="faults">
+      <h2>Fault Injection <span class="tag">2 scenarios</span></h2>
+      <div class="fault-btns">
+        <button class="btn fault" id="btnStorm"><span>Trigger Interrupt Storm</span><span class="mono" id="stormState" style="font-size:10px;color:var(--muted)">idle</span></button>
+        <button class="btn fault" id="btnGc"><span>Fill NAND to 90% (GC Storm)</span><span class="mono" id="gcState" style="font-size:10px;color:var(--muted)">idle</span></button>
+      </div>
+      <div class="fault-note" id="faultNote">Register faults: click BME / MSE / Interrupt Disable in the bitfield inspector.</div>
+    </div>
+
+    <div class="panel" id="telemetry">
+      <h2>Telemetry <span class="tag" id="telemTag">model @ 4 Hz</span></h2>
+      <div class="tiles">
+        <div class="tile" id="tIops"><div class="k">IOPS</div><div class="v">-</div></div>
+        <div class="tile" id="tLat"><div class="k">Avg latency</div><div class="v">-</div></div>
+        <div class="tile" id="tP99"><div class="k">p99 latency</div><div class="v">-</div></div>
+        <div class="tile" id="tIrq"><div class="k">IRQ/s</div><div class="v">-</div></div>
+        <div class="tile" id="tCpu"><div class="k">Host CPU</div><div class="v">-</div><div class="bar"><i></i></div></div>
+        <div class="tile" id="tWaf"><div class="k">WAF (MA)</div><div class="v">-</div></div>
+        <div class="tile" id="tQ"><div class="k">Queue occ.</div><div class="v">-</div><div class="bar"><i></i></div></div>
+        <div class="tile" id="tFree"><div class="k">Free blocks</div><div class="v">-</div></div>
+        <div class="tile" id="tValid"><div class="k">Valid pages</div><div class="v">-</div></div>
+      </div>
+      <div class="spark-wrap" title="Last ~30 s: Host CPU % (cyan, linear) and p99 latency (amber, log scale 10 µs - 100 ms)"><canvas id="spark"></canvas></div>
+      <div class="model-note">
+        <b>Model:</b> X = min(&lambda;, cap<sub>dev</sub>, QD/L0, cap<sub>CPU</sub>); Little: N = X&middot;R;
+        R = L0/(1&minus;&rho;) until N = QD, then QD/X. p99 &asymp; 1.3&middot;L0 + ln100&middot;(R&minus;L0) + FG-GC.
+        cap<sub>dev</sub> = 1.5M/(r + 2.5&middot;w&middot;WAF). <span id="sampleNote"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Center column: architecture canvas + register inspector ================= -->
+  <section class="col center">
+    <div class="panel arch">
+      <h2>Lv.4 NVMe SSD / PCIe DMA <span class="tag" id="archTag">Host CPU &harr; PCIe Gen4 x4 &harr; SSD Controller &harr; DDR4 L2P &harr; ONFI NAND</span></h2>
+      <div class="canvas-stack" id="canvasStack">
+        <canvas id="cvBg" aria-hidden="true"></canvas>
+        <canvas id="cvFg" role="img" aria-label="Animated architecture view: TLP packets moving between host, PCIe link, SSD controller, DDR4 mapping table and NAND flash"></canvas>
+      </div>
+    </div>
+
+    <div class="panel reg">
+      <h2>PCI Config Register Inspector <span class="legend-chips">
+        <span><i class="chip" style="background:#0a1122"></i>RW</span>
+        <span><i class="chip" style="background:rgba(248,113,113,.3)"></i>RW1C</span>
+        <span><i class="chip" style="background:repeating-linear-gradient(135deg,#0a1122 0 3px,#1a2440 3px 6px)"></i>RO / RsvdP</span></span></h2>
+      <div class="reg-head">
+        <span class="reg-hex" id="regHex">0x00100006</span>
+        <span class="reg-sub">0000:01:00.0 &middot; cfg dword @ 0x04 = Status[31:16] | Command[15:0]</span>
+        <span class="reg-sub" id="regSplit"></span>
+      </div>
+      <div class="reg-row" id="rowStatus"><div class="rl"><b>STATUS</b>bits 31:16</div></div>
+      <div class="reg-row" id="rowCmd"><div class="rl"><b>COMMAND</b>bits 15:0</div></div>
+      <div class="reg-info" id="regInfo">Hover a bit for its name and semantics. Click RW bits to toggle; click a set RW1C bit to clear it (write-1-to-clear).</div>
+      <div class="reg-decode" id="regDecode"></div>
+    </div>
+  </section>
+
+  <!-- ================= Right column: driver stack + terminal ================= -->
+  <section class="col right">
+    <div class="panel stack">
+      <h2><span id="stackTitle">Driver Stack</span> <span class="tag" id="stackTag"></span></h2>
+      <div class="stack-list" id="stackList"></div>
+    </div>
+    <div class="panel term">
+      <h2><span id="termTitle">Terminal</span>
+        <span class="term-tools">
+          <button class="btn" id="btnCmd1">lspci</button>
+          <button class="btn" id="btnCmd2">irq</button>
+          <button class="btn" id="btnClear">clear</button>
+        </span></h2>
+      <div id="termOut" aria-live="off"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* =========================================================================
+   CoreFlow v0.1 slice - PCIe DMA & NVMe NAND architecture simulator.
+   Everything lives inside this IIFE; nothing leaks to window.
+
+   Sections
+     0. Utilities
+     1. Constants & defaults
+     2. Simulation state
+     3. FTL: tiny page-mapped flash translation layer with greedy GC
+     4. PCI config dword 0x04 (Command/Status) model
+     5. NVMe queues + visual command pipeline (TLP packets)
+     6. Performance model (Little's law / M/M/1-ish)
+     7. Fault scenarios
+     8. Terminal + OS-specific output
+     9. Canvas rendering (static background + animated foreground)
+    10. DOM wiring (controls, inspector, keyboard)
+    11. Main loop
+    12. Boot (query hooks: ?settle=N, ?demo=gc|storm|bme, ?os=win|linux, ?selftest=1)
+   ========================================================================= */
+(() => {
+'use strict';
+
+/* ======================= 0. Utilities ======================= */
+const $ = (id) => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const hex = (v, n) => (v >>> 0).toString(16).padStart(n, '0');
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/** Small deterministic PRNG so screenshots and self-tests are reproducible. */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+let rnd = mulberry32(0xC0F10E);
+
+function fmtCount(v) {
+  if (v >= 1e6) return (v / 1e6).toFixed(2) + ' M';
+  if (v >= 1e3) return (v / 1e3).toFixed(1) + ' k';
+  return Math.round(v).toString();
+}
+function fmtUs(us) {
+  if (!isFinite(us)) return '-';
+  if (us >= 1e6) return (us / 1e6).toFixed(2) + ' s';
+  if (us >= 1e4) return (us / 1e3).toFixed(1) + ' ms';
+  if (us >= 1e3) return (us / 1e3).toFixed(2) + ' ms';
+  return Math.round(us) + ' µs';
+}
+function withCommas(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+/* ======================= 1. Constants & defaults ======================= */
+const CYCLE_HZ = 30;                 // simulation cycles per (real) second
+const NB = 8, NP = 8, NPAGES = NB * NP;
+const PG_FREE = 0, PG_VALID = 1, PG_INVALID = 2;
+const GC_RESERVE_BLOCKS = 1;         // one erased block is kept for GC relocation
+const BG_WATERMARK = 2;              // background GC starts at <= 2 free blocks
+const BG_MIN_INVALID = 2;            // background GC only bothers with victims having >= 2 stale pages
+const GC_COPY_CYCLES = 1;            // one page relocation per cycle (tR + tPROG, compressed)
+const GC_ERASE_CYCLES = 15;          // ~0.5 s amber flash while the block erases
+const WAF_WINDOW = 24;               // WAF moving average over the last 24 host page writes
+const FTL_PAGE_SCALE = 2.5e6;        // host write IOPS -> toy-die pages per cycle
+const FTL_MAX_DEMAND = 0.055;        // toy die write ceiling (pages / cycle)
+const T_R = 50, T_PROG = 600, T_BERS = 3000;   // NAND timings in µs (TLC-class)
+const CORES = 8, CPU_BASE = 0.03;    // host cores, idle OS background load
+const CAP_READ = 1.5e6;              // controller ceiling for 4 KiB random reads
+const WRITE_COST = 2.5;              // back-end cost of one NAND page program vs one read
+const RING = 16;                     // visualized SQ/CQ ring size (entries)
+
+const MODES = {
+  msix:   { label: 'MSI-X',          costUs: 7.5, latUs: 6 },   // submit 1.5 + ISR/DPC 6.0
+  poll:   { label: 'Polling',        costUs: 2.1, latUs: -2 },  // submit 1.5 + reap 0.6, spins a core per submitter
+  hybrid: { label: 'Hybrid Polling', costUs: 2.2, latUs: 1 },   // sleep ~1/2 mean latency, then poll
+};
+const LIMITS = {
+  qd:   { min: 1,  max: 1024, name: 'Queue Depth' },
+  rate: { min: 1,  max: 2000, name: 'Packet Rate (kHz)' },
+  op:   { min: 20, max: 50,   name: 'Over-Provisioning (%)' },
+};
+const DEFAULTS = { qd: 64, rate: 200, op: 28, writePct: 30, mode: 'msix', bgGc: true, reg: 0x00100006 };
+
+const C = {
+  bg: '#070b16', panel: '#0e1527', line: '#1d2945', line2: '#2a3a60', text: '#dbe5f5', muted: '#7f8db0', dim: '#4b5878',
+  cyan: '#22d3ee', amber: '#fbbf24', red: '#f87171', green: '#34d399', violet: '#a78bfa', orange: '#fb923c',
+  pink: '#f472b6', slate: '#94a3b8', blue: '#60a5fa', free: '#121a2e', stale: '#4b5563',
+};
+
+/** TLP / internal transaction kinds. `dev: true` = part of device-initiated DMA (blocked by BME=0). */
+const PKT = {
+  SQDB:  { label: 'Doorbell SQ', color: C.amber,  dev: false, mmio: true },
+  CQDB:  { label: 'Doorbell CQ', color: C.amber,  dev: false, mmio: true },
+  MRD:   { label: 'MRd SQE',     color: C.cyan,   dev: true },
+  CPLD:  { label: 'CplD SQE',    color: C.violet, dev: true },
+  MRDD:  { label: 'MRd data',    color: C.cyan,   dev: true },
+  CPLDD: { label: 'CplD data',   color: C.violet, dev: true },
+  MWRD:  { label: 'MWr data',    color: C.green,  dev: true },
+  CQE:   { label: 'MWr CQE',     color: C.pink,   dev: true },
+  MSIX:  { label: 'MSI-X',       color: C.orange, dev: true },
+  L2P:   { label: 'L2P',         color: C.slate,  dev: false, internal: true },
+  NAND:  { label: 'NAND',        color: C.blue,   dev: false, internal: true },
+};
+const LEGEND = [
+  ['Doorbell (MMIO MWr)', C.amber], ['MRd', C.cyan], ['CplD', C.violet], ['MWr data', C.green],
+  ['MWr CQE', C.pink], ['MSI-X (MWr)', C.orange], ['L2P / ONFI', C.slate], ['Dropped', C.red],
+];
+
+/* ======================= 2. Simulation state ======================= */
+const S = {
+  cycle: 0, running: true, os: 'linux',
+  qd: DEFAULTS.qd, rate: DEFAULTS.rate, op: DEFAULTS.op, writePct: DEFAULTS.writePct,
+  mode: DEFAULTS.mode, bgGc: DEFAULTS.bgGc, reg: DEFAULTS.reg,
+  m: {},                   // raw model outputs (per cycle)
+  d: { iops: 0, lat: 0, p99: 0, irq: 0, cpu: 0, occ: 0 },   // smoothed display values
+  stallSince: -1,          // cycle when DMA/MMIO stall started (-1 = none)
+  lastIrqCycle: -999, lastPollCycle: -999, lastDbCycle: -999, lastDataCycle: -999,
+  irqTotal: 0, compVisual: 0, compStart: 0,
+  faults: {
+    storm: { active: false, since: 0, pollHint: false, peakIrq: 0, peakCpu: 0 },
+    gc:    { active: false, since: 0, ok: 0 },
+  },
+  bmeLog: { timeoutAt: -1, resetAt: -1 },
+  mseLog: { urCount: 0, cstsAt: -1, aerDone: false },
+  hist: { cpu: [], p99: [] },
+};
+const bme = () => (S.reg & (1 << 2)) !== 0;
+const mse = () => (S.reg & (1 << 1)) !== 0;
+
+/* ======================= 3. FTL ======================= */
+/**
+ * Tiny page-mapped FTL for one die: 8 blocks x 8 pages.
+ * - Host writes go to a single open (active) block, pages programmed in order.
+ * - Overwriting an LBA invalidates its previous physical page.
+ * - Greedy GC: victim = closed block with fewest valid pages; relocate valid pages,
+ *   then erase (~0.5 s). One erased block is reserved for GC relocation.
+ * - Foreground GC: triggered when a host write finds no space; the host write stalls
+ *   until the whole GC job (copy + erase) completes.
+ * - Background GC: starts at <= BG_WATERMARK free blocks and runs while the host keeps
+ *   writing (host may use space not needed for the pending relocations).
+ */
+class Ftl {
+  constructor() { this.reset(46); }
+
+  reset(userLbas) {
+    this.state = new Uint8Array(NPAGES);
+    this.owner = new Int16Array(NPAGES).fill(-1);
+    this.flash = new Uint8Array(NPAGES);          // per-page highlight timer (cycles)
+    this.wp = new Uint8Array(NB);
+    this.erases = new Uint16Array(NB);
+    this.pool = []; for (let b = 0; b < NB; b++) this.pool.push(b);
+    this.active = -1;
+    this.l2p = new Int16Array(NPAGES).fill(-1);
+    this.l2pFlash = new Uint8Array(NPAGES);
+    this.userLbas = userLbas;
+    this.hostWrites = 0; this.nandWrites = 0;
+    this.wafHist = [];                            // nandWrites snapshot at each host write
+    this.wafMA = 1;
+    this.job = null;
+    this.acc = 0;
+    this.stallHist = new Uint8Array(90); this.stallIdx = 0;
+    this.lastHostPage = -1;
+    this.gcCount = 0;
+    this.events = [];
+  }
+
+  validIn(b) { let n = 0; for (let p = 0; p < NP; p++) if (this.state[b * NP + p] === PG_VALID) n++; return n; }
+  countState(s) { let n = 0; for (let i = 0; i < NPAGES; i++) if (this.state[i] === s) n++; return n; }
+  freeBlocks() { return this.pool.length; }
+  stallRatio() { let n = 0; for (let i = 0; i < this.stallHist.length; i++) n += this.stallHist[i]; return n / this.stallHist.length; }
+
+  /** Change logical capacity (namespace resize); LBAs beyond the new size are deallocated (TRIM). */
+  setCapacity(userLbas) {
+    let trimmed = 0;
+    for (let lba = userLbas; lba < NPAGES; lba++) {
+      const ppa = this.l2p[lba];
+      if (ppa >= 0) { this.state[ppa] = PG_INVALID; this.owner[ppa] = -1; this.l2p[lba] = -1; trimmed++; }
+    }
+    this.userLbas = userLbas;
+    return trimmed;
+  }
+
+  allocActive(forGc) {
+    if (this.pool.length === 0) return false;
+    if (!forGc && this.pool.length <= GC_RESERVE_BLOCKS) return false;
+    this.active = this.pool.shift();
+    return true;
+  }
+
+  /** Program one page for `lba`. Returns false if no space is available. */
+  program(lba, isGc) {
+    if (this.active < 0 || this.wp[this.active] >= NP) {
+      if (!this.allocActive(isGc)) return false;
+    }
+    const ppa = this.active * NP + this.wp[this.active];
+    this.wp[this.active]++;
+    const old = this.l2p[lba];
+    if (old >= 0) { this.state[old] = PG_INVALID; this.owner[old] = -1; }
+    this.state[ppa] = PG_VALID; this.owner[ppa] = lba; this.l2p[lba] = ppa;
+    this.flash[ppa] = isGc ? 10 : 14;
+    this.l2pFlash[lba] = 10;
+    this.nandWrites++;
+    if (!isGc) {
+      this.hostWrites++; this.lastHostPage = ppa;
+      this.wafHist.push(this.nandWrites);
+      if (this.wafHist.length > WAF_WINDOW + 1) this.wafHist.shift();
+      if (this.wafHist.length > 4) {
+        const n = this.wafHist.length - 1;
+        this.wafMA = (this.wafHist[n] - this.wafHist[0]) / n;
+      }
+    }
+    if (this.wp[this.active] >= NP) this.active = -1;   // close the full block
+    return true;
+  }
+
+  /** Space the host may use without starving pending GC relocations. */
+  hostCanWrite() {
+    if (this.job && this.job.mode === 'fg') return false;
+    const room = this.active >= 0 ? NP - this.wp[this.active] : 0;
+    const spare = room + Math.max(0, this.pool.length - GC_RESERVE_BLOCKS) * NP;
+    let need = 0;
+    if (this.job && this.job.phase === 'copy') {
+      for (let p = this.job.cursor; p < NP; p++) if (this.state[this.job.victim * NP + p] === PG_VALID) need++;
+    }
+    return spare - need >= 1;
+  }
+
+  pickVictim(minInvalid) {
+    let best = -1, bestValid = 99;
+    for (let b = 0; b < NB; b++) {
+      if (b === this.active || this.wp[b] === 0 || this.pool.includes(b)) continue;
+      if (this.job && this.job.victim === b) continue;
+      const v = this.validIn(b);
+      if (v > NP - minInvalid) continue;
+      if (v < bestValid) { bestValid = v; best = b; }
+    }
+    return best;
+  }
+
+  startGc(mode) {
+    const victim = this.pickVictim(mode === 'bg' ? BG_MIN_INVALID : 1);
+    if (victim < 0) return false;
+    const valid = this.validIn(victim);
+    this.job = { victim, mode, phase: 'copy', cursor: 0, timer: 0, copied: 0, valid, copyIdx: -1 };
+    this.events.push({ type: 'gc-start', victim, valid, mode });
+    return true;
+  }
+
+  stepGc() {
+    const j = this.job;
+    if (!j) return;
+    if (j.phase === 'copy') {
+      if (j.timer > 0) { j.timer--; return; }
+      while (j.cursor < NP && this.state[j.victim * NP + j.cursor] !== PG_VALID) j.cursor++;
+      if (j.cursor >= NP) {
+        j.phase = 'erase'; j.timer = GC_ERASE_CYCLES; j.copyIdx = -1;
+        this.events.push({ type: 'gc-erase', victim: j.victim, copied: j.copied, mode: j.mode });
+        return;
+      }
+      const idx = j.victim * NP + j.cursor;
+      if (!this.program(this.owner[idx], true)) return;   // should not happen thanks to the reserve block
+      j.copyIdx = idx; j.cursor++; j.copied++; j.timer = GC_COPY_CYCLES - 1;
+    } else {
+      j.timer--;
+      if (j.timer <= 0) {
+        const b = j.victim;
+        for (let p = 0; p < NP; p++) { this.state[b * NP + p] = PG_FREE; this.owner[b * NP + p] = -1; }
+        this.wp[b] = 0; this.erases[b]++; this.pool.push(b);
+        this.gcCount++;
+        this.events.push({ type: 'gc-done', victim: b, copied: j.copied, mode: j.mode, pe: this.erases[b] });
+        this.job = null;
+      }
+    }
+  }
+
+  /** One simulation cycle. `demand` = host pages per cycle (fractional). Returns true if host writes stalled. */
+  tick(demand, bgEnabled) {
+    if (!this.job && bgEnabled && this.pool.length <= BG_WATERMARK) this.startGc('bg');
+    this.acc = Math.min(this.acc + demand, 3);
+    let stalled = false;
+    while (this.acc >= 1) {
+      if (this.userLbas <= 0) { this.acc = 0; break; }
+      const lba = Math.floor(rnd() * this.userLbas);
+      if (!this.hostCanWrite() || !this.program(lba, false)) {
+        stalled = true;
+        if (!this.job) this.startGc('fg'); else this.job.mode = 'fg';
+        break;
+      }
+      this.acc -= 1;
+    }
+    if (this.job) this.stepGc();
+    this.stallHist[this.stallIdx] = stalled ? 1 : 0;
+    this.stallIdx = (this.stallIdx + 1) % this.stallHist.length;
+    for (let i = 0; i < NPAGES; i++) { if (this.flash[i]) this.flash[i]--; if (this.l2pFlash[i]) this.l2pFlash[i]--; }
+    return stalled;
+  }
+
+  /** Synchronous fill used by reset / GC-storm setup (no animation). */
+  fillSequential() {
+    for (let lba = 0; lba < this.userLbas; lba++) {
+      if (this.l2p[lba] >= 0) continue;
+      let guard = 0;
+      while (!this.hostCanWrite() || !this.program(lba, false)) {
+        if (!this.job) this.startGc('fg');
+        this.stepGc();
+        if (++guard > 400) return;
+      }
+    }
+  }
+  randomOverwrites(n, bg) {
+    let done = 0, guard = 0;
+    const startHost = this.hostWrites;
+    while (done < n && guard++ < n * 60) {
+      this.tick(1, bg);
+      done = this.hostWrites - startHost;
+    }
+  }
+  /** Keep writing (foreground GC only) until >= `fraction` of physical pages are programmed. */
+  fillUntilProgrammed(fraction) {
+    let guard = 0;
+    while ((NPAGES - this.countState(PG_FREE)) / NPAGES < fraction && guard++ < 2000) this.tick(1, false);
+  }
+  clearStats() {
+    this.wafHist = []; this.wafMA = 1; this.stallHist.fill(0); this.events = []; this.acc = 0;
+    this.flash.fill(0); this.l2pFlash.fill(0);
+  }
+}
+const ftl = new Ftl();
+const userLbasFor = (op) => Math.floor(NPAGES * (1 - op / 100));
+
+/* ======================= 4. PCI config dword 0x04 ======================= */
+/** a: RW | RO | RW1C | RsvdP. key: highlighted because the simulation reacts to it. */
+const BIT_DEFS = [
+  { b: 0,  m: 'IO',    n: 'I/O Space Enable', a: 'RW', key: true, d: 'Decode I/O-space BARs. NVMe exposes memory BARs only, so this stays 0 on real drives.' },
+  { b: 1,  m: 'MSE',   n: 'Memory Space Enable', a: 'RW', key: true, d: 'Decode memory BARs (BAR0 = NVMe registers + doorbells). 0: MMIO gets Unsupported Request, doorbell writes are dropped, reads return 0xFFFFFFFF.' },
+  { b: 2,  m: 'BME',   n: 'Bus Master Enable', a: 'RW', key: true, d: 'Allow the function to issue memory requests: SQE fetch (MRd), PRP data DMA, CQE posting and MSI-X (MSI-X is a memory write). 0: all device-initiated DMA halts.' },
+  { b: 3,  m: 'SCE',   n: 'Special Cycle Enable', a: 'RO', d: 'Not applicable to PCI Express; hardwired 0.' },
+  { b: 4,  m: 'MWI',   n: 'Memory Write and Invalidate', a: 'RO', d: 'Not applicable to PCI Express; hardwired 0.' },
+  { b: 5,  m: 'VGA',   n: 'VGA Palette Snoop', a: 'RO', d: 'Not applicable to PCI Express; hardwired 0.' },
+  { b: 6,  m: 'PER',   n: 'Parity Error Response', a: 'RW', key: true, d: 'Enables logging of poisoned TLPs into Master Data Parity Error (Status bit 8).' },
+  { b: 7,  m: 'IDSEL', n: 'IDSEL Stepping / Wait Cycle Control', a: 'RO', d: 'Not applicable to PCI Express; hardwired 0.' },
+  { b: 8,  m: 'SERR',  n: 'SERR# Enable', a: 'RW', key: true, d: 'Allows ERR_NONFATAL / ERR_FATAL reporting to the Root Complex and sets Signaled System Error (Status bit 14) when it does.' },
+  { b: 9,  m: 'FB2B',  n: 'Fast Back-to-Back Enable', a: 'RO', d: 'Not applicable to PCI Express; hardwired 0.' },
+  { b: 10, m: 'ID',    n: 'Interrupt Disable', a: 'RW', key: true, d: 'Disables legacy INTx assertion ONLY. MSI / MSI-X are unaffected (MSI-X Enable lives in the MSI-X capability Message Control).' },
+  { b: 11, m: '-', n: 'Reserved', a: 'RsvdP', d: 'Reserved.' },
+  { b: 12, m: '-', n: 'Reserved', a: 'RsvdP', d: 'Reserved.' },
+  { b: 13, m: '-', n: 'Reserved', a: 'RsvdP', d: 'Reserved.' },
+  { b: 14, m: '-', n: 'Reserved', a: 'RsvdP', d: 'Reserved.' },
+  { b: 15, m: '-', n: 'Reserved', a: 'RsvdP', d: 'Reserved.' },
+  { b: 16, m: 'IMR',   n: 'Immediate Readiness (Status 0)', a: 'RO', d: 'Function is ready for config requests immediately after reset. 0 here.' },
+  { b: 17, m: '-', n: 'Reserved (Status 1)', a: 'RsvdP', d: 'Reserved.' },
+  { b: 18, m: '-', n: 'Reserved (Status 2)', a: 'RsvdP', d: 'Reserved.' },
+  { b: 19, m: 'INTS',  n: 'Interrupt Status (Status 3)', a: 'RO', d: 'Pending legacy INTx. Stays 0 while the function uses MSI-X.' },
+  { b: 20, m: 'CAP',   n: 'Capabilities List (Status 4)', a: 'RO', key: true, d: 'Read-only 1: pointer at 0x34 leads to PM, MSI-X, PCI Express and (extended) AER capabilities.' },
+  { b: 21, m: '66M',   n: '66 MHz Capable (Status 5)', a: 'RO', d: 'Not applicable to PCI Express; 0.' },
+  { b: 22, m: '-', n: 'Reserved (Status 6)', a: 'RsvdP', d: 'Reserved.' },
+  { b: 23, m: 'FB2BC', n: 'Fast Back-to-Back Capable (Status 7)', a: 'RO', d: 'Not applicable to PCI Express; 0.' },
+  { b: 24, m: 'MDPE',  n: 'Master Data Parity Error (Status 8)', a: 'RW1C', d: 'Requester saw a poisoned completion / wrote poisoned data (needs Parity Error Response = 1).' },
+  { b: 25, m: 'DVS0',  n: 'DEVSEL Timing[0] (Status 9)', a: 'RO', d: 'Not applicable to PCI Express; 0.' },
+  { b: 26, m: 'DVS1',  n: 'DEVSEL Timing[1] (Status 10)', a: 'RO', d: 'Not applicable to PCI Express; 0.' },
+  { b: 27, m: 'STA',   n: 'Signaled Target Abort (Status 11)', a: 'RW1C', key: true, d: 'Function completed a request with Completer Abort (CA).' },
+  { b: 28, m: 'RTA',   n: 'Received Target Abort (Status 12)', a: 'RW1C', d: 'Function, as requester, received a Completer Abort completion.' },
+  { b: 29, m: 'RMA',   n: 'Received Master Abort (Status 13)', a: 'RW1C', key: true, d: 'Function, as requester, received an Unsupported Request (UR) completion.' },
+  { b: 30, m: 'SSE',   n: 'Signaled System Error (Status 14)', a: 'RW1C', key: true, d: 'Function sent ERR_FATAL / ERR_NONFATAL with SERR# Enable = 1.' },
+  { b: 31, m: 'DPE',   n: 'Detected Parity Error (Status 15)', a: 'RW1C', d: 'Function received a poisoned TLP.' },
+];
+
+/** lspci -vvv style flags derived live from the register value. */
+function lspciControl(v) {
+  const f = (bit, name) => name + ((v >> bit) & 1 ? '+' : '-');
+  return 'Control: ' + [f(0, 'I/O'), f(1, 'Mem'), f(2, 'BusMaster'), f(3, 'SpecCycle'), f(4, 'MemWINV'), f(5, 'VGASnoop'),
+    f(6, 'ParErr'), f(7, 'Stepping'), f(8, 'SERR'), f(9, 'FastB2B'), f(10, 'DisINTx')].join(' ');
+}
+function lspciStatus(v) {
+  const f = (bit, name) => name + ((v >> bit) & 1 ? '+' : '-');
+  return 'Status: ' + [f(20, 'Cap'), f(21, '66MHz'), 'UDF-', f(23, 'FastB2B'), f(24, 'ParErr'), 'DEVSEL=fast',
+    f(27, '>TAbort'), f(28, '<TAbort'), f(29, '<MAbort'), f(30, '>SERR'), f(31, '<PERR'), f(19, 'INTx')].join(' ');
+}
+function winCmdDecode(cmd) {
+  const n = [];
+  if (cmd & 1) n.push('IOSpaceEn'); if (cmd & 2) n.push('MemSpaceEn'); if (cmd & 4) n.push('BusInitiate');
+  if (cmd & 0x40) n.push('PERRResponseEn'); if (cmd & 0x100) n.push('SERREn'); if (cmd & 0x400) n.push('InterruptDis');
+  return n.join(' ');
+}
+function winStatusDecode(st) {
+  const n = [];
+  if (st & 0x10) n.push('CapList'); if (st & 0x0800) n.push('SignaledTargetAbort'); if (st & 0x2000) n.push('MasterAbort');
+  if (st & 0x4000) n.push('SERR'); return n.join(' ');
+}
+
+/** Apply a click on bit `b`. Returns true if the register changed. */
+function clickBit(b) {
+  const def = BIT_DEFS[b];
+  const old = S.reg;
+  if (def.a === 'RW') S.reg = (S.reg ^ (1 << b)) >>> 0;
+  else if (def.a === 'RW1C') {
+    if (!((S.reg >> b) & 1)) { flashInfo(`<b>${def.m}</b> is RW1C: software can only clear it by writing 1; hardware sets it.`); return false; }
+    S.reg = (S.reg & ~(1 << b)) >>> 0;
+  } else return false;
+  onRegWrite(old, S.reg, b);
+  return true;
+}
+
+/** Side effects of Command/Status changes (the interesting part). */
+function onRegWrite(oldV, newV, bit) {
+  const cmd = newV & 0xffff;
+  // Echo the config write in OS style.
+  if (bit >= 16) {
+    const w1c = (1 << (bit - 16));
+    if (S.os === 'linux') log([{ p: '$ ', s: `sudo setpci -s 01:00.0 STATUS=${hex(w1c, 4)}   # RW1C: write 1 to clear`, c: 'cmd' }]);
+    else log([{ p: 'kd> ', s: `!ecw 1.0.0 6 ${hex(w1c, 4)}`, c: 'cmd' }]);
+    log([{ k: true, s: `${BIT_DEFS[bit].n} cleared (RW1C); Status now 0x${hex(newV >>> 16, 4)}`, c: 'ok' }]);
+  } else {
+    if (S.os === 'linux') log([{ p: '$ ', s: `sudo setpci -s 01:00.0 COMMAND=${hex(cmd, 4)}`, c: 'cmd' }]);
+    else log([{ p: 'kd> ', s: `!ecw 1.0.0 4 ${hex(cmd, 4)}`, c: 'cmd' }]);
+  }
+  const was = (b) => (oldV >> b) & 1, now = (b) => (newV >> b) & 1;
+
+  if (was(2) !== now(2)) {
+    if (!now(2)) {
+      const dropped = dropDevicePackets('BME=0');
+      S.bmeLog.timeoutAt = S.cycle + 3 * CYCLE_HZ; S.bmeLog.resetAt = S.cycle + 7 * CYCLE_HZ;
+      log([{ k: true, s: `coreflow-sim: DMA blocked: Bus Master Enable cleared - ${dropped} in-flight device TLP(s) dropped; SQE fetch (MRd/CplD), data DMA, CQE MWr and MSI-X MWr halted`, c: 'err' }]);
+      log([{ k: true, s: 'coreflow-sim: host keeps ringing doorbells (MMIO still decodes) -> SQ fills, commands stall', c: 'warn' }]);
+    } else {
+      S.bmeLog.timeoutAt = -1; S.bmeLog.resetAt = -1;
+      log([{ k: true, s: 'coreflow-sim: Bus Master Enable restored - device resumes SQ arbitration and DMA', c: 'ok' }]);
+      if (S.os === 'linux') log([{ k: true, s: 'nvme nvme0: 16/0/0 default/read/poll queues' }]);
+      else log([{ t: true, s: '[EventLog] stornvme: adapter resumed, outstanding SRBs re-dispatched by Storport' }]);
+    }
+    bgDirty = true;
+  }
+  if (was(1) !== now(1)) {
+    if (!now(1)) {
+      S.mseLog.urCount = 0; S.mseLog.cstsAt = S.cycle + 2 * CYCLE_HZ; S.mseLog.aerDone = false;
+      log([{ k: true, s: 'coreflow-sim: Memory Space Enable cleared - BAR0 no longer decodes; MMIO writes -> Unsupported Request (dropped), MMIO reads -> 0xFFFFFFFF', c: 'err' }]);
+    } else {
+      S.mseLog.cstsAt = -1;
+      log([{ k: true, s: 'coreflow-sim: Memory Space Enable restored - BAR0 decodes again; driver re-rings SQ tail doorbells', c: 'ok' }]);
+    }
+    bgDirty = true;
+  }
+  if (was(10) !== now(10)) {
+    if (now(10)) {
+      log([{ k: true, s: 'coreflow-sim: Interrupt Disable = 1 -> legacy INTx assertion disabled (DisINTx+).', c: 'warn' }]);
+      log([{ k: true, s: 'coreflow-sim: MSI-X keeps working: Interrupt Disable gates INTx only; MSI-X is a posted MWr controlled by MSI-X Enable in the capability (and needs BME=1).', c: 'ok' }]);
+      if (S.mode !== 'msix') log([{ k: true, s: `coreflow-sim: (current completion mode is ${MODES[S.mode].label} - no interrupts in use anyway)`, c: 'dim' }]);
+    } else {
+      log([{ k: true, s: 'coreflow-sim: Interrupt Disable = 0 (DisINTx-) - INTx could assert again, but with MSI-X enabled the function must not use INTx; no behavior change.', c: 'dim' }]);
+    }
+  }
+  if (was(0) !== now(0)) log([{ k: true, s: `coreflow-sim: I/O Space Enable = ${now(0)} - NVMe has no I/O BAR, nothing decodes (harmless)`, c: 'dim' }]);
+  if (was(6) !== now(6)) log([{ k: true, s: `coreflow-sim: Parity Error Response = ${now(6)} - poisoned TLP logging ${now(6) ? 'enabled' : 'disabled'}`, c: 'dim' }]);
+  if (was(8) !== now(8)) log([{ k: true, s: `coreflow-sim: SERR# Enable = ${now(8)} - non-fatal/fatal errors ${now(8) ? 'will set' : 'will not set'} Signaled System Error (AER reporting is separately enabled in Device Control)`, c: 'dim' }]);
+  regDirty = true;
+}
+
+/* ======================= 5. NVMe queues + visual command pipeline ======================= */
+/**
+ * The analytic model (section 6) produces the telemetry numbers. The canvas animates a
+ * *sample* of commands through the real NVMe/PCIe sequence:
+ *   host writes SQE -> MWr SQ tail doorbell -> device MRd SQE + CplD -> (write: MRd data + CplD)
+ *   -> L2P lookup/update in DDR -> NAND tR/tPROG -> (read: MWr data) -> MWr CQE (phase tag)
+ *   -> MSI-X MWr | polling of the CQ phase bit -> MWr CQ head doorbell.
+ */
+const ring = {
+  sqTail: 0, sqHead: 0, cqTail: 0, cqHead: 0, devPhase: 1, hostPhase: 1,
+  sqOcc: new Int32Array(RING), cqOcc: new Int32Array(RING), cqPhase: new Uint8Array(RING),
+};
+let cmds = [], packets = [], nextCid = 1, spawnAcc = 0, layoutVer = 0;
+
+function resetQueues() {
+  ring.sqTail = ring.sqHead = ring.cqTail = ring.cqHead = 0; ring.devPhase = 1; ring.hostPhase = 1;
+  ring.sqOcc.fill(0); ring.cqOcc.fill(0); ring.cqPhase.fill(0);
+  cmds = []; packets = []; spawnAcc = 0;
+}
+const sqFull = () => ((ring.sqTail + 1) % RING) === ring.sqHead;
+
+function visualCap() {
+  if (!bme() || !mse()) return Math.min(S.qd, RING - 1);           // stall: show the SQ backing up
+  return Math.max(1, Math.min(S.qd, Math.round(Math.log2(S.qd + 1)) + 2, 10));
+}
+
+function spawnCommand() {
+  const write = rnd() * 100 < S.writePct;
+  const stages = write
+    ? ['sqe', 'sqdb', 'fetch', 'data', 'l2p', 'nand', 'cqe', 'notify', 'cqdb']
+    : ['sqe', 'sqdb', 'fetch', 'l2p', 'nand', 'data', 'cqe', 'notify', 'cqdb'];
+  cmds.push({ id: nextCid++, write, stages, si: 0, state: 'ready', timer: 0, sqSlot: -1, cqSlot: -1, blocked: '', lane: nextCid % 4 });
+}
+
+function launch(kind, route, from, to, cmd, onArrive, opts) {
+  const p = {
+    kind, label: (opts && opts.label) || kind.label, color: kind.color, route, from, to, cmd, onArrive,
+    lane: cmd ? cmd.lane : 0, t: 0, pt: 0, dur: (opts && opts.dur) || (route === 'h2d' || route === 'd2h' ? 16 : 9),
+    dropped: 0, target: opts && opts.target, path: null, pathVer: -1,
+  };
+  packets.push(p);
+  if (cmd) cmd.state = 'wait';
+  return p;
+}
+
+/** BME cleared: every in-flight device-initiated TLP turns red and drops; its command restarts that stage later. */
+function dropDevicePackets(reason) {
+  let n = 0;
+  for (const p of packets) {
+    if (p.dropped || !p.kind.dev) continue;
+    p.dropped = 1; p.label = '✕ ' + p.kind.label; p.reason = reason; n++;
+    if (p.cmd) { p.cmd.state = 'ready'; p.cmd.blocked = 'BME'; }
+  }
+  return n;
+}
+
+function nextStage(c) {
+  c.si++; c.state = 'ready'; c.blocked = '';
+  if (c.si >= c.stages.length) c.state = 'done';
+}
+
+function nandTarget(c) {
+  if (c.write && ftl.lastHostPage >= 0) return ftl.lastHostPage;
+  for (let tries = 0; tries < 12; tries++) {
+    const i = Math.floor(rnd() * NPAGES);
+    if (ftl.state[i] === PG_VALID) return i;
+  }
+  return Math.floor(rnd() * NPAGES);
+}
+
+function startStage(c) {
+  const st = c.stages[c.si];
+  switch (st) {
+    case 'sqe':   // host CPU builds the 64-byte SQE in host DRAM (no TLP)
+      if (sqFull()) { c.blocked = 'SQ full'; return; }
+      c.sqSlot = ring.sqTail; ring.sqOcc[c.sqSlot] = c.id; ring.sqTail = (ring.sqTail + 1) % RING;
+      c.state = 'wait'; c.timer = 4; c.blocked = '';
+      return;
+    case 'sqdb':  // posted MMIO write to BAR0 + 0x1008 (SQ1 tail doorbell)
+      launch(PKT.SQDB, 'h2d', 'cpu', 'bar0', c, (p) => {
+        if (!mse()) { mmioUR(p, 'SQ1 tail doorbell', 0x1008); c.state = 'ready'; c.blocked = 'MSE'; c.mseHold = true; return; }
+        S.lastDbCycle = S.cycle; nextStage(c);
+      });
+      return;
+    case 'fetch': // device MRd 64 B SQE from host memory, host returns CplD
+      if (!bme()) { c.blocked = 'BME'; return; }
+      launch(PKT.MRD, 'd2h', 'dma', 'sq', c, () => {
+        launch(PKT.CPLD, 'h2d', 'sq', 'dma', c, () => {
+          ring.sqOcc[c.sqSlot] = 0;
+          while (ring.sqHead !== ring.sqTail && ring.sqOcc[ring.sqHead] === 0) ring.sqHead = (ring.sqHead + 1) % RING;
+          nextStage(c);
+        });
+      });
+      return;
+    case 'data':
+      if (!bme()) { c.blocked = 'BME'; return; }
+      if (c.write) {  // write command: device pulls the payload via PRP (MRd + CplD with data)
+        launch(PKT.MRDD, 'd2h', 'dma', 'buf', c, () => {
+          launch(PKT.CPLDD, 'h2d', 'buf', 'dma', c, () => { S.lastDataCycle = S.cycle; nextStage(c); });
+        });
+      } else {        // read command: device pushes the payload with MWr (DMA write to host)
+        launch(PKT.MWRD, 'd2h', 'dma', 'buf', c, () => { S.lastDataCycle = S.cycle; nextStage(c); });
+      }
+      return;
+    case 'l2p': {   // FTL lookup (read) / update (write) in the DDR4 mapping table
+      const lba = Math.floor(rnd() * Math.max(1, ftl.userLbas));
+      c.lba = lba;
+      launch(PKT.L2P, 'c2d', 'ftl', 'ddr', c, () => {
+        ftl.l2pFlash[lba] = 12;
+        launch(PKT.L2P, 'd2c', 'ddr', 'ftl', c, () => nextStage(c), { label: c.write ? 'L2P upd' : 'PPA', dur: 8 });
+      }, { label: c.write ? 'L2P upd' : 'L2P lookup', dur: 8 });
+      return;
+    }
+    case 'nand': {
+      const target = nandTarget(c);
+      launch(PKT.NAND, 'c2n', 'onfi', 'nand', c, () => {
+        ftl.flash[target] = Math.max(ftl.flash[target], 8);
+        launch(PKT.NAND, 'n2c', 'nand', 'onfi', c, () => nextStage(c), { label: c.write ? 'status' : 'data out', dur: 9, target });
+      }, { label: c.write ? 'tPROG' : 'tR', dur: 10, target });
+      return;
+    }
+    case 'cqe':     // device posts 16 B CQE with the current phase tag
+      if (!bme()) { c.blocked = 'BME'; return; }
+      launch(PKT.CQE, 'd2h', 'dma', 'cq', c, () => {
+        const slot = ring.cqTail;
+        ring.cqPhase[slot] = ring.devPhase; ring.cqOcc[slot] = c.id; c.cqSlot = slot;
+        ring.cqTail = (ring.cqTail + 1) % RING;
+        if (ring.cqTail === 0) ring.devPhase ^= 1;   // wrap: controller inverts the phase tag
+        nextStage(c);
+      });
+      return;
+    case 'notify':
+      if (S.mode === 'msix') {
+        if (!bme()) { c.blocked = 'BME'; return; }
+        launch(PKT.MSIX, 'd2h', 'dma', 'cpu', c, () => { S.lastIrqCycle = S.cycle; hostReapCqe(c); nextStage(c); },
+          { label: 'MSI-X MWr 0xFEE' });
+      } else {
+        // no interrupt: host polls the CQ phase bit (hybrid sleeps first)
+        c.state = 'wait'; c.timer = S.mode === 'hybrid' ? 7 : 3; c.polling = true;
+      }
+      return;
+    case 'cqdb':    // host tells the controller how far it consumed the CQ
+      launch(PKT.CQDB, 'h2d', 'cpu', 'bar0', c, (p) => {
+        if (!mse()) mmioUR(p, 'CQ1 head doorbell', 0x100C);
+        else S.lastDbCycle = S.cycle;
+        nextStage(c);
+      });
+      return;
+  }
+}
+
+function hostReapCqe(c) {
+  if (c.cqSlot < 0) return;
+  ring.cqOcc[c.cqSlot] = 0;
+  while (ring.cqHead !== ring.cqTail && ring.cqOcc[ring.cqHead] === 0) {
+    ring.cqHead = (ring.cqHead + 1) % RING;
+    if (ring.cqHead === 0) ring.hostPhase ^= 1;
+  }
+}
+
+/** Host MMIO hit a BAR with Memory Space disabled. */
+function mmioUR(p, what, off) {
+  p.dropped = 1; p.label = '✕ UR'; p.reason = 'MSE=0';
+  S.mseLog.urCount++;
+  if ((S.reg >> 8) & 1) { if (!((S.reg >> 30) & 1)) { S.reg = (S.reg | (1 << 30)) >>> 0; regDirty = true; } }
+  if (S.mseLog.urCount <= 2) {
+    log([{ k: true, s: `coreflow-sim: MWr BAR0+0x${hex(off, 4)} (${what}) -> Unsupported Request: Memory Space Enable = 0, posted write dropped`, c: 'err' }]);
+  }
+  if (!S.mseLog.aerDone) {
+    S.mseLog.aerDone = true;
+    if (S.os === 'linux') {
+      log([
+        { k: true, s: 'pcieport 0000:00:01.0: AER: Uncorrected (Non-Fatal) error received: 0000:01:00.0', c: 'err' },
+        { k: true, s: 'nvme 0000:01:00.0: PCIe Bus Error: severity=Uncorrected (Non-Fatal), type=Transaction Layer, (Requester ID)', c: 'err' },
+        { k: true, s: 'nvme 0000:01:00.0:   device [1cf0:4000] error status/mask=00100000/00000000', c: 'err' },
+        { k: true, s: 'nvme 0000:01:00.0:    [20] UnsupReq               (First)', c: 'err' },
+      ]);
+    } else {
+      log([
+        { t: true, s: '[WHEA] PCI Express AER - Uncorrectable (non-fatal) error, Unsupported Request, source 01:00.0 (via root port 00:01.0)', c: 'err' },
+        { t: true, s: '[WHEA] Uncorrectable Error Status 0x00100000 (UR), first error pointer 20', c: 'err' },
+      ]);
+    }
+  }
+}
+
+function stepCommands() {
+  const cap = visualCap();
+  spawnAcc = Math.min(spawnAcc + clamp(0.03 + S.rate / 3000, 0.03, 0.6), 2);
+  if (spawnAcc >= 1 && cmds.length < cap) { spawnCommand(); spawnAcc -= 1; }
+
+  for (const c of cmds) {
+    if (c.state === 'wait') {
+      if (c.timer > 0) {
+        c.timer--;
+        if (c.polling) S.lastPollCycle = S.cycle;
+        if (c.timer === 0) {
+          if (c.polling) { c.polling = false; hostReapCqe(c); }
+          nextStage(c);
+        }
+      }
+      continue;
+    }
+    if (c.state === 'ready') {
+      if (c.mseHold && !mse()) continue;        // doorbell lost; wait for MSE to come back
+      c.mseHold = false;
+      startStage(c);
+    }
+  }
+  const before = cmds.length;
+  cmds = cmds.filter((c) => c.state !== 'done');
+  S.compVisual += before - cmds.length;
+}
+
+function stepPackets() {
+  for (const p of packets) {
+    p.pt = p.t;
+    if (p.dropped) { p.dropped++; continue; }
+    p.t += 1 / p.dur;
+    if (p.t >= 1) { p.t = 1; p.arrived = true; }
+  }
+  // fire arrivals after the movement pass so callbacks may launch new packets safely
+  const arrived = packets.filter((p) => p.arrived && !p.fired && !p.dropped);
+  for (const p of arrived) { p.fired = true; if (p.onArrive) p.onArrive(p); }
+  packets = packets.filter((p) => (p.dropped ? p.dropped < 26 : !p.fired));
+}
+
+/* ======================= 6. Performance model ======================= */
+function computeModel() {
+  const w = S.writePct / 100, r = 1 - w;
+  const waf = Math.max(1, ftl.wafMA);
+  const mode = MODES[S.mode];
+  const L0 = r * 78 + w * 24 + mode.latUs;                        // unloaded latency (µs)
+  const capDev = CAP_READ / (r + w * WRITE_COST * waf);            // back-end limited IOPS
+  const submitters = clamp(Math.ceil(S.qd / 32), 1, CORES);        // threads keeping the queues busy
+  const spinCores = S.mode === 'poll' ? submitters : S.mode === 'hybrid' ? submitters * 0.08 : 0;
+  const cpuAvail = CORES * (1 - CPU_BASE);
+  const xCpu = (S.mode === 'poll' ? cpuAvail : Math.max(0.5, cpuAvail - spinCores)) / mode.costUs * 1e6;
+  const xQd = S.qd / L0 * 1e6;
+  const lambda = S.rate * 1000;
+  const stall = ftl.stallRatio();
+  const tGc = (ftl.job ? ftl.job.valid : 4) * (T_R + T_PROG) + T_BERS;   // one foreground GC pass (µs)
+  const m = { lambda, L0, capDev, xCpu, xQd, tGc, stall };
+
+  if (!bme() || !mse()) {
+    if (S.stallSince < 0) S.stallSince = S.cycle;
+    const stalledUs = (S.cycle - S.stallSince) / CYCLE_HZ * 1e6;
+    m.X = 0; m.N = S.qd; m.R = stalledUs; m.p99 = stalledUs; m.rho = 1; m.blocked = true;
+  } else {
+    S.stallSince = -1;
+    const sMax = Math.min(capDev, xQd, xCpu);
+    let X, N, R, rho;
+    if (lambda < sMax * 0.995) {
+      X = lambda; rho = Math.max(X / capDev, X / xCpu);
+      R = L0 / Math.max(0.02, 1 - rho);
+      N = X * R / 1e6;
+      if (N > S.qd) { N = S.qd; R = N / X * 1e6; }
+    } else {
+      X = sMax * 0.995; N = S.qd; R = N / X * 1e6; rho = 1;
+    }
+    // Foreground GC: host writes wait for a whole relocate + erase pass.
+    X *= (1 - w * stall * 0.6);
+    R += w * stall * tGc / 2;
+    let p99 = 1.3 * L0 + Math.log(100) * Math.max(0, R - L0);
+    if (stall > 0.02 && w > 0) p99 = Math.max(p99, R + tGc);
+    m.X = X; m.N = Math.min(S.qd, Math.max(N, X * R / 1e6)); m.R = R; m.p99 = p99; m.rho = rho;
+  }
+  m.irq = S.mode === 'msix' ? m.X : 0;
+  let cpuCores;
+  if (S.mode === 'msix') cpuCores = m.X * mode.costUs / 1e6;
+  else if (S.mode === 'poll') cpuCores = (m.N > 0.5 ? Math.max(spinCores, m.X * mode.costUs / 1e6) : m.X * mode.costUs / 1e6);
+  else cpuCores = spinCores + m.X * mode.costUs / 1e6;
+  m.cpu = Math.min(99.2, (CPU_BASE + cpuCores / CORES) * 100);
+  m.hostWriteIops = m.X * w;
+  S.m = m;
+
+  // Exponential smoothing for display (stall values snap immediately).
+  const a = 0.18, d = S.d;
+  d.iops = lerp(d.iops, m.X, a);
+  d.lat = m.blocked ? m.R : lerp(d.lat, m.R, a);
+  d.p99 = m.blocked ? m.p99 : lerp(d.p99, m.p99, a);
+  d.irq = lerp(d.irq, m.irq, a);
+  d.cpu = lerp(d.cpu, m.cpu, a);
+  d.occ = lerp(d.occ, m.N, a);
+  S.irqTotal += m.irq / CYCLE_HZ;
+}
+
+/* ======================= 7. Fault scenarios ======================= */
+function triggerStorm() {
+  const f = S.faults.storm;
+  if (f.active) return;
+  f.active = true; f.since = S.cycle; f.pollHint = false;
+  setParam('qd', 256); setParam('rate', 1600); setMix(0); setMode('msix', true);
+  if (S.os === 'linux') {
+    log([{ p: '$ ', s: 'fio --name=rr --filename=/dev/nvme0n1 --direct=1 --ioengine=io_uring --rw=randread --bs=4k --iodepth=256 --numjobs=8', c: 'cmd' }]);
+  } else {
+    log([{ p: 'PS> ', s: 'diskspd.exe -b4K -r -o256 -t8 -d60 -Sh -L #0', c: 'cmd' }]);
+  }
+  log([{ k: true, s: 'coreflow-sim: FAULT: interrupt storm - offered load 1.6 M IOPS, one MSI-X per completion, no coalescing (Set Features 08h = 0)', c: 'err' }]);
+  log([{ k: true, s: 'coreflow-sim: fix: switch Completion mode to Hybrid Polling', c: 'warn' }]);
+}
+
+function triggerGcStorm() {
+  const f = S.faults.gc;
+  if (f.active) return;
+  f.active = true; f.since = S.cycle; f.ok = 0;
+  setParam('op', 20); setBg(false, true); setMix(70);
+  ftl.fillSequential();
+  ftl.fillUntilProgrammed(0.9);
+  ftl.wafHist = []; ftl.wafMA = Math.max(ftl.wafMA, 3);
+  const prog = NPAGES - ftl.countState(PG_FREE);
+  log([{ p: S.os === 'linux' ? '$ ' : 'PS> ', s: S.os === 'linux'
+    ? 'fio --name=fill --filename=/dev/nvme0n1 --direct=1 --rw=randwrite --bs=4k --iodepth=64 --size=90%'
+    : 'diskspd.exe -b4K -r -w70 -o64 -t4 -d120 -Sh #0', c: 'cmd' }]);
+  log([{ k: true, s: `coreflow-sim: FAULT: GC storm - ${prog}/${NPAGES} pages programmed (${Math.round(prog / NPAGES * 100)}%), ${ftl.userLbas} LBAs mapped, OP 20%, background GC OFF`, c: 'err' }]);
+  log([{ k: true, s: 'coreflow-sim: fix: enable Background GC with OP >= 25%, or raise Over-Provisioning to >= 28% (WAF MA < 3.0)', c: 'warn' }]);
+}
+
+function checkFaults() {
+  const st = S.faults.storm;
+  if (st.active) {
+    st.peakIrq = Math.max(st.peakIrq, S.d.irq); st.peakCpu = Math.max(st.peakCpu, S.d.cpu);
+    if (S.mode === 'hybrid' && S.cycle - st.since > 10 && S.d.irq < 1000 && S.d.cpu < 80) {
+      st.active = false;
+      log([{ k: true, s: `coreflow-sim: ✔ interrupt storm cleared - IRQ/s ${fmtCount(st.peakIrq)} -> 0, Host CPU ${st.peakCpu.toFixed(0)}% -> ${S.d.cpu.toFixed(0)}%, IOPS ${fmtCount(S.d.iops)}`, c: 'ok' }]);
+      st.peakIrq = 0; st.peakCpu = 0;
+    } else if (S.mode === 'poll' && !st.pollHint) {
+      st.pollHint = true;
+      log([{ k: true, s: 'coreflow-sim: IRQs gone, but classic polling spins every submitting core at 100% -> CPU still pegged. Use Hybrid Polling.', c: 'warn' }]);
+    }
+    if ((S.cycle - st.since) % (3 * CYCLE_HZ) === 2 * CYCLE_HZ && S.mode === 'msix') stormTelemetryLog();
+  }
+
+  const g = S.faults.gc;
+  if (g.active) {
+    const bgRoute = S.bgGc && ftl.stallRatio() < 0.03;
+    const opRoute = S.op >= 25 && ftl.wafMA < 3.0 && ftl.wafHist.length > 8;
+    if ((bgRoute || opRoute) && S.cycle - g.since > 60) g.ok++; else g.ok = 0;
+    if (g.ok >= 90) {
+      g.active = false;
+      const how = bgRoute ? `background GC on, FG-stall ${Math.round(ftl.stallRatio() * 100)}%` : `OP ${S.op}%, WAF MA ${ftl.wafMA.toFixed(2)} < 3.0`;
+      log([{ k: true, s: `coreflow-sim: ✔ GC storm cleared (${how}); free blocks ${ftl.freeBlocks()}, p99 ${fmtUs(S.d.p99)}`, c: 'ok' }]);
+      if (!bgRoute) log([{ k: true, s: 'coreflow-sim: note: with background GC off, foreground GC still adds tail latency when the free pool hits the reserve', c: 'dim' }]);
+    } else if ((S.cycle - g.since) % (4 * CYCLE_HZ) === 3 * CYCLE_HZ) gcTelemetryLog();
+  }
+
+  // DMA blocked: OS timeout handling
+  if (!bme()) {
+    if (S.cycle === S.bmeLog.timeoutAt) {
+      if (S.os === 'linux') log([{ k: true, s: 'nvme nvme0: I/O 23 QID 4 timeout, aborting', c: 'warn' }]);
+      else log([{ t: true, s: '[EventLog] stornvme Event 153: The IO operation at logical block address 0x1f3a80 for Disk 0 was retried.', c: 'warn' }]);
+    }
+    if (S.cycle === S.bmeLog.resetAt) {
+      if (S.os === 'linux') {
+        log([{ k: true, s: 'nvme nvme0: I/O 23 QID 4 timeout, reset controller', c: 'err' },
+             { k: true, s: 'coreflow-sim: (Abort command needs an admin SQE fetch -> also blocked by BME=0)', c: 'dim' }]);
+      } else {
+        log([{ t: true, s: '[EventLog] stornvme Event 129: Reset to device, \\Device\\RaidPort0, was issued.', c: 'err' }]);
+      }
+    }
+  }
+  // MMIO disabled: the driver's health check reads CSTS and gets all-ones
+  if (!mse() && S.cycle === S.mseLog.cstsAt) {
+    const pciStatus = hex(S.reg >>> 16, 4);
+    if (S.os === 'linux') {
+      log([{ k: true, s: `nvme nvme0: controller is down; will reset: CSTS=0xffffffff, PCI_STATUS=0x${pciStatus}`, c: 'err' }]);
+    } else {
+      log([{ p: 'kd> ', s: 'dd /p fb60001c L1   ; CSTS via BAR0 physical address', c: 'cmd' },
+           { s: 'fb60001c  ffffffff', c: 'err' },
+           { t: true, s: '[EventLog] stornvme Event 129: Reset to device, \\Device\\RaidPort0, was issued.', c: 'err' }]);
+    }
+  }
+}
+
+function faultSummary() {
+  const list = [];
+  if (!bme()) list.push('DMA BLOCKED (BME=0)');
+  if (!mse()) list.push('MMIO UR (MSE=0)');
+  if (S.faults.storm.active) list.push('IRQ STORM');
+  if (S.faults.gc.active) list.push('GC STORM');
+  return list;
+}
+
+/* ======================= 8. Terminal + OS output ======================= */
+const TERM_MAX = 320;
+let termQueue = [];                 // pending lines (flushed at ~4 Hz)
+const termHistory = [];             // plain text history (self-test + debugging)
+
+function tsLinux() {
+  const t = 4.2 + S.cycle / CYCLE_HZ;
+  const sec = Math.floor(t), us = Math.floor((t - sec) * 1e6);
+  return '[' + String(sec).padStart(5, ' ') + '.' + String(us).padStart(6, '0') + ']';
+}
+function tsWin() {
+  const ms = Math.floor((4.2 + S.cycle / CYCLE_HZ) * 1000);
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60, r = ms % 1000;
+  return `[${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(r).padStart(3, '0')}]`;
+}
+/**
+ * Line spec: { s: text, c: css class, k: kernel/timestamped line, t: windows timestamped line,
+ *              p: prompt prefix ("$ ", "# ", "kd> ", "PS> "), ts: explicit timestamp override }
+ */
+function log(lines) {
+  for (const ln of lines) {
+    let ts = '';
+    if (ln.k) ts = S.os === 'linux' ? tsLinux() : tsWin();
+    else if (ln.t) ts = tsWin();
+    if (ln.ts !== undefined) ts = ln.ts;
+    termQueue.push({ ts, p: ln.p || '', s: ln.s, c: ln.c || '' });
+    termHistory.push((ts ? ts + ' ' : '') + (ln.p || '') + ln.s);
+    if (termHistory.length > 800) termHistory.shift();
+  }
+}
+const termOut = $('termOut');
+function flushTerm() {
+  if (!termQueue.length) return;
+  const frag = document.createDocumentFragment();
+  for (const ln of termQueue) {
+    const div = document.createElement('div');
+    div.className = 'ln';
+    if (ln.ts) { const s = document.createElement('span'); s.className = 'ts'; s.textContent = ln.ts + ' '; div.appendChild(s); }
+    if (ln.p) { const s = document.createElement('span'); s.className = 'cmd'; s.textContent = ln.p; div.appendChild(s); }
+    const body = document.createElement('span');
+    if (ln.c) body.className = ln.c;
+    body.textContent = ln.s;
+    div.appendChild(body);
+    frag.appendChild(div);
+  }
+  termQueue = [];
+  termOut.appendChild(frag);
+  while (termOut.childElementCount > TERM_MAX) termOut.removeChild(termOut.firstChild);
+  termOut.scrollTop = termOut.scrollHeight;   // auto-scroll (capped log, always follow the tail)
+}
+
+/* ---- OS-specific output blocks ---- */
+function bootLog() {
+  if (S.os === 'linux') {
+    log([
+      { ts: '[    0.000000]', s: 'Linux version 6.8.0-coreflow (sim) #1 SMP PREEMPT_DYNAMIC x86_64' },
+      { ts: '[    0.412391]', s: 'pci 0000:01:00.0: [1cf0:4000] type 00 class 0x010802 PCIe Endpoint' },
+      { ts: '[    0.412478]', s: 'pci 0000:01:00.0: BAR 0 [mem 0xfb600000-0xfb603fff 64bit]' },
+      { ts: '[    0.413001]', s: 'pci 0000:00:01.0: PCI bridge to [bus 01]' },
+      { ts: '[    1.204512]', s: 'nvme nvme0: pci function 0000:01:00.0' },
+      { ts: '[    1.204590]', s: 'nvme 0000:01:00.0: enabling device (0000 -> 0002)' },
+      { ts: '[    1.311207]', s: 'nvme nvme0: 16/0/0 default/read/poll queues' },
+      { ts: '[    1.318441]', s: ' nvme0n1: p1 p2' },
+    ]);
+    lspciLog();
+  } else {
+    log([
+      { s: 'Microsoft (R) Windows Debugger Version 10.0.26100.1 AMD64', c: 'dim' },
+      { s: 'Connected to Windows 10 26100 x64 target (KDNET), ptr64 TRUE', c: 'dim' },
+      { s: 'Kernel Debugger connection established.', c: 'dim' },
+    ]);
+    pcitreeLog();
+    devstackLog();
+  }
+}
+function lspciLog() {
+  const v = S.reg;
+  log([
+    { p: '$ ', s: 'sudo lspci -vvv -s 01:00.0', c: 'cmd' },
+    { s: '01:00.0 Non-Volatile memory controller: CoreFlow Labs CF4000 NVMe SSD (prog-if 02 [NVM Express])' },
+    { s: '\tSubsystem: CoreFlow Labs CF4000 NVMe SSD' },
+    { s: '\t' + lspciControl(v), c: bme() && mse() ? '' : 'err' },
+    { s: '\t' + lspciStatus(v) },
+    { s: '\tLatency: 0, Cache Line Size: 64 bytes' },
+    { s: `\tRegion 0: Memory at fb600000 (64-bit, non-prefetchable)${mse() ? '' : ' [disabled]'} [size=16K]` },
+    { s: '\tCapabilities: [70] Express (v2) Endpoint, MSI 00' },
+    { s: '\t\tDevCtl:\tCorrErr+ NonFatalErr+ FatalErr+ UnsupReq+' },
+    { s: '\t\tLnkCap:\tPort #0, Speed 16GT/s, Width x4, ASPM L1, Exit Latency L1 <64us' },
+    { s: '\t\tLnkSta:\tSpeed 16GT/s, Width x4' },
+    { s: `\tCapabilities: [b0] MSI-X: Enable+ Count=130 Masked-` },
+    { s: '\t\tVector table: BAR=0 offset=00003000' },
+    { s: '\tCapabilities: [100 v2] Advanced Error Reporting' },
+    { s: '\tKernel driver in use: nvme' },
+  ]);
+}
+function procInterruptsLog() {
+  const total = Math.floor(S.irqTotal) + 41873;
+  const a = Math.floor(total * 0.52), b = total - a;
+  log([
+    { p: '$ ', s: 'grep -E "CPU|nvme0q" /proc/interrupts | head -4', c: 'cmd' },
+    { s: '            CPU0       CPU1   ...' },
+    { s: ` 130:        412          0   IR-PCI-MSIX-0000:01:00.0    0-edge      nvme0q0` },
+    { s: ` 131: ${String(a).padStart(10)} ${String(Math.floor(b * 0.01)).padStart(10)}   IR-PCI-MSIX-0000:01:00.0    1-edge      nvme0q1` },
+    { s: ` 132: ${String(Math.floor(b * 0.99)).padStart(10)} ${String(Math.floor(a * 0.01)).padStart(10)}   IR-PCI-MSIX-0000:01:00.0    2-edge      nvme0q2` },
+    { s: S.mode === 'msix' ? '' : `# completion mode ${MODES[S.mode].label}: poll queues have no MSI-X vector, counters frozen`, c: 'dim' },
+  ].filter((l) => l.s !== ''));
+}
+function pcitreeLog() {
+  log([
+    { p: 'kd> ', s: '!pcitree', c: 'cmd' },
+    { s: 'Bus 0x0 (FDO Ext ffffb20f3a1e81a0)' },
+    { s: '  (d=1,  f=0) 80861b0c devext 0xffffb20f3a2c51b0 devstack 0xffffb20f3a2c5060 0604 Bridge/PCI to PCI' },
+    { s: '  Bus 0x1 (FDO Ext ffffb20f3a2c51b0)' },
+    { s: '    (d=0,  f=0) 1cf04000 devext 0xffffb20f3a3d91b0 devstack 0xffffb20f3a3d9060 0108 Mass Storage Controller/NVM' },
+    { s: 'Total PCI Root busses processed = 1', c: 'dim' },
+  ]);
+}
+function devstackLog() {
+  log([
+    { p: 'kd> ', s: '!devstack ffffb20f3a3d9060', c: 'cmd' },
+    { s: '  !DevObj           !DrvObj            !DevExt           ObjectName' },
+    { s: '  ffffb20f3a4b2050  \\Driver\\stornvme   ffffb20f3a4b21a0  RaidPort0' },
+    { s: '> ffffb20f3a3d9060  \\Driver\\pci        ffffb20f3a3d91b0  NTPNP_PCI0012' },
+    { s: '!DevNode ffffb20f3a3e2ca0 :' },
+    { s: '  DeviceInst is "PCI\\VEN_1CF0&DEV_4000&SUBSYS_40001CF0&REV_01\\4&2b5c1a3e&0&0008"' },
+    { s: '  ServiceName is "stornvme"' },
+  ]);
+}
+function winPciLog() {
+  const cmd = S.reg & 0xffff, st = S.reg >>> 16;
+  log([
+    { p: 'kd> ', s: '!pci 100 1 0 0', c: 'cmd' },
+    { s: 'PCI Configuration Space (Segment:0000 Bus:01 Device:00 Function:00)' },
+    { s: 'Common Header:' },
+    { s: '    00: VendorID       1cf0' },
+    { s: '    02: DeviceID       4000' },
+    { s: `    04: Command        ${hex(cmd, 4)}  ${winCmdDecode(cmd)}`, c: bme() && mse() ? '' : 'err' },
+    { s: `    06: Status         ${hex(st, 4)}  ${winStatusDecode(st)}` },
+    { s: '    09: ProgIF         02    NVM Express' },
+    { s: '    0a: SubClass       08    Non-Volatile Memory' },
+    { s: '    0b: BaseClass      01    Mass Storage Controller' },
+    { s: '    10: BAR0           fb600004' },
+    { s: '    34: CapPtr         70' },
+    { s: '  70: CapID 10 PCI Express  LinkCap: 16.0 GT/s x4   LinkStatus: 16.0 GT/s x4' },
+    { s: '  b0: CapID 11 MSI-X  Enable 1  TableSize 130  Table BIR 0 offset 3000' },
+  ]);
+}
+function irpLog() {
+  const pending = cmds.length;
+  log([
+    { p: 'kd> ', s: '!irp ffffb20f3c71a8a0', c: 'cmd' },
+    { s: 'Irp is active with 6 stacks 5 is current (= 0xffffb20f3c71aa98)' },
+    { s: ' Mdl=ffffb20f3b0c3010: No System Buffer: Thread ffffb20f3d1e4080:  Irp stack trace.' },
+    { s: '     cmd  flg cl Device   File     Completion-Context' },
+    { s: ' >[IRP_MJ_SCSI(f), N/A(0)]' },
+    { s: '            0 e1 ffffb20f3a5c1060 00000000 fffff8045c2a1b40-ffffb20f3c71b010 Success Error Cancel pending' },
+    { s: '\t       \\Driver\\stornvme\tCLASSPNP!TransferPktComplete' },
+    { s: `# ${pending} SRB(s) outstanding on the visualized queue pair${bme() ? '' : ' - stuck: BME=0'}`, c: bme() ? 'dim' : 'err' },
+    { p: 'kd> ', s: '!idt 0x81', c: 'cmd' },
+    { s: ' 81:\tfffff8045b8a1c00 storport!RaidpAdapterMSIInterruptRoutine (KINTERRUPT ffffb20f3a5e2a00)' },
+  ]);
+}
+function stormTelemetryLog() {
+  if (S.os === 'linux') {
+    procInterruptsLog();
+    log([{ p: '$ ', s: 'mpstat 1 1 | tail -1', c: 'cmd' },
+         { s: `Average:     all    3.9   18.4    0.0    0.0   ${(S.d.cpu * 0.39).toFixed(1)}   ${(S.d.cpu * 0.37).toFixed(1)}    0.0   ${Math.max(0, 100 - S.d.cpu).toFixed(1)}   (%usr %sys %nice %iowait %irq %soft ... %idle)`, c: 'warn' }]);
+  } else {
+    log([
+      { p: 'PS> ', s: "Get-Counter '\\Processor(_Total)\\Interrupts/sec','\\Processor(_Total)\\% DPC Time','\\Processor(_Total)\\% Interrupt Time'", c: 'cmd' },
+      { s: `\\\\cf-host\\processor(_total)\\interrupts/sec    : ${withCommas(S.d.irq)}`, c: 'warn' },
+      { s: `\\\\cf-host\\processor(_total)\\% dpc time        : ${(S.d.cpu * 0.41).toFixed(1)}`, c: 'warn' },
+      { s: `\\\\cf-host\\processor(_total)\\% interrupt time  : ${(S.d.cpu * 0.24).toFixed(1)}`, c: 'warn' },
+    ]);
+  }
+}
+function gcTelemetryLog() {
+  const wIops = S.m.hostWriteIops || 0;
+  if (S.os === 'linux') {
+    log([{ p: '$ ', s: 'iostat -x nvme0n1 1 1 | tail -2', c: 'cmd' },
+         { s: `nvme0n1  r/s ${fmtCount(S.d.iops - wIops)}  w/s ${fmtCount(wIops)}  w_await ${(S.d.lat / 1000).toFixed(2)} ms  aqu-sz ${S.d.occ.toFixed(1)}  %util 100.0`, c: 'warn' }]);
+  } else {
+    log([{ p: 'PS> ', s: "Get-Counter '\\PhysicalDisk(0 C:)\\Avg. Disk sec/Write'", c: 'cmd' },
+         { s: `\\\\cf-host\\physicaldisk(0 c:)\\avg. disk sec/write : ${(S.d.lat / 1e6).toFixed(4)}`, c: 'warn' }]);
+  }
+}
+function ftlEventLogs() {
+  for (const e of ftl.events) {
+    const loud = e.mode === 'fg' || S.faults.gc.active;
+    if (e.type === 'gc-start' && (loud || ftl.gcCount % 4 === 0)) {
+      log([{ k: true, s: `fw: GC ${e.mode === 'fg' ? 'FOREGROUND' : 'background'} victim B${e.victim} (valid ${e.valid}/${NP}) -> relocate ${e.valid} page(s)${e.mode === 'fg' ? ', host writes stalled' : ''}`, c: e.mode === 'fg' ? 'warn' : 'fw' }]);
+    } else if (e.type === 'gc-done' && loud) {
+      log([{ k: true, s: `fw: ERASE B${e.victim} done (tBERS ${T_BERS / 1000} ms) P/E=${e.pe}  WAF(MA)=${ftl.wafMA.toFixed(2)}  free blocks=${ftl.freeBlocks()}`, c: 'fw' }]);
+    }
+  }
+  ftl.events = [];
+}
+function modeChangeLog(mode) {
+  if (S.os === 'linux') {
+    if (mode === 'msix') {
+      log([{ p: '# ', s: 'echo 0 > /sys/block/nvme0n1/queue/io_poll   # completions via MSI-X (nvme_irq)', c: 'cmd' },
+           { k: true, s: 'nvme nvme0: 16/0/0 default/read/poll queues' }]);
+    } else {
+      log([{ p: '# ', s: 'nvme.poll_queues=8 (module param) -> controller reset', c: 'cmd' },
+           { k: true, s: 'nvme nvme0: 16/0/8 default/read/poll queues' },
+           { p: '# ', s: `echo ${mode === 'hybrid' ? '0' : '-1'} > /sys/block/nvme0n1/queue/io_poll_delay   # ${mode === 'hybrid' ? '0 = hybrid (adaptive sleep, then poll)' : '-1 = classic busy poll'}`, c: 'cmd' },
+           { k: true, s: `coreflow-sim: io_uring IORING_SETUP_IOPOLL -> bio_poll() -> nvme_poll(); poll queues have no MSI-X vector`, c: 'dim' }]);
+    }
+  } else {
+    if (mode === 'msix') log([{ t: true, s: '[sim] stornvme: completions via MSI-X -> ISR (DIRQL) -> DPC (StorPortIssueDpc)', c: 'dim' }]);
+    else log([{ t: true, s: `[sim] completions reaped by a ${mode === 'hybrid' ? 'polling worker with adaptive sleep' : 'busy-polling worker'}; MSI-X vectors masked (MSI-X table Vector Control bit 0). Storport has no public hybrid-poll knob; modeled after Linux io_poll_delay.`, c: 'dim' }]);
+  }
+}
+
+/* ======================= 9. Canvas rendering ======================= */
+const cvBg = $('cvBg'), cvFg = $('cvFg'), stackEl = $('canvasStack');
+const gBg = cvBg.getContext('2d'), gFg = cvFg.getContext('2d');
+let W = 800, H = 500, DPR = 1, L = null, bgDirty = true, fgDirty = true, regDirty = true;
+const textW = new Map();
+function measure(g, font, s) {
+  const key = font + '|' + s;
+  let v = textW.get(key);
+  if (v === undefined) { g.font = font; v = g.measureText(s).width; textW.set(key, v); }
+  return v;
+}
+function rrect(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+const FONT_S = '10px ' + getComputedStyle(document.documentElement).getPropertyValue('--mono');
+const FONT_M = '11px ' + getComputedStyle(document.documentElement).getPropertyValue('--mono');
+const FONT_T = '600 12px ' + getComputedStyle(document.documentElement).getPropertyValue('--sans');
+const FONT_P = '600 9.5px ' + getComputedStyle(document.documentElement).getPropertyValue('--mono');
+
+function computeLayout() {
+  const pad = 10, top = 10, bottom = 26;
+  const bodyH = H - top - bottom;
+  const host = { x: pad, y: top, w: Math.round(W * 0.215), h: bodyH };
+  const ctrl = { x: Math.round(W * 0.41), y: top, w: Math.round(W * 0.205), h: bodyH };
+  const rx = Math.round(W * 0.672);
+  const ddr = { x: rx, y: top, w: W - pad - rx, h: Math.round(bodyH * 0.27) };
+  const nandY = ddr.y + ddr.h + 18;
+  const nand = { x: rx, y: nandY, w: W - pad - rx, h: top + bodyH - nandY };
+  const busY = host.y + Math.round(bodyH * 0.34);
+  const laneBase = busY - 45;
+  const lanes = [0, 1, 2, 3].map((i) => laneBase + i * 30);
+  const rcX = host.x + host.w - 12, epX = ctrl.x + 12;
+
+  const cores = { x: host.x + 10, y: host.y + 52, w: host.w - 20, h: 32 };
+  const buf = { x: host.x + 10, y: host.y + Math.round(bodyH * 0.47), w: host.w - 36, h: 20 };
+  const sq = { x: host.x + 10, y: host.y + Math.round(bodyH * 0.62), w: host.w - 30, h: 16 };
+  const cq = { x: host.x + 10, y: sq.y + Math.max(64, Math.round(bodyH * 0.16)), w: host.w - 30, h: 16 };
+
+  const boxes = [];
+  const n = 5, gap = 7, bTop = ctrl.y + 26, bH = (ctrl.h - 26 - 8 - gap * (n - 1)) / n;
+  for (let i = 0; i < n; i++) boxes.push({ x: ctrl.x + 8, y: bTop + i * (bH + gap), w: ctrl.w - 16, h: bH });
+
+  const grid = { x: nand.x + 30, y: nand.y + 50, w: nand.w - 40, h: nand.h - 80 };
+  const cellW = grid.w / NB, cellH = grid.h / NP;
+  const l2p = { x: ddr.x + 10, y: ddr.y + 34, w: ddr.w - 20, h: ddr.h - 44 };
+
+  const ctrlRight = ctrl.x + ctrl.w;
+  const midX = ctrlRight + (rx - ctrlRight) / 2;
+  const anchors = {
+    cpu:  [cores.x + cores.w * 0.62, cores.y + cores.h + 4],
+    buf:  [buf.x + buf.w, buf.y + buf.h / 2],
+    sq:   [sq.x + sq.w, sq.y + sq.h / 2],
+    cq:   [cq.x + cq.w, cq.y + cq.h / 2],
+    bar0: [boxes[0].x + boxes[0].w * 0.35, boxes[0].y + boxes[0].h / 2],
+    dma:  [boxes[1].x + boxes[1].w * 0.35, boxes[1].y + boxes[1].h / 2],
+    ftl:  [boxes[3].x + boxes[3].w - 10, boxes[3].y + boxes[3].h / 2],
+    onfi: [boxes[4].x + boxes[4].w - 10, boxes[4].y + boxes[4].h / 2],
+    ddr:  [l2p.x, ddr.y + ddr.h / 2],
+  };
+  L = { pad, host, ctrl, ddr, nand, busY, lanes, rcX, epX, cores, buf, sq, cq, boxes, grid, cellW, cellH, l2p, anchors, midX, ctrlRight };
+  layoutVer++;
+}
+const cellRect = (b, p) => ({ x: L.grid.x + b * L.cellW + 1.5, y: L.grid.y + p * L.cellH + 1.5, w: L.cellW - 3, h: L.cellH - 3 });
+
+function buildPath(p) {
+  const A = L.anchors, i = p.lane;
+  const down = L.lanes[i] - 5, up = L.lanes[i] + 5;
+  const host = (name) => A[name], dev = (name) => A[name];
+  switch (p.route) {
+    case 'h2d': { const a = host(p.from), b = dev(p.to);
+      return [a, [L.rcX, a[1]], [L.rcX, down], [L.epX, down], [b[0], down], b]; }
+    case 'd2h': { const a = dev(p.from), b = host(p.to);
+      return [a, [a[0], up], [L.epX, up], [L.rcX, up], [L.rcX, b[1]], b]; }
+    case 'c2d': { const a = A.ftl, b = A.ddr;
+      return [a, [L.midX, a[1]], [L.midX, b[1] - 6], [b[0], b[1] - 6]]; }
+    case 'd2c': { const a = A.ftl, b = A.ddr;
+      return [[b[0], b[1] + 6], [L.midX + 8, b[1] + 6], [L.midX + 8, a[1] + 8], [a[0], a[1] + 8]]; }
+    case 'c2n': case 'n2c': {
+      const a = A.onfi, r = cellRect(Math.floor(p.target / NP), p.target % NP);
+      const c = [r.x + r.w / 2, r.y + r.h / 2];
+      const pts = [a, [L.midX, a[1]], [L.midX, c[1]], [L.nand.x + 6, c[1]], c];
+      return p.route === 'c2n' ? pts : pts.reverse();
+    }
+  }
+  return [[0, 0], [1, 1]];
+}
+function pathPoint(p, t) {
+  if (p.pathVer !== layoutVer) {
+    p.path = buildPath(p); p.pathVer = layoutVer;
+    p.seg = []; let total = 0;
+    for (let k = 1; k < p.path.length; k++) {
+      const d = Math.hypot(p.path[k][0] - p.path[k - 1][0], p.path[k][1] - p.path[k - 1][1]);
+      p.seg.push(d); total += d;
+    }
+    p.total = total || 1;
+  }
+  let dist = clamp(t, 0, 1) * p.total;
+  for (let k = 0; k < p.seg.length; k++) {
+    if (dist <= p.seg[k] || k === p.seg.length - 1) {
+      const f = p.seg[k] ? clamp(dist / p.seg[k], 0, 1) : 0;
+      return [lerp(p.path[k][0], p.path[k + 1][0], f), lerp(p.path[k][1], p.path[k + 1][1], f)];
+    }
+    dist -= p.seg[k];
+  }
+  return p.path[p.path.length - 1];
+}
+
+/* ---- static background: blocks, lanes, labels (redrawn only when dirty) ---- */
+function drawBg() {
+  bgDirty = false;
+  const g = gBg;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#060a14'; g.fillRect(0, 0, W, H);
+  // dot grid
+  g.fillStyle = 'rgba(80,100,150,0.13)';
+  for (let x = 8; x < W; x += 16) for (let y = 8; y < H; y += 16) g.fillRect(x, y, 1, 1);
+
+  const block = (r, title, sub, stroke) => {
+    rrect(g, r.x, r.y, r.w, r.h, 8);
+    g.fillStyle = 'rgba(14,21,39,0.92)'; g.fill();
+    g.strokeStyle = stroke || C.line2; g.lineWidth = 1.2; g.stroke();
+    g.fillStyle = C.text; g.font = FONT_T; g.textBaseline = 'top'; g.fillText(title, r.x + 10, r.y + 8);
+    if (sub) { g.fillStyle = C.muted; g.font = FONT_S; g.fillText(sub, r.x + 10 + measure(g, FONT_T, title) + 8, r.y + 10); }
+  };
+  const sub = (r, title, detail, stroke) => {
+    rrect(g, r.x, r.y, r.w, r.h, 5);
+    g.fillStyle = 'rgba(8,13,26,0.9)'; g.fill();
+    g.strokeStyle = stroke || C.line; g.lineWidth = stroke ? 1.6 : 1; g.stroke();
+    g.font = FONT_P; g.fillStyle = stroke || C.muted; g.textBaseline = 'top';
+    g.fillText(title, r.x + 6, r.y + 5);
+    if (detail && r.h > 30) { g.font = FONT_S; g.fillStyle = C.dim; g.fillText(detail, r.x + 6, r.y + 18); }
+  };
+
+  // Host CPU
+  const osSub = S.os === 'linux' ? 'Linux · nvme-pci · blk-mq' : 'Windows · storport/stornvme';
+  block(L.host, 'Host CPU', '', null);
+  g.font = FONT_S; g.fillStyle = C.muted; g.fillText(osSub, L.host.x + 10, L.host.y + 24);
+  g.fillStyle = C.dim; g.fillText('cores 0-7 (util)', L.cores.x, L.cores.y + L.cores.h + 6);
+  g.fillText('host DRAM · PRP buffers', L.buf.x, L.buf.y - 13);
+  g.fillText('SQ1 ring (64 B SQEs)', L.sq.x, L.sq.y - 27);
+  g.fillText('CQ1 ring (16 B CQEs, phase tag)', L.cq.x, L.cq.y - 27);
+  // root complex strip
+  g.fillStyle = 'rgba(34,211,238,0.07)'; g.fillRect(L.rcX - 6, L.lanes[0] - 16, 12, L.lanes[3] - L.lanes[0] + 32);
+  g.save(); g.translate(L.rcX - 9, L.lanes[3] + 14); g.rotate(-Math.PI / 2);
+  g.fillStyle = C.dim; g.font = FONT_S; g.fillText('Root Port 00:01.0', 0, 0); g.restore();
+
+  // PCIe link
+  const bx0 = L.rcX + 6, bx1 = L.epX - 6;
+  g.font = FONT_P; g.fillStyle = C.cyan; g.textBaseline = 'alphabetic';
+  g.fillText('PCIe Gen4 x4 link', bx0 + 6, L.host.y + 20);
+  g.font = FONT_S; g.fillStyle = C.muted;
+  g.fillText('16 GT/s/lane · 128b/130b', bx0 + 6, L.host.y + 33);
+  g.fillText('TLP / DLLP over 4 lanes', bx0 + 6, L.host.y + 45);
+  for (let i = 0; i < 4; i++) {
+    const y = L.lanes[i];
+    g.strokeStyle = 'rgba(34,211,238,0.30)'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(bx0, y - 5); g.lineTo(bx1, y - 5); g.stroke();
+    g.strokeStyle = 'rgba(251,191,36,0.24)';
+    g.beginPath(); g.moveTo(bx0, y + 5); g.lineTo(bx1, y + 5); g.stroke();
+    g.fillStyle = C.dim; g.font = FONT_S; g.textBaseline = 'middle';
+    g.fillText('L' + i, (bx0 + bx1) / 2 - 6, y);
+  }
+  g.textBaseline = 'alphabetic'; g.font = FONT_S;
+  g.fillStyle = C.dim;
+  g.fillText('downstream (Tx) →', bx0 + 6, L.lanes[3] + 24);
+  g.fillText('← upstream (Rx)', bx0 + 6, L.lanes[3] + 36);
+  g.fillText('≈ 7.88 GB/s per direction', bx0 + 6, L.lanes[3] + 50);
+  g.fillStyle = C.green; g.fillText('LTSSM: L0', bx0 + 6, L.lanes[3] + 66);
+
+  // SSD controller
+  block(L.ctrl, 'SSD Controller', '', null);
+  const bmeOff = !bme(), mseOff = !mse();
+  sub(L.boxes[0], 'PCIe EP · BAR0 regs', mseOff ? 'MSE=0: MMIO -> UR' : 'doorbells @ 0x1000 (DSTRD=0)', mseOff ? C.red : null);
+  sub(L.boxes[1], 'DMA Engine · PRP walker', bmeOff ? 'BME=0: bus mastering OFF' : 'MRd / MWr / MSI-X issue', bmeOff ? C.red : null);
+  sub(L.boxes[2], 'NVMe cmd processor', 'SQ arbitration (RR) · CQ post', null);
+  sub(L.boxes[3], 'FTL · page map · greedy GC', 'L2P in DDR4 · OP / WAF', null);
+  sub(L.boxes[4], 'ONFI ch0 controller', 'NV-DDR3 · tR 50µs · tPROG 600µs', null);
+  // EP strip
+  g.fillStyle = 'rgba(34,211,238,0.07)'; g.fillRect(L.epX - 6, L.lanes[0] - 16, 12, L.lanes[3] - L.lanes[0] + 32);
+
+  // controller <-> DDR and NAND buses
+  g.strokeStyle = 'rgba(148,163,184,0.25)'; g.lineWidth = 1.2;
+  const A = L.anchors;
+  g.beginPath(); g.moveTo(A.ftl[0], A.ftl[1]); g.lineTo(L.midX, A.ftl[1]); g.lineTo(L.midX, A.ddr[1]); g.lineTo(A.ddr[0], A.ddr[1]); g.stroke();
+  g.beginPath(); g.moveTo(A.onfi[0], A.onfi[1]); g.lineTo(L.midX, A.onfi[1]); g.lineTo(L.midX, L.nand.y + L.nand.h / 2); g.lineTo(L.nand.x, L.nand.y + L.nand.h / 2); g.stroke();
+  g.fillStyle = C.dim; g.font = FONT_S;
+  g.fillText('DDR4', L.ctrlRight + 4, A.ftl[1] - 5);
+  g.fillText('ONFI', L.ctrlRight + 4, A.onfi[1] - 5);
+
+  // DDR4 mapping table
+  block(L.ddr, 'DDR4 Mapping Table', 'L2P · 1 entry / LBA', null);
+  // NAND
+  block(L.nand, 'ONFI NAND Flash', 'die 0 · 8 blocks × 8 pages', null);
+  g.font = FONT_S; g.fillStyle = C.dim; g.textBaseline = 'middle';
+  for (let b = 0; b < NB; b++) {
+    const x = L.grid.x + b * L.cellW + L.cellW / 2;
+    g.textAlign = 'center'; g.fillText('B' + b, x, L.grid.y - 9);
+  }
+  g.textAlign = 'right';
+  for (let p = 0; p < NP; p++) g.fillText('P' + p, L.grid.x - 5, L.grid.y + p * L.cellH + L.cellH / 2);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+
+  // Legend: NAND states right-aligned, TLP colors left-aligned (skipped when they would collide)
+  const ly = H - 9;
+  g.font = FONT_S; g.textBaseline = 'alphabetic';
+  const nl = [['Free', C.free], ['Valid', C.green], ['Stale', C.stale], ['GC erase', C.amber]];
+  let nx = W - L.pad;
+  for (let k = nl.length - 1; k >= 0; k--) {
+    const [name, col] = nl[k];
+    nx -= measure(g, FONT_S, name) + 14;
+    g.fillStyle = col; g.fillRect(nx, ly - 8, 10, 8);
+    g.strokeStyle = C.line2; g.strokeRect(nx + 0.5, ly - 7.5, 9, 7);
+    g.fillStyle = C.muted; g.fillText(name, nx + 13, ly);
+    nx -= 10;
+  }
+  let lx = L.pad;
+  for (const [name, col] of LEGEND) {
+    const iw = 14 + measure(g, FONT_S, name) + 12;
+    if (lx + iw > nx - 8) break;
+    g.fillStyle = col; rrect(g, lx, ly - 8, 10, 8, 2); g.fill();
+    g.fillStyle = C.muted; g.fillText(name, lx + 14, ly);
+    lx += iw;
+  }
+}
+
+/* ---- animated foreground ---- */
+function drawFg(alpha) {
+  const g = gFg;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const cyc = S.cycle;
+  const blink = Math.floor(cyc / 4) % 2 === 0;
+
+  // Host cores utilization bars
+  const cw = (L.cores.w - 7 * 4) / 8;
+  for (let i = 0; i < 8; i++) {
+    const x = L.cores.x + i * (cw + 4);
+    const jitter = (Math.sin(cyc * 0.21 + i * 1.7) * 0.5 + 0.5) * 6;
+    const util = clamp(S.d.cpu + jitter - 3, 0, 100);
+    g.fillStyle = '#0a1122'; g.fillRect(x, L.cores.y, cw, L.cores.h);
+    const h = L.cores.h * util / 100;
+    g.fillStyle = util > 90 ? C.red : util > 60 ? C.amber : C.cyan;
+    g.globalAlpha = 0.85; g.fillRect(x, L.cores.y + L.cores.h - h, cw, h); g.globalAlpha = 1;
+    g.strokeStyle = C.line; g.strokeRect(x + 0.5, L.cores.y + 0.5, cw - 1, L.cores.h - 1);
+  }
+  g.font = FONT_P; g.fillStyle = S.d.cpu > 90 ? C.red : C.text; g.textBaseline = 'top';
+  g.fillText(`CPU ${S.d.cpu.toFixed(0)}%`, L.cores.x + L.cores.w - measure(g, FONT_P, `CPU ${S.d.cpu.toFixed(0)}%`), L.cores.y - 13);
+  // IRQ / poll indicator
+  if (cyc - S.lastIrqCycle < 6) {
+    g.fillStyle = C.orange; g.fillText(S.os === 'linux' ? 'IRQ → nvme_irq' : 'IRQ → ISR/DPC', L.cores.x, L.cores.y - 13);
+  } else if (cyc - S.lastPollCycle < 4) {
+    g.fillStyle = C.cyan; g.fillText(S.mode === 'hybrid' ? 'hybrid poll: phase?' : 'polling CQ phase', L.cores.x, L.cores.y - 13);
+  }
+  if (S.faults.storm.active && S.mode === 'msix' && blink) {
+    g.strokeStyle = C.red; g.lineWidth = 2; rrect(g, L.cores.x - 4, L.cores.y - 4, L.cores.w + 8, L.cores.h + 8, 5); g.stroke();
+    g.fillStyle = C.red; g.font = FONT_P; g.fillText('INTERRUPT STORM', L.cores.x, L.cores.y + L.cores.h + 18);
+  }
+
+  // Host data buffers
+  const bufHot = cyc - S.lastDataCycle < 6;
+  g.fillStyle = bufHot ? 'rgba(52,211,153,0.35)' : '#0a1122';
+  g.fillRect(L.buf.x, L.buf.y, L.buf.w, L.buf.h);
+  g.strokeStyle = bufHot ? C.green : C.line; g.strokeRect(L.buf.x + 0.5, L.buf.y + 0.5, L.buf.w - 1, L.buf.h - 1);
+  g.fillStyle = C.dim; g.font = FONT_S; g.textBaseline = 'middle';
+  g.fillText('PRP1/PRP2 → 4 KiB pages', L.buf.x + 5, L.buf.y + L.buf.h / 2);
+
+  // SQ / CQ rings
+  drawRing(g, L.sq, true);
+  drawRing(g, L.cq, false);
+
+  // Controller activity
+  if (cyc - S.lastDbCycle < 5) { g.strokeStyle = C.amber; g.lineWidth = 2; const b = L.boxes[0]; rrect(g, b.x, b.y, b.w, b.h, 5); g.stroke(); }
+  if (!bme()) {
+    const b = L.boxes[1];
+    g.fillStyle = blink ? 'rgba(248,113,113,0.22)' : 'rgba(248,113,113,0.1)'; rrect(g, b.x, b.y, b.w, b.h, 5); g.fill();
+    g.fillStyle = C.red; g.font = FONT_P; g.textBaseline = 'bottom'; g.fillText('DMA BLOCKED', b.x + 6, b.y + b.h - 4);
+  }
+  if (!mse()) {
+    const b = L.boxes[0];
+    g.fillStyle = blink ? 'rgba(248,113,113,0.22)' : 'rgba(248,113,113,0.1)'; rrect(g, b.x, b.y, b.w, b.h, 5); g.fill();
+    g.fillStyle = C.red; g.font = FONT_P; g.textBaseline = 'bottom'; g.fillText('BAR0 → UR / 0xFFFFFFFF', b.x + 6, b.y + b.h - 4);
+  }
+  // queued commands inside controller box 2
+  {
+    const b = L.boxes[2];
+    const waiting = cmds.filter((c) => c.blocked).length;
+    g.font = FONT_S; g.textBaseline = 'bottom'; g.fillStyle = waiting ? C.amber : C.dim;
+    g.fillText(`in flight ${cmds.length}${waiting ? ` · stalled ${waiting}` : ''}`, b.x + 6, b.y + b.h - 4);
+  }
+  // FTL box live stats
+  {
+    const b = L.boxes[3];
+    g.font = FONT_S; g.textBaseline = 'bottom';
+    const fg = ftl.job && ftl.job.mode === 'fg';
+    g.fillStyle = fg ? C.amber : C.dim;
+    g.fillText(ftl.job ? `${fg ? 'FG' : 'BG'} GC B${ftl.job.victim} ${ftl.job.phase}` : `WAF ${ftl.wafMA.toFixed(2)} · free ${ftl.freeBlocks()}`, b.x + 6, b.y + b.h - 4);
+  }
+
+  // DDR L2P table: 64 entries, 16 x 4
+  {
+    const r = L.l2p, cols = 16, rows = 4;
+    const ew = r.w / cols, eh = Math.min(r.h / rows, 18);
+    for (let lba = 0; lba < NPAGES; lba++) {
+      const x = r.x + (lba % cols) * ew, y = r.y + Math.floor(lba / cols) * eh;
+      const mapped = ftl.l2p[lba] >= 0, inRange = lba < ftl.userLbas;
+      g.fillStyle = !inRange ? '#0b0f1c' : mapped ? 'rgba(34,211,238,0.28)' : '#111a2e';
+      g.fillRect(x + 1, y + 1, ew - 2, eh - 2);
+      if (ftl.l2pFlash[lba]) { g.strokeStyle = C.cyan; g.lineWidth = 1.2; g.strokeRect(x + 1.5, y + 1.5, ew - 3, eh - 3); }
+    }
+    g.font = FONT_S; g.fillStyle = C.dim; g.textBaseline = 'top';
+    const mapped = ftl.l2p.reduce((n, v, i) => n + (v >= 0 && i < ftl.userLbas ? 1 : 0), 0);
+    const ty = r.y + rows * eh + 3;
+    if (ty < L.ddr.y + L.ddr.h - 10) g.fillText(`${mapped}/${ftl.userLbas} LBAs mapped · OP ${S.op}% (${NPAGES - ftl.userLbas} spare pages)`, r.x, ty);
+  }
+
+  // NAND matrix
+  {
+    const job = ftl.job;
+    for (let b = 0; b < NB; b++) {
+      const erasing = job && job.victim === b && job.phase === 'erase';
+      const victim = job && job.victim === b;
+      for (let p = 0; p < NP; p++) {
+        const idx = b * NP + p, r = cellRect(b, p);
+        const st = ftl.state[idx];
+        let col = st === PG_VALID ? C.green : st === PG_INVALID ? C.stale : C.free;
+        if (erasing) col = blink ? C.amber : '#5a4512';
+        g.fillStyle = col;
+        g.globalAlpha = st === PG_VALID && !erasing ? 0.78 : 1;
+        g.fillRect(r.x, r.y, r.w, r.h);
+        g.globalAlpha = 1;
+        if (ftl.flash[idx]) { g.strokeStyle = 'rgba(255,255,255,' + (ftl.flash[idx] / 14).toFixed(2) + ')'; g.lineWidth = 2; g.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2); }
+        if (victim && job.copyIdx === idx) { g.strokeStyle = C.amber; g.lineWidth = 2; g.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2); }
+      }
+      if (victim) {
+        const r0 = cellRect(b, 0);
+        g.strokeStyle = C.amber; g.lineWidth = 1.5;
+        g.strokeRect(r0.x - 1.5, r0.y - 1.5, r0.w + 3, L.cellH * NP);
+      }
+      if (b === ftl.active) {
+        const r0 = cellRect(b, 0);
+        g.strokeStyle = C.cyan; g.lineWidth = 1; g.setLineDash([3, 3]);
+        g.strokeRect(r0.x - 1.5, r0.y - 1.5, r0.w + 3, L.cellH * NP); g.setLineDash([]);
+      }
+      // per-block footer: valid count + P/E cycles
+      g.font = FONT_S; g.textAlign = 'center'; g.textBaseline = 'top';
+      g.fillStyle = victim ? C.amber : C.dim;
+      const x = L.grid.x + b * L.cellW + L.cellW / 2;
+      g.fillText(`${ftl.validIn(b)}v`, x, L.grid.y + L.grid.h + 3);
+      g.fillText(`pe${ftl.erases[b]}`, x, L.grid.y + L.grid.h + 14);
+      g.textAlign = 'left';
+    }
+    g.font = FONT_S; g.textBaseline = 'top';
+    const fgGc = job && job.mode === 'fg';
+    g.fillStyle = fgGc ? C.amber : C.muted;
+    const head = fgGc ? 'FOREGROUND GC · host writes stalled' : job ? 'background GC running' : `free blocks ${ftl.freeBlocks()} · reserve ${GC_RESERVE_BLOCKS}`;
+    g.fillText(head, L.nand.x + 10, L.nand.y + 24);
+  }
+
+  // Packets
+  for (const p of packets) {
+    const t = p.dropped ? p.t : lerp(p.pt, p.t, alpha);
+    const [x, y] = pathPoint(p, t);
+    const lbl = p.label;
+    const tw = measure(g, FONT_P, lbl);
+    const w = tw + 10, h = 14;
+    let a = 1;
+    if (p.dropped) a = clamp(1 - p.dropped / 26, 0, 1);
+    g.globalAlpha = a;
+    const col = p.dropped ? C.red : p.color;
+    g.fillStyle = col; g.shadowColor = col; g.shadowBlur = p.kind.internal ? 0 : 8;
+    g.beginPath(); g.arc(x, y, 3.2, 0, Math.PI * 2); g.fill();
+    g.shadowBlur = 0;
+    const lx = clamp(x - w / 2, 2, W - w - 2), ly = y - h - 5;
+    rrect(g, lx, ly, w, h, 3);
+    g.fillStyle = 'rgba(6,10,20,0.88)'; g.fill();
+    g.strokeStyle = col; g.lineWidth = 1; g.stroke();
+    g.fillStyle = col; g.font = FONT_P; g.textBaseline = 'middle';
+    g.fillText(lbl, lx + 5, ly + h / 2 + 0.5);
+    g.globalAlpha = 1;
+  }
+  g.textBaseline = 'alphabetic';
+}
+
+function drawRing(g, r, isSq) {
+  const sw = r.w / RING;
+  for (let i = 0; i < RING; i++) {
+    const x = r.x + i * sw;
+    let fill = '#0a1122';
+    if (isSq && ring.sqOcc[i]) fill = bme() ? 'rgba(34,211,238,0.45)' : 'rgba(248,113,113,0.5)';
+    if (!isSq && ring.cqOcc[i]) fill = 'rgba(244,114,182,0.5)';
+    g.fillStyle = fill; g.fillRect(x + 0.5, r.y, sw - 1, r.h);
+    g.strokeStyle = C.line; g.strokeRect(x + 0.5, r.y + 0.5, sw - 1, r.h - 1);
+    if (!isSq && sw > 7.5) {
+      g.font = FONT_S; g.fillStyle = ring.cqOcc[i] ? C.text : C.dim; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(ring.cqPhase[i]), x + sw / 2, r.y + r.h / 2 + 0.5);
+      g.textAlign = 'left';
+    }
+  }
+  const head = isSq ? ring.sqHead : ring.cqHead, tail = isSq ? ring.sqTail : ring.cqTail;
+  const tri = (idx, up, col, label) => {
+    const x = r.x + idx * sw + sw / 2;
+    g.fillStyle = col; g.beginPath();
+    if (up) { g.moveTo(x, r.y + r.h + 1); g.lineTo(x - 4, r.y + r.h + 7); g.lineTo(x + 4, r.y + r.h + 7); }
+    else { g.moveTo(x, r.y - 1); g.lineTo(x - 4, r.y - 7); g.lineTo(x + 4, r.y - 7); }
+    g.fill();
+    g.font = FONT_S; g.textBaseline = up ? 'top' : 'bottom'; g.textAlign = 'center';
+    g.fillText(label, x, up ? r.y + r.h + 7 : r.y - 6);
+    g.textAlign = 'left';
+  };
+  tri(tail, false, isSq ? C.cyan : C.pink, 'T');
+  tri(head, true, C.amber, 'H');
+  g.font = FONT_S; g.textBaseline = 'top'; g.fillStyle = C.muted;
+  const used = (tail - head + RING) % RING;
+  const txt = isSq
+    ? `head ${head} (dev) · tail ${tail} (host) · ${used}/${RING - 1}`
+    : `head ${head} (host) · tail ${tail} (dev) · P=${ring.devPhase}`;
+  g.fillText(txt, r.x, r.y + r.h + 18);
+}
+
+/* ---- resize handling (ResizeObserver + devicePixelRatio changes) ---- */
+function resizeCanvases() {
+  const rect = stackEl.getBoundingClientRect();
+  W = Math.max(320, Math.floor(rect.width)); H = Math.max(260, Math.floor(rect.height));
+  DPR = Math.min(window.devicePixelRatio || 1, 3);
+  for (const c of [cvBg, cvFg]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
+  computeLayout();
+  bgDirty = true; fgDirty = true;
+  drawBg(); drawFg(1);
+}
+let dprQuery = null;
+function watchDpr() {
+  if (dprQuery) dprQuery.removeEventListener('change', onDprChange);
+  dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+  dprQuery.addEventListener('change', onDprChange);
+}
+function onDprChange() { resizeCanvases(); watchDpr(); }
+
+/* ---- telemetry sparkline (DOM-rate, 4 Hz) ---- */
+const spark = $('spark'), gSp = spark.getContext('2d');
+function drawSpark() {
+  const r = spark.getBoundingClientRect();
+  const w = Math.max(50, Math.floor(r.width)), h = Math.max(20, Math.floor(r.height));
+  if (spark.width !== Math.round(w * DPR)) { spark.width = Math.round(w * DPR); spark.height = Math.round(h * DPR); }
+  gSp.setTransform(DPR, 0, 0, DPR, 0, 0);
+  gSp.clearRect(0, 0, w, h);
+  gSp.fillStyle = '#0a1122'; gSp.fillRect(0, 0, w, h);
+  gSp.strokeStyle = C.line; gSp.beginPath(); gSp.moveTo(0, h / 2); gSp.lineTo(w, h / 2); gSp.stroke();
+  const plot = (arr, col, norm) => {
+    if (arr.length < 2) return;
+    gSp.strokeStyle = col; gSp.lineWidth = 1.4; gSp.beginPath();
+    const n = 120;
+    arr.forEach((v, i) => {
+      const x = w - (arr.length - 1 - i) * (w / (n - 1));
+      const y = h - 3 - norm(v) * (h - 6);
+      if (i === 0) gSp.moveTo(x, y); else gSp.lineTo(x, y);
+    });
+    gSp.stroke();
+  };
+  plot(S.hist.cpu, C.cyan, (v) => clamp(v / 100, 0, 1));
+  plot(S.hist.p99, C.amber, (v) => clamp((Math.log10(Math.max(10, v)) - 1) / 4, 0, 1));
+  gSp.font = FONT_S; gSp.textBaseline = 'top';
+  gSp.fillStyle = C.cyan; gSp.fillText('CPU%', 4, 2);
+  gSp.fillStyle = C.amber; gSp.fillText('p99 (log)', 38, 2);
+}
+
+/* ======================= 10. DOM wiring ======================= */
+const inputs = { qd: $('inQd'), rate: $('inRate'), op: $('inOp') };
+let hintTimer = 0;
+
+function setHint(html) { $('ctlHint').innerHTML = html; }
+function baseHint() {
+  return `user LBAs ${ftl.userLbas} / ${NPAGES} pages (OP ${S.op}%) · λ ${fmtCount(S.rate * 1000)} cmd/s<br>QD ${S.qd} · ${100 - S.writePct}/${S.writePct} R/W · ${MODES[S.mode].label}`;
+}
+
+/** Validate, clamp and apply one numeric control. */
+function applyInput(key) {
+  const el = inputs[key], lim = LIMITS[key];
+  const raw = el.value.trim();
+  let v = Number(raw);
+  if (raw === '' || !isFinite(v)) {
+    el.value = S[key];
+    flashHint(`<span class="warn">${lim.name}: "${raw}" is not a number - kept ${S[key]} (allowed ${lim.min}-${lim.max})</span>`);
+    return;
+  }
+  v = Math.round(v);
+  const c = clamp(v, lim.min, lim.max);
+  if (c !== v || String(c) !== raw) {
+    el.classList.add('clamped'); setTimeout(() => el.classList.remove('clamped'), 1200);
+    if (c !== v) flashHint(`<span class="warn">${lim.name} clamped to ${c} (allowed ${lim.min}-${lim.max})</span>`);
+  }
+  setParam(key, c);
+}
+function flashHint(html) { setHint(html); hintTimer = 10; }
+
+function setParam(key, v) {
+  const lim = LIMITS[key];
+  v = clamp(Math.round(v), lim.min, lim.max);
+  inputs[key].value = v;
+  if (S[key] === v) return;
+  const old = S[key];
+  S[key] = v;
+  if (key === 'op') {
+    const n = userLbasFor(v);
+    const trimmed = ftl.setCapacity(n);
+    log([{ k: true, s: `fw: namespace resized for OP ${old}% -> ${v}%: ${n} user LBAs${trimmed ? `, ${trimmed} LBA(s) deallocated (TRIM)` : ''}`, c: 'fw' }]);
+  }
+}
+function setMix(w) { S.writePct = w; $('selMix').value = String(w); }
+function setMode(mode, silent) {
+  if (!MODES[mode]) return;
+  const changed = S.mode !== mode;
+  S.mode = mode; $('selMode').value = mode;
+  if (changed && !silent) modeChangeLog(mode);
+}
+function setBg(on, silent) {
+  const changed = S.bgGc !== on;
+  S.bgGc = on;
+  const sw = $('chkBg'); sw.setAttribute('aria-checked', String(on));
+  const lbl = $('bgLbl'); lbl.textContent = on ? 'ON' : 'OFF'; lbl.style.color = on ? 'var(--green)' : 'var(--red)';
+  if (changed && !silent) log([{ k: true, s: `fw: background GC ${on ? 'enabled (starts at <= ' + BG_WATERMARK + ' free blocks during idle)' : 'disabled (GC only in the foreground: host writes stall)'}`, c: 'fw' }]);
+}
+
+function setOs(os) {
+  if (os !== 'linux' && os !== 'windows') return;
+  if (S.os === os && termHistory.length) return;
+  S.os = os;
+  const sw = $('osSwitch');
+  sw.setAttribute('aria-checked', String(os === 'linux'));
+  $('lblLinux').classList.toggle('on', os === 'linux');
+  $('lblWin').classList.toggle('on', os === 'windows');
+  $('termTitle').textContent = os === 'linux' ? 'Terminal · dmesg / bash' : 'Terminal · WinDbg kd / PowerShell';
+  $('btnCmd1').textContent = os === 'linux' ? 'lspci -vvv' : '!pci';
+  $('btnCmd2').textContent = os === 'linux' ? '/proc/interrupts' : '!irp / !idt';
+  renderStack();
+  log([{ s: `──────── host OS -> ${os === 'linux' ? 'Linux 6.8 (nvme-pci, blk-mq, io_uring)' : 'Windows 11 24H2 (storport + stornvme)'} ────────`, c: 'ban' }]);
+  bootLog();
+  bgDirty = true;
+}
+
+/* ---- driver stack panel ---- */
+const STACKS = {
+  linux: [
+    { k: 'app',  t: 'User space: fio → io_uring', d: 'SQ/CQ rings shared with the kernel; IORING_SETUP_IOPOLL for polled I/O' },
+    { k: 'vfs',  t: 'VFS / block layer', d: 'O_DIRECT → bio → submit_bio()' },
+    { k: 'blk',  t: 'blk-mq', d: 'per-CPU software ctx → hctx mapped 1:1 to NVMe SQ/CQ pairs' },
+    { k: 'drv',  t: 'nvme.ko (nvme-pci) + nvme-core (LKM)', d: 'nvme_queue_rq(): SQE + PRP list → SQ tail doorbell at BAR0+0x1000+(2y·4)' },
+    { k: 'pci',  t: 'PCI core', d: 'pci_enable_device_mem() → Mem+, pci_set_master() → BusMaster+, pci_alloc_irq_vectors(MSI-X)' },
+    { k: 'isr',  t: 'Top half (hardirq)', d: 'MSI-X vector → nvme_irq(): consume CQEs while phase tag matches → blk_mq_complete_request()' },
+    { k: 'dpc',  t: 'Bottom half (softirq)', d: 'BLOCK_SOFTIRQ / IPI to the submitting CPU → bio_endio() → io_uring CQE' },
+    { k: 'poll', t: 'Poll path (no IRQ)', d: 'IOPOLL → bio_poll() → nvme_poll() on poll queues; io_poll_delay=0 → hybrid sleep first' },
+  ],
+  windows: [
+    { k: 'app',  t: 'User mode: ReadFile/WriteFile, IoRing', d: 'OVERLAPPED I/O or IoRing (Windows 11) submission/completion queues' },
+    { k: 'vfs',  t: 'I/O Manager → NTFS → volmgr/partmgr', d: 'IRP_MJ_READ / IRP_MJ_WRITE travel down the device stack' },
+    { k: 'blk',  t: 'disk.sys (class driver)', d: 'builds the SRB and sends IRP_MJ_SCSI to the Storport LUN PDO' },
+    { k: 'drv',  t: 'storport.sys + stornvme.sys (miniport)', d: 'HwBuildIo / HwStartIo → SQE + PRP → SQ tail doorbell in BAR0' },
+    { k: 'pci',  t: 'pci.sys (bus driver, PDO)', d: 'config space, BAR0 resources, MSI-X table; enables Memory Space + Bus Master at device start' },
+    { k: 'isr',  t: 'ISR @ DIRQL', d: 'MSI-X → storport!RaidpAdapterMSIInterruptRoutine → miniport HwMSInterruptRoutine' },
+    { k: 'dpc',  t: 'DPC @ DISPATCH_LEVEL', d: 'StorPortIssueDpc() → reap CQEs (phase tag) → StorPortNotification(RequestComplete) → IoCompleteRequest' },
+    { k: 'poll', t: 'Polled completion (modeled)', d: 'worker reaps CQEs with adaptive sleep; no public Storport hybrid-poll knob (concept from Linux)' },
+    { k: 'wdf',  t: 'WDF / KMDF note', d: 'Most PnP function drivers are KMDF (Wdf01000.sys); storage miniports use the Storport model instead' },
+  ],
+};
+let stackRows = {};
+function renderStack() {
+  const list = $('stackList');
+  list.textContent = '';
+  stackRows = {};
+  for (const r of STACKS[S.os]) {
+    const div = document.createElement('div');
+    div.className = 'layer';
+    div.title = r.t + '\n' + r.d;
+    div.innerHTML = '<i></i><div><div class="t"></div><div class="d"></div></div>';
+    div.querySelector('.t').textContent = r.t;
+    div.querySelector('.d').textContent = r.d;
+    list.appendChild(div);
+    stackRows[r.k] = div;
+  }
+  $('stackTitle').textContent = S.os === 'linux' ? 'Driver Stack · Linux' : 'Driver Stack · Windows';
+  $('stackTag').textContent = S.os === 'linux' ? 'LKM nvme.ko · blk-mq' : 'Storport miniport · ISR + DPC';
+}
+function updateStackHighlight() {
+  const want = {};
+  const active = S.m.X > 0;
+  if (active) { want.app = 'hot'; want.vfs = 'hot'; want.blk = 'hot'; want.drv = 'hot'; }
+  if (active && S.mode === 'msix') { want.isr = S.faults.storm.active ? 'hot-amber' : 'hot'; want.dpc = want.isr; }
+  if (active && S.mode !== 'msix') want.poll = 'hot';
+  if (!bme() || !mse()) { want.pci = 'fault'; want.drv = 'fault'; }
+  for (const k in stackRows) {
+    const el = stackRows[k], cls = want[k] || '';
+    if (el.dataset.state !== cls) {
+      el.classList.remove('hot', 'hot-amber', 'fault');
+      if (cls) el.classList.add(cls);
+      el.dataset.state = cls;
+    }
+  }
+}
+
+/* ---- register inspector ---- */
+const bitEls = [];
+function buildRegister() {
+  const rowS = $('rowStatus'), rowC = $('rowCmd');
+  for (let b = 31; b >= 0; b--) {
+    const def = BIT_DEFS[b];
+    const el = document.createElement('div');
+    const clickable = def.a === 'RW' || def.a === 'RW1C';
+    el.className = 'bit ' + (def.a === 'RW' ? 'rw' : def.a === 'RW1C' ? 'rw1c' : 'ro') + (def.m !== '-' ? ' named' : '') + (def.key ? ' key' : '');
+    el.innerHTML = `<span class="n">${b}</span><span class="val">0</span><span class="m">${def.m}</span>`;
+    el.title = `Bit ${b}${b >= 16 ? ` (Status ${b - 16})` : ''} · ${def.n} · ${def.a}\n${def.d}`;
+    if (clickable) { el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', `Bit ${b} ${def.n}`); }
+    el.addEventListener('mouseenter', () => showBitInfo(b));
+    el.addEventListener('focus', () => showBitInfo(b));
+    el.addEventListener('click', () => { if (clickBit(b)) { showBitInfo(b); renderRegister(); } });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (clickBit(b)) renderRegister(); } });
+    (b >= 16 ? rowS : rowC).appendChild(el);
+    bitEls[b] = el;
+  }
+}
+function showBitInfo(b) {
+  const def = BIT_DEFS[b];
+  const v = (S.reg >> b) & 1;
+  $('regInfo').innerHTML = `<b>Bit ${b}${b >= 16 ? ` · Status[${b - 16}]` : ` · Command[${b}]`} · ${def.m} · ${def.n}</b> = ${v} &nbsp;(${def.a}${def.a === 'RsvdP' ? ', reserved' : ''})<br>`;
+  $('regInfo').appendChild(document.createTextNode(def.d));
+}
+function flashInfo(html) { $('regInfo').innerHTML = html; }
+function renderRegister() {
+  regDirty = false;
+  const v = S.reg >>> 0;
+  $('regHex').textContent = '0x' + hex(v, 8);
+  $('regSplit').textContent = `Status 0x${hex(v >>> 16, 4)} · Command 0x${hex(v & 0xffff, 4)}`;
+  for (let b = 0; b < 32; b++) {
+    const on = (v >> b) & 1;
+    const el = bitEls[b];
+    el.classList.toggle('set', !!on);
+    el.querySelector('.val').textContent = on;
+  }
+  const dec = $('regDecode');
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const fmt = (s) => esc(s).replace(/(\S+?)([+-])(?=\s|$)/g, (m0, name, sign) => `${name}<span class="${sign === '+' ? 'p' : 'm'}">${sign}</span>`);
+  dec.innerHTML = 'lspci: ' + fmt(lspciControl(v)) + '\n       ' + fmt(lspciStatus(v));
+  bgDirty = true;
+}
+
+/* ---- buttons / inputs / keyboard ---- */
+function togglePause() {
+  S.running = !S.running;
+  const b = $('runBadge');
+  b.textContent = S.running ? 'RUNNING' : 'PAUSED';
+  b.className = 'badge ' + (S.running ? 'run' : 'pause');
+  $('pauseLbl').textContent = S.running ? 'Pause' : 'Resume';
+  $('btnStep').disabled = S.running;
+  fgDirty = true;
+  updateDom();
+}
+function singleStep() {
+  if (S.running) return;
+  simCycle();
+  drawFg(1);
+  updateDom();
+}
+function resetDefaults() {
+  rnd = mulberry32(0xC0F10E);
+  S.faults.storm.active = false; S.faults.gc.active = false; S.faults.gc.ok = 0;
+  S.reg = DEFAULTS.reg; S.stallSince = -1;
+  S.bmeLog.timeoutAt = S.bmeLog.resetAt = -1; S.mseLog.cstsAt = -1;
+  for (const k of ['qd', 'rate', 'op']) { S[k] = DEFAULTS[k]; inputs[k].value = DEFAULTS[k]; }
+  setMix(DEFAULTS.writePct); setMode(DEFAULTS.mode, true); setBg(DEFAULTS.bgGc, true);
+  resetQueues();
+  ftl.reset(userLbasFor(DEFAULTS.op));
+  ftl.fillSequential();
+  ftl.randomOverwrites(36, true);
+  ftl.clearStats();
+  S.d = { iops: 0, lat: 0, p99: 0, irq: 0, cpu: 0, occ: 0 };
+  log([{ k: true, s: `coreflow-sim: reset - faults cleared, defaults restored (QD ${DEFAULTS.qd}, ${DEFAULTS.rate} kHz, OP ${DEFAULTS.op}%, MSI-X, BG GC on, CMD/STS 0x${hex(DEFAULTS.reg, 8)})`, c: 'ok' }]);
+  regDirty = true; bgDirty = true; fgDirty = true;
+  renderRegister();
+}
+
+function wireDom() {
+  for (const k of Object.keys(inputs)) {
+    const el = inputs[k];
+    el.addEventListener('change', () => applyInput(k));
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { applyInput(k); el.select(); } });
+  }
+  $('selMix').addEventListener('change', (e) => setMix(Number(e.target.value)));
+  $('selMode').addEventListener('change', (e) => setMode(e.target.value));
+  $('chkBg').addEventListener('click', () => setBg(!S.bgGc));
+  $('osSwitch').addEventListener('click', () => setOs(S.os === 'linux' ? 'windows' : 'linux'));
+  $('btnPause').addEventListener('click', togglePause);
+  $('btnStep').addEventListener('click', singleStep);
+  $('btnReset').addEventListener('click', resetDefaults);
+  $('btnStorm').addEventListener('click', triggerStorm);
+  $('btnGc').addEventListener('click', triggerGcStorm);
+  $('btnCmd1').addEventListener('click', () => (S.os === 'linux' ? lspciLog() : winPciLog()));
+  $('btnCmd2').addEventListener('click', () => (S.os === 'linux' ? procInterruptsLog() : irpLog()));
+  $('btnClear').addEventListener('click', () => { termOut.textContent = ''; termQueue = []; });
+
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    const tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || (t && t.isContentEditable)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) togglePause(); }
+    else if (e.key === '.') { e.preventDefault(); singleStep(); }
+    else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); resetDefaults(); }
+    else if (e.key === 'o' || e.key === 'O') { e.preventDefault(); setOs(S.os === 'linux' ? 'windows' : 'linux'); }
+  });
+
+  // A focused <button> would also "click" on Space keyup; suppress that so Space only toggles once.
+  document.addEventListener('keyup', (e) => {
+    const tag = e.target && e.target.tagName;
+    if ((e.key === ' ' || e.code === 'Space') && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') e.preventDefault();
+  });
+
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => resizeCanvases()).observe(stackEl);
+  else window.addEventListener('resize', resizeCanvases);
+  watchDpr();
+}
+
+/* ---- 4 Hz DOM telemetry update ---- */
+const domCache = new Map();
+function setText(el, key, text) { if (domCache.get(key) !== text) { domCache.set(key, text); el.textContent = text; } }
+function setTile(id, html, state, barPct) {
+  const el = $(id);
+  const v = el.querySelector('.v');
+  if (domCache.get(id) !== html) { domCache.set(id, html); v.innerHTML = html; }
+  const cls = 'tile' + (state ? ' ' + state : '');
+  if (el.className !== cls) el.className = cls;
+  if (barPct !== undefined) el.querySelector('.bar > i').style.width = clamp(barPct, 0, 100).toFixed(1) + '%';
+}
+function updateDom() {
+  setText($('cycleNo'), 'cyc', String(S.cycle));
+  setText($('simTime'), 'tm', (S.cycle / CYCLE_HZ).toFixed(2));
+  const d = S.d, m = S.m;
+  const blocked = !!m.blocked;
+  setTile('tIops', blocked ? '0 <small>stalled</small>' : fmtCount(d.iops), blocked ? 'bad' : '');
+  setTile('tLat', fmtUs(d.lat), blocked || d.lat > 2000 ? 'bad' : d.lat > 500 ? 'warn' : '');
+  setTile('tP99', fmtUs(d.p99), blocked || d.p99 > 5000 ? 'bad' : d.p99 > 1500 ? 'warn' : '');
+  setTile('tIrq', fmtCount(d.irq), d.irq > 800e3 ? 'bad' : d.irq > 400e3 ? 'warn' : '');
+  setTile('tCpu', d.cpu.toFixed(1) + '<small>%</small>', d.cpu > 90 ? 'bad' : d.cpu > 60 ? 'warn' : 'good', d.cpu);
+  const waf = ftl.wafMA;
+  setTile('tWaf', waf.toFixed(2) + '<small>×</small>', waf >= 4.5 ? 'bad' : waf >= 2.5 ? 'warn' : 'good');
+  $('tWaf').title = `WAF moving average over the last ${WAF_WINDOW} host page writes = NAND writes / host writes. Lifetime ${(ftl.nandWrites / Math.max(1, ftl.hostWrites)).toFixed(2)}. ` +
+    'The toy die (8 pages/block, 64 pages) and eager background GC inflate WAF compared with a real SSD.';
+  setTile('tQ', `${Math.round(d.occ)}<small>/${S.qd}</small>`, d.occ >= S.qd * 0.98 ? 'bad' : d.occ > S.qd * 0.7 ? 'warn' : '', d.occ / S.qd * 100);
+  const fb = ftl.freeBlocks();
+  const fgGc = ftl.job && ftl.job.mode === 'fg';
+  setTile('tFree', `${fb}<small>/${NB} blk</small>`, fgGc ? 'bad' : fb <= BG_WATERMARK ? 'warn' : 'good');
+  const valid = ftl.countState(PG_VALID) / NPAGES * 100;
+  setTile('tValid', valid.toFixed(0) + `<small>% ${ftl.countState(PG_INVALID)}st</small>`, valid > 80 ? 'warn' : '');
+  $('tValid').title = `${ftl.countState(PG_VALID)} valid, ${ftl.countState(PG_INVALID)} stale, ${ftl.countState(PG_FREE)} free of ${NPAGES} physical pages`;
+  const sampled = m.X > 0 ? Math.max(1, Math.round(m.X / Math.max(1, (S.compVisual - S.compStart) / Math.max(1, (S.cycle - S.compTime) / CYCLE_HZ)))) : 0;
+  setText($('sampleNote'), 'samp', sampled ? `Canvas shows ~1 in ${fmtCount(sampled)} cmds.` : 'Canvas: commands stalled.');
+
+  // faults
+  const fl = faultSummary();
+  const pill = $('faultPill');
+  const txt = fl.length ? 'FAULT: ' + fl.join(' + ') : 'NOMINAL';
+  if (domCache.get('pill') !== txt) { domCache.set('pill', txt); pill.textContent = txt; pill.className = 'fault-pill ' + (fl.length ? 'bad' : 'ok'); pill.title = txt; }
+  const st = S.faults.storm, gc = S.faults.gc;
+  setText($('stormState'), 'ss', st.active ? 'ACTIVE' : 'idle');
+  $('stormState').style.color = st.active ? 'var(--red)' : 'var(--muted)';
+  $('btnStorm').classList.toggle('active', st.active);
+  setText($('gcState'), 'gs', gc.active ? (gc.ok > 0 ? `clearing ${Math.round(gc.ok / 90 * 100)}%` : 'ACTIVE') : 'idle');
+  $('gcState').style.color = gc.active ? 'var(--red)' : 'var(--muted)';
+  $('btnGc').classList.toggle('active', gc.active);
+  let note = 'Register faults: click BME / MSE / Interrupt Disable in the bitfield inspector.';
+  if (st.active) note = '<b>IRQ storm:</b> switch Completion mode → Hybrid Polling.';
+  if (gc.active) note = (st.active ? note + '<br>' : '') + '<b>GC storm:</b> Background GC ON with OP ≥ 25%, or raise OP ≥ 28% (WAF MA &lt; 3.0).';
+  if (!bme()) note = '<b>BME=0:</b> set bit 2 to resume DMA. ' + (st.active || gc.active ? '' : note);
+  if (domCache.get('note') !== note) { domCache.set('note', note); $('faultNote').innerHTML = note; }
+
+  if (hintTimer > 0) hintTimer--; else { const h = baseHint(); if (domCache.get('hint') !== h) { domCache.set('hint', h); setHint(h); } }
+  if (regDirty) renderRegister();
+  updateStackHighlight();
+  flushTerm();
+  drawSpark();
+}
+
+/* ======================= 11. Main loop ======================= */
+function simCycle() {
+  S.cycle++;
+  computeModel();
+  const demand = Math.min(FTL_MAX_DEMAND, S.m.hostWriteIops / FTL_PAGE_SCALE);
+  ftl.tick(demand, S.bgGc);
+  ftlEventLogs();
+  stepCommands();
+  stepPackets();
+  checkFaults();
+  if (S.cycle % 8 === 0) {
+    S.hist.cpu.push(S.d.cpu); S.hist.p99.push(S.d.p99);
+    if (S.hist.cpu.length > 120) { S.hist.cpu.shift(); S.hist.p99.shift(); }
+  }
+  if (S.cycle % (CYCLE_HZ * 5) === 0) { S.compStart = S.compVisual; S.compTime = S.cycle; }
+}
+
+let accTime = 0, lastT = 0, lastDomT = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (!lastT) lastT = t;
+  let dt = (t - lastT) / 1000; lastT = t;
+  if (dt > 0.25) dt = 0.25;                         // tab was hidden: do not fast-forward
+  if (S.running) {
+    accTime += dt;
+    let n = 0;
+    while (accTime >= 1 / CYCLE_HZ && n < 6) { simCycle(); accTime -= 1 / CYCLE_HZ; n++; }
+    if (n === 6) accTime = 0;
+  }
+  if (bgDirty) drawBg();
+  if (S.running || fgDirty) { drawFg(S.running ? clamp(accTime * CYCLE_HZ, 0, 1) : 1); fgDirty = false; }
+  if (t - lastDomT > 250) { lastDomT = t; updateDom(); }
+}
+
+/* ======================= 12. Boot ======================= */
+function selfTest() {
+  const results = [];
+  const check = (name, cond) => results.push((cond ? 'PASS ' : 'FAIL ') + name);
+  const run = (n) => { for (let i = 0; i < n; i++) simCycle(); };
+  const logHas = (s) => termHistory.some((l) => l.includes(s));
+  resetDefaults(); run(240);
+  check('packets in flight after warm-up', packets.length > 0);
+  check('NAND populated', ftl.countState(PG_VALID) > 20);
+  check('nominal IOPS ~ offered', Math.abs(S.m.X - 200e3) < 5e3);
+  // BME
+  const devBefore = packets.filter((p) => p.kind.dev && !p.dropped).length;
+  clickBit(2);
+  check('BME=0 drops in-flight device TLPs', devBefore === 0 || packets.filter((p) => p.dropped).length > 0);
+  check('BME=0 log line', logHas('DMA blocked: Bus Master Enable cleared'));
+  check('lspci shows BusMaster-', lspciControl(S.reg).includes('BusMaster-'));
+  run(90);
+  check('BME=0 stalls IOPS', S.m.X === 0);
+  check('BME=0 queue backs up', S.d.occ > S.qd * 0.9);
+  check('no device TLP launched while BME=0', packets.filter((p) => p.kind.dev && !p.dropped).length === 0);
+  clickBit(2); run(120);
+  check('BME=1 resumes', S.m.X > 0 && lspciControl(S.reg).includes('BusMaster+'));
+  // MSE
+  clickBit(1); run(150);
+  check('MSE=0 doorbell UR logged', logHas('Unsupported Request'));
+  check('MSE=0 CSTS all-ones', logHas('CSTS=0xffffffff'));
+  clickBit(1); run(30);
+  // Interrupt disable
+  clickBit(10);
+  check('Interrupt Disable keeps MSI-X', logHas('MSI-X keeps working'));
+  clickBit(10);
+  // Interrupt storm
+  triggerStorm(); run(120);
+  check('storm pegs CPU >= 98%', S.d.cpu >= 98);
+  check('storm IRQ/s > 900k', S.d.irq > 900e3);
+  setMode('hybrid'); run(120);
+  check('hybrid polling clears storm', !S.faults.storm.active && S.d.cpu < 70);
+  // GC storm
+  resetDefaults(); triggerGcStorm(); run(300);
+  check('GC storm active + p99 spike', S.faults.gc.active && S.d.p99 > 3000);
+  setParam('op', 30); setBg(true); run(3000);
+  check('GC storm resolves (OP 30 + BG GC)', !S.faults.gc.active);
+  // GC storm, over-provisioning route only (background GC stays off)
+  resetDefaults(); triggerGcStorm(); run(200);
+  setParam('op', 30); run(3000);
+  check('GC storm resolves via OP 30 alone (WAF MA < 3.0)', !S.faults.gc.active);
+  // GC storm must NOT clear while nothing is fixed
+  resetDefaults(); triggerGcStorm(); run(900);
+  check('GC storm persists without a fix', S.faults.gc.active);
+  // OS toggle
+  setOs('windows');
+  check('Windows kd output', logHas('kd> ') && logHas('stornvme'));
+  setOs('linux');
+  check('Linux lspci output', logHas('LnkSta:\tSpeed 16GT/s, Width x4'));
+  const fails = results.filter((r) => r.startsWith('FAIL')).length;
+  console.log('SELFTEST ' + (fails ? 'FAILED' : 'PASSED') + ' ' + (results.length - fails) + '/' + results.length);
+  results.forEach((r) => console.log('SELFTEST ' + r));
+  resetDefaults();
+}
+
+function boot() {
+  buildRegister();
+  const q = new URLSearchParams(location.search);
+  const os = q.get('os');
+  S.os = '';
+  wireDom();
+  resizeCanvases();
+  ftl.reset(userLbasFor(S.op));
+  ftl.fillSequential();
+  ftl.randomOverwrites(36, true);
+  ftl.clearStats();
+  setOs(os === 'win' || os === 'windows' ? 'windows' : 'linux');
+  setBg(true, true);
+  renderRegister();
+  S.compTime = 0;
+
+  if (q.get('selftest')) selfTest();
+  const demo = q.get('demo');
+  if (demo === 'storm') triggerStorm();
+  else if (demo === 'gc') triggerGcStorm();
+  else if (demo === 'bme') { /* applied after warm-up below so packets exist */ }
+  const settle = q.get('settle');
+  if (settle) {
+    const n = clamp(Number(settle) > 1 ? Number(settle) : 240, 1, 20000);
+    for (let i = 0; i < n; i++) {
+      simCycle();
+      if (demo === 'bme' && i === n - 40) clickBit(2);
+    }
+    // ?frame=gc keeps stepping (max 1500 cycles) until a GC erase is mid-flash, for README screenshots
+    if (q.get('frame') === 'gc') {
+      for (let i = 0; i < 1500 && !(ftl.job && ftl.job.phase === 'erase' && ftl.job.timer === 9); i++) simCycle();
+    }
+    drawBg(); drawFg(1);
+  }
+  updateDom();
+  requestAnimationFrame(frame);
+}
+
+boot();
+})();
+</script>
+</body>
+</html>

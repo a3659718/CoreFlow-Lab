@@ -101,6 +101,24 @@
   }
   const val = (x) => (typeof x === 'function' ? x(S) : x);
 
+  /* ---------- i18n (js/i18n.js) ---------- */
+  const I18N = window.CoreFlowI18n || {
+    zh: false, tr: (en) => en, t: (k, f) => f, product: () => null, fault: () => null,
+    vizTitle: () => null, caption: () => null, extra: (k) => k,
+  };
+  const tr = I18N.tr;
+  const pText = (p, key) => { const z = I18N.product(p.id); return (z && z[key]) || p[key]; };
+  /** Fault texts in the active language (falls back to the English catalog). */
+  function fText(id) {
+    const f = FAULTS[id], z = I18N.fault(id);
+    if (!z) return { name: f.name, title: f.title, symptom: f.symptom, fixes: f.fixes.map((x) => ({ label: x.label, explain: x.explain })), osNote: f.osNote };
+    return {
+      name: z.name, title: z.title, symptom: z.symptom,
+      fixes: f.fixes.map((x, i) => ({ label: (z.fixes[i] || [])[0] || x.label, explain: (z.fixes[i] || [])[1] || x.explain })),
+      osNote: z.osNote || f.osNote,
+    };
+  }
+
   /** Canvas text helper. */
   function txt(g, s, x, y, color = C.text, size = 11, align = 'left', font = MONO, weight = '') {
     g.fillStyle = color;
@@ -1583,12 +1601,14 @@
     i2c: 'I2C / SMBus Timing', spi: 'SPI Timing', clock: 'Clock Tree', bus: 'Bus Transactions',
     pcie: 'PCIe DMA · NVMe Queues', rdma: 'RDMA · CPO Optical',
   };
-  const vizTitle = (kind) => (VIZ_REGISTRY[kind] && VIZ_REGISTRY[kind].title) || VIZ_TITLES[kind] || kind;
+  const vizTitle = (kind) => I18N.vizTitle(kind) || (VIZ_REGISTRY[kind] && VIZ_REGISTRY[kind].title) || VIZ_TITLES[kind] || kind;
 
   function vizCaption() {
     const v = S.viz;
     if (!v) return '';
     const win = S.os === 'windows';
+    const zhCap = I18N.caption(v.kind, v.mode, win);
+    if (zhCap) return zhCap;
     if (VIZ_REGISTRY[v.kind] && VIZ_REGISTRY[v.kind].caption) return VIZ_REGISTRY[v.kind].caption(win);
     switch (v.kind) {
       case 'i2c':
@@ -1694,7 +1714,7 @@
 
     for (const n of prod.nodes) {
       const w = n.w || 170, h = n.h || 58;
-      const g = svgEl('g', { class: 'node' }, gNodes);
+      const g = svgEl('g', { class: 'node', 'data-tip': `node.${prod.id}.${n.id}` }, gNodes);
       svgEl('rect', { class: 'box', x: n.x, y: n.y, width: w, height: h, rx: 8 }, g);
       const title = svgEl('text', { class: 'title', x: n.x + 10, y: n.y + 20 }, g);
       const sub = svgEl('text', { class: 'sub', x: n.x + 10, y: n.y + 37 }, g);
@@ -1730,7 +1750,7 @@
 
     for (const L of prod.links) {
       const d = 'M' + L.pts.map((p) => p.join(',')).join(' L');
-      const g = svgEl('g', { class: 'link', tabindex: '0', role: 'button' }, gLinks);
+      const g = svgEl('g', { class: 'link', tabindex: '0', role: 'button', 'data-tip': `link.${prod.id}.${L.id}` }, gLinks);
       const wire = svgEl('path', { d, class: 'wire', stroke: L.color }, g);
       svgEl('path', { d, class: 'hit' }, g);
       const entry = { def: L, g, wire, len: 1, acc: Math.random(), stalledCount: 0, active: true, faulted: false };
@@ -1744,7 +1764,7 @@
       const e = linkEls[id];
       e.len = e.wire.getTotalLength() || 1;
       const mid = e.wire.getPointAtLength(e.len * (e.def.tagAt ?? 0.5));
-      const tag = svgEl('g', { class: 'tag' }, gTags);
+      const tag = svgEl('g', { class: 'tag', 'data-tip': `link.${prod.id}.${id}` }, gTags);
       tag.style.color = e.def.color;
       const rect = svgEl('rect', { rx: 4, height: 17 }, tag);
       const text = svgEl('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', x: mid.x, y: mid.y }, tag);
@@ -1832,16 +1852,17 @@
       const b = htmlEl('button', { type: 'button', class: 'tier-btn', title: `${p.tier} ${p.name} · ${p.chip}`, 'aria-pressed': String(S.productId === p.id), onclick: () => { if (S.productId !== p.id) selectProduct(p.id); } });
       b.append(htmlEl('span', { class: 'lv' }, p.tier));
       const t = htmlEl('span');
-      t.append(document.createTextNode(p.short || p.name), htmlEl('small', null, p.chip));
+      t.append(document.createTextNode(pText(p, 'short') || pText(p, 'name')), htmlEl('small', null, pText(p, 'chip')));
+      b.dataset.tip = `tier.${p.id}`;
       b.append(t);
       nav.append(b);
     }
   }
 
   const FIELDS = [
-    { key: 'clockMHz', label: 'Clock Frequency', unit: 'MHz' },
-    { key: 'packetRateKHz', label: 'Packet Rate', unit: 'kHz' },
-    { key: 'queueDepth', label: 'Queue Depth', unit: 'entries' },
+    { key: 'clockMHz', label: tr('Clock Frequency', '時脈頻率'), unit: 'MHz' },
+    { key: 'packetRateKHz', label: tr('Packet Rate', '封包速率'), unit: 'kHz' },
+    { key: 'queueDepth', label: tr('Queue Depth', '佇列深度'), unit: tr('entries', '筆') },
   ];
 
   function renderParamForm() {
@@ -1851,7 +1872,7 @@
     for (const f of FIELDS) {
       const [lo, hi] = prod.limits[f.key];
       const wrap = htmlEl('div', { class: 'field', id: 'field-' + f.key });
-      const lab = htmlEl('label', { for: 'in-' + f.key });
+      const lab = htmlEl('label', { for: 'in-' + f.key, 'data-tip': `param.${f.key}` });
       lab.append(document.createTextNode(f.label + ' '), htmlEl('span', { class: 'unit' }, `(${f.unit})`));
       const iw = htmlEl('div', { class: 'input-wrap' });
       const input = htmlEl('input', {
@@ -1866,14 +1887,15 @@
       form.append(wrap);
     }
     const actions = htmlEl('div', { class: 'form-actions' });
-    actions.append(htmlEl('button', { type: 'button', class: 'btn', onclick: () => { setParams(PRODUCTS[S.productId].defaults(S)); log('Parameters restored to product defaults', 'dim'); } }, 'Restore defaults'));
+    actions.append(htmlEl('button', { type: 'button', class: 'btn', onclick: () => { setParams(PRODUCTS[S.productId].defaults(S)); log(tr('Parameters restored to product defaults', '參數已恢復為此層級的預設值'), 'dim'); } }, tr('Restore defaults', '恢復預設值')));
     form.append(actions);
     form.onsubmit = (e) => e.preventDefault();
     renderHints();
   }
 
   function renderHints() {
-    const h = PRODUCTS[S.productId].hints(S.params, S);
+    const z = I18N.product(S.productId);
+    const h = z && z.hints ? z.hints(S.params, S, calc, { fmtSI, fmtRate }) : PRODUCTS[S.productId].hints(S.params, S);
     for (const f of FIELDS) {
       const el = $('#hint-' + f.key);
       if (el) el.textContent = h[f.key];
@@ -1925,7 +1947,7 @@
       if (announce) flashField(k);
     }
     syncParamInputs();
-    if (announce) log(`Parameters → clock ${S.params.clockMHz} MHz · rate ${S.params.packetRateKHz} kHz · QD ${S.params.queueDepth}`, 'dim');
+    if (announce) log(`${tr('Parameters', '參數')} → clock ${S.params.clockMHz} MHz · rate ${S.params.packetRateKHz} kHz · QD ${S.params.queueDepth}`, 'dim');
     updateDiagramState();
   }
 
@@ -1933,9 +1955,12 @@
   function renderMetricsSkeleton() {
     const box = $('#metrics');
     box.replaceChildren();
-    const names = { thr: 'Throughput', lat: 'Latency avg / p99', irq: 'Interrupt rate', cpu: 'CPU load', queue: 'Queue occupancy', drops: 'Backpressure' };
+    const names = {
+      thr: tr('Throughput', '吞吐量'), lat: tr('Latency avg / p99', '延遲 平均 / p99'), irq: tr('Interrupt rate', '中斷率'),
+      cpu: tr('CPU load', 'CPU 負載'), queue: tr('Queue occupancy', '佇列佔用'), drops: tr('Backpressure', '背壓 / 丟棄'),
+    };
     for (const k of TILE_KEYS) {
-      const t = htmlEl('div', { class: 'tile', id: 'tile-' + k });
+      const t = htmlEl('div', { class: 'tile', id: 'tile-' + k, 'data-tip': `metric.${k}` });
       t.append(htmlEl('div', { class: 'k' }, names[k]), htmlEl('div', { class: 'v' }, '—'), htmlEl('div', { class: 's' }, ''));
       if (k === 'cpu' || k === 'queue') { const bar = htmlEl('div', { class: 'bar' }); bar.append(htmlEl('i')); t.append(bar); }
       box.append(t);
@@ -1959,26 +1984,26 @@
     const m = S.metrics;
     if (!m) return;
     const pid = S.productId;
-    if (pid === 'ai') setTile('thr', fmtRate(m.served * m.bytesPerOp), `${fmtSI(m.served)} msgs/s of ${fmtSI(m.offered)}`, m.served < m.offered * 0.98 ? 'warn' : '');
-    else setTile('thr', `${fmtSI(m.served)} ${m.unit}`, fmtRate(m.served * m.bytesPerOp) + ` · offered ${fmtSI(m.offered)}`, m.served < m.offered * 0.98 ? 'warn' : '');
-    setTile('lat', `${fmtUs(m.lat)}`, `p99 ≈ ${fmtUs(m.p99)} · base ${fmtUs(m.baseLatUs)}`, !isFinite(m.lat) ? 'bad' : m.lat > m.baseLatUs * 5 ? 'warn' : '');
-    setTile('irq', `${fmtSI(m.irq)}/s`, pid === 'ai' ? 'RDMA CQs are polled' : S.completionMode === 'poll' && pid === 'ssd' ? 'completions polled' : 'IRQs per second', m.irq > 1.5e6 || ((pid === 'mcu' || pid === 'touch') && m.irq > 2e5) ? 'bad' : '');
+    if (pid === 'ai') setTile('thr', fmtRate(m.served * m.bytesPerOp), `${fmtSI(m.served)} msgs/s ${tr('of', '/ 需求')} ${fmtSI(m.offered)}`, m.served < m.offered * 0.98 ? 'warn' : '');
+    else setTile('thr', `${fmtSI(m.served)} ${m.unit}`, fmtRate(m.served * m.bytesPerOp) + ` · ${tr('offered', '需求')} ${fmtSI(m.offered)}`, m.served < m.offered * 0.98 ? 'warn' : '');
+    setTile('lat', `${fmtUs(m.lat)}`, `p99 ≈ ${fmtUs(m.p99)} · ${tr('base', '基礎')} ${fmtUs(m.baseLatUs)}`, !isFinite(m.lat) ? 'bad' : m.lat > m.baseLatUs * 5 ? 'warn' : '');
+    setTile('irq', `${fmtSI(m.irq)}/s`, pid === 'ai' ? tr('RDMA CQs are polled', 'RDMA CQ 以輪詢處理') : S.completionMode === 'poll' && pid === 'ssd' ? tr('completions polled', '完成以輪詢處理') : tr('IRQs per second', '每秒中斷數'), m.irq > 1.5e6 || ((pid === 'mcu' || pid === 'touch') && m.irq > 2e5) ? 'bad' : '');
     const cpuCol = m.cpu > 90 ? C.red : m.cpu > 70 ? C.amber : C.green;
     setTile('cpu', `${m.cpu.toFixed(0)}%${m.livelock ? ' LIVELOCK' : ''}`, PRODUCTS[pid].ioCores || '', m.cpu > 90 ? 'bad' : m.cpu > 70 ? 'warn' : '', m.cpu, cpuCol);
     const qd = S.params.queueDepth;
     const qp = (m.qOcc / qd) * 100;
-    setTile('queue', `${m.qOcc.toFixed(1)} / ${qd}`, `ρ = ${isFinite(m.rho) ? m.rho.toFixed(2) : '∞'} (offered / capacity)`, qp > 95 ? 'bad' : qp > 70 ? 'warn' : '', qp, qp > 95 ? C.red : qp > 70 ? C.amber : C.cyan);
-    setTile('drops', m.drops > 0 ? `${fmtSI(m.drops)} ${m.unit === 'msgs/s' ? 'msgs' : 'ops'}/s` : 'none', `capacity ${fmtSI(m.cap)} ${m.unit}`, m.drops > 0 ? 'bad' : '');
+    setTile('queue', `${m.qOcc.toFixed(1)} / ${qd}`, `ρ = ${isFinite(m.rho) ? m.rho.toFixed(2) : '∞'} ${tr('(offered / capacity)', '（需求 / 容量）')}`, qp > 95 ? 'bad' : qp > 70 ? 'warn' : '', qp, qp > 95 ? C.red : qp > 70 ? C.amber : C.cyan);
+    setTile('drops', m.drops > 0 ? `${fmtSI(m.drops)} ${m.unit === 'msgs/s' ? 'msgs' : 'ops'}/s` : tr('none', '無'), `${tr('capacity', '容量')} ${fmtSI(m.cap)} ${m.unit}`, m.drops > 0 ? 'bad' : '');
 
     const dl = $('#extras');
     dl.replaceChildren();
-    for (const [k, v, c] of m.extras) dl.append(htmlEl('dt', null, k), htmlEl('dd', { class: c || '' }, v));
+    for (const [k, v, c] of m.extras) dl.append(htmlEl('dt', null, I18N.extra(k)), htmlEl('dd', { class: c || '' }, v));
 
     const chip = $('#healthChip');
     const active = Object.keys(S.faultStatus).filter((id) => S.faultStatus[id] === 'active');
-    if (active.length) { chip.className = 'chip bad'; chip.textContent = 'FAULT: ' + active.map((id) => FAULTS[id].name).join(' + '); }
-    else if (m.livelock || m.rho > 1 || m.cpu > 90) { chip.className = 'chip warn'; chip.textContent = 'SATURATED'; }
-    else { chip.className = 'chip ok'; chip.textContent = 'NOMINAL'; }
+    if (active.length) { chip.className = 'chip bad'; chip.textContent = tr('FAULT: ', '故障：') + active.map((id) => fText(id).name).join(' + '); }
+    else if (m.livelock || m.rho > 1 || m.cpu > 90) { chip.className = 'chip warn'; chip.textContent = tr('SATURATED', '飽和'); }
+    else { chip.className = 'chip ok'; chip.textContent = tr('NOMINAL', '正常'); }
   }
 
   function renderOsStack() {
@@ -1995,7 +2020,7 @@
     const stormish = !!stormFault;
     for (const l of stack) {
       const hot = l.ifaces.includes('*') || l.ifaces.includes(S.ifaceId);
-      const li = htmlEl('li', { class: (hot ? 'hot' : '') + (stormish && l.ring === 'irq' ? ' storm' : '') });
+      const li = htmlEl('li', { class: (hot ? 'hot' : '') + (stormish && l.ring === 'irq' ? ' storm' : ''), 'data-tip': `ring.${l.ring}` });
       const right = htmlEl('div');
       right.append(htmlEl('b', null, l.name), htmlEl('small', null, l.detail));
       li.append(htmlEl('span', { class: 'ring ' + l.ring }, l.ring === 'irq' ? 'IRQ' : l.ring), right);
@@ -2006,19 +2031,20 @@
     ip.replaceChildren();
     const polled = (S.productId === 'ssd' && S.completionMode !== 'msix') || (S.productId === 'ai' && ['p2p', 'swnic', 'serdes', 'optical', 'bounce', 'cpucopy', 'swgpu'].includes(S.ifaceId));
     const steps = win
-      ? ['Device MSI / GPIO INT', 'ISR @ DIRQL (ack, queue DPC)', 'DPC @ DISPATCH_LEVEL', 'work item @ PASSIVE']
-      : ['Device MSI / GPIO INT', 'top-half (hardirq)', 'bottom-half: softirq / NAPI / threaded IRQ', 'process ctx / workqueue'];
-    steps.forEach((s, i) => {
+      ? [['Device MSI / GPIO INT', 'irq.dev'], ['ISR @ DIRQL (ack, queue DPC)', 'irq.isr'], ['DPC @ DISPATCH_LEVEL', 'irq.dpc'], ['work item @ PASSIVE', 'irq.passive']]
+      : [['Device MSI / GPIO INT', 'irq.dev'], ['top-half (hardirq)', 'irq.top'], ['bottom-half: softirq / NAPI / threaded IRQ', 'irq.bottom'], ['process ctx / workqueue', 'irq.process']];
+    steps.forEach(([s, tip], i) => {
       if (i) ip.append(htmlEl('span', { class: 'arrow' }, '→'));
-      ip.append(htmlEl('span', { class: 'step' }, s));
+      ip.append(htmlEl('span', { class: 'step', 'data-tip': tip }, s));
     });
     ip.className = 'irq-path' + (stormish ? ' storm' : polled ? ' polled' : '');
 
     let note = '';
-    if (stormFault && FAULTS[stormFault].osNote) note = FAULTS[stormFault].osNote[S.os];
-    else if (S.productId === 'ssd' && S.completionMode === 'poll') note = win ? 'Polling mode: Storport has no app-level CQ busy-poll; shown for comparison (one core spins).' : 'Polling: io_uring IOPOLL spins on the CQ phase bit (blk_mq_poll), zero MSI-X, one core at 100%.';
-    else if (S.productId === 'ssd' && S.completionMode === 'hybrid') note = win ? 'Hybrid polling has no direct Storport knob; the Windows equivalent is NVMe interrupt coalescing (Set Features 08h).' : 'Hybrid polling: IORING_SETUP_HYBRID_IOPOLL sleeps ≈ ½ the mean latency, then polls.';
-    else if (polled) note = win ? 'RDMA data path: CQ polled through NetworkDirect, no per-packet interrupt.' : 'RDMA data path: ibv_poll_cq from user space: kernel bypass, zero IRQ.';
+    const stormNote = stormFault ? fText(stormFault).osNote : null;
+    if (stormNote) note = stormNote[S.os];
+    else if (S.productId === 'ssd' && S.completionMode === 'poll') note = win ? tr('Polling mode: Storport has no app-level CQ busy-poll; shown for comparison (one core spins).', '輪詢模式：Storport 沒有應用層的 CQ busy-poll，這裡僅作比較（一顆核心空轉）。') : tr('Polling: io_uring IOPOLL spins on the CQ phase bit (blk_mq_poll), zero MSI-X, one core at 100%.', '輪詢：io_uring IOPOLL 在 CQ phase bit 上空轉（blk_mq_poll），零 MSI-X，一顆核心 100%。');
+    else if (S.productId === 'ssd' && S.completionMode === 'hybrid') note = win ? tr('Hybrid polling has no direct Storport knob; the Windows equivalent is NVMe interrupt coalescing (Set Features 08h).', 'Storport 沒有 hybrid polling 選項；Windows 的對應做法是 NVMe interrupt coalescing（Set Features 08h）。') : tr('Hybrid polling: IORING_SETUP_HYBRID_IOPOLL sleeps ≈ ½ the mean latency, then polls.', 'Hybrid polling：IORING_SETUP_HYBRID_IOPOLL 先睡約平均延遲的一半再輪詢。');
+    else if (polled) note = win ? tr('RDMA data path: CQ polled through NetworkDirect, no per-packet interrupt.', 'RDMA 資料路徑：透過 NetworkDirect 輪詢 CQ，不會每個封包都中斷。') : tr('RDMA data path: ibv_poll_cq from user space: kernel bypass, zero IRQ.', 'RDMA 資料路徑：使用者空間 ibv_poll_cq，繞過核心、零中斷。');
     $('#modeNote').textContent = note;
 
     const sn = SNIPPETS[S.productId][S.os];
@@ -2139,20 +2165,22 @@
     box.replaceChildren();
     for (const id of PRODUCTS[S.productId].faults) {
       const f = FAULTS[id];
+      const ft = fText(id);
       const available = !f.media || f.media === S.media;
       const status = S.faultStatus[id] || 'idle';
       const card = htmlEl('article', { class: `fault-card status-${available ? status : 'na'}` });
       const head = htmlEl('header');
-      head.append(htmlEl('h3', null, f.name), htmlEl('span', { class: 'badge' }, !available ? 'N/A (other media)' : status === 'active' ? 'ACTIVE' : status === 'resolved' ? 'RESOLVED' : 'READY'));
-      card.append(head, htmlEl('p', null, f.symptom));
-      card.append(htmlEl('button', { type: 'button', class: 'btn btn-inject', disabled: !available || status === 'active', onclick: () => injectFault(id) }, '⚡ ' + f.title));
+      const badge = !available ? 'N/A' : status === 'active' ? tr('ACTIVE', '發生中') : status === 'resolved' ? tr('RESOLVED', '已修復') : tr('READY', '待命');
+      head.append(htmlEl('h3', null, ft.name), htmlEl('span', { class: 'badge' }, badge));
+      card.append(head, htmlEl('p', null, ft.symptom));
+      card.append(htmlEl('button', { type: 'button', class: 'btn btn-inject', disabled: !available || status === 'active', onclick: () => injectFault(id) }, '⚡ ' + ft.title));
       const fixes = htmlEl('div', { class: 'fixes' });
-      fixes.append(htmlEl('span', { class: 'fixes-label' }, 'Candidate fixes'));
-      f.fixes.forEach((fx) => fixes.append(htmlEl('button', { type: 'button', class: 'btn', disabled: status !== 'active', onclick: () => applyFix(id, fx) }, fx.label)));
+      fixes.append(htmlEl('span', { class: 'fixes-label' }, tr('Candidate fixes', '候選修法')));
+      f.fixes.forEach((fx, i) => fixes.append(htmlEl('button', { type: 'button', class: 'btn', disabled: status !== 'active', onclick: () => applyFix(id, i) }, ft.fixes[i].label)));
       card.append(fixes);
       if (status === 'resolved') {
-        const good = f.fixes.find((x) => x.correct);
-        card.append(htmlEl('p', { class: 'resolution' }, '✔ ' + good.explain));
+        const gi = f.fixes.findIndex((x) => x.correct);
+        card.append(htmlEl('p', { class: 'resolution' }, '✔ ' + ft.fixes[gi].explain));
       }
       box.append(card);
     }
@@ -2160,9 +2188,10 @@
 
   function injectFault(id) {
     const f = FAULTS[id];
+    const ft = fText(id);
     f.inject(S);
     S.faultStatus[id] = 'active';
-    log(`⚡ ${f.name}: ${f.symptom}`, 'bad');
+    log(`⚡ ${ft.name}: ${ft.symptom}`, 'bad');
     if (f.focus && S.ifaceId !== f.focus) selectIface(f.focus);
     else if (S.viz && S.viz.onStateChange) S.viz.onStateChange();
     renderFaults();
@@ -2173,10 +2202,12 @@
     renderMetrics();
   }
 
-  function applyFix(id, fx) {
+  function applyFix(id, idx) {
     if (S.faultStatus[id] !== 'active') return;
+    const fx = FAULTS[id].fixes[idx];
+    const ftx = fText(id).fixes[idx];
     if (fx.apply) fx.apply(S);
-    log(`${fx.correct ? '🛠' : '✗'} ${fx.label}: ${fx.explain}`, fx.correct ? 'fix' : 'warn');
+    log(`${fx.correct ? '🛠' : '✗'} ${ftx.label}: ${ftx.explain}`, fx.correct ? 'fix' : 'warn');
     renderVizControls();
     checkFaults();
     updateDiagramState();
@@ -2191,7 +2222,7 @@
       if (FAULTS[id].resolved(S)) {
         S.faultStatus[id] = 'resolved';
         changed = true;
-        log(`✔ ${FAULTS[id].name} resolved: system recovered`, 'ok');
+        log(`✔ ${fText(id).name} ${tr('resolved: system recovered', '已修復：系統恢復正常')}`, 'ok');
       }
     }
     if (changed) {
@@ -2231,7 +2262,7 @@
     renderVizControls();
     updateDiagramState();
     renderOsStack();
-    if (!quiet) log(`Zoom → ${val(link.label)} (${vizTitle(vizCfg(link).kind)})`, 'dim');
+    if (!quiet) log(`${tr('Zoom', '放大')} → ${val(link.label)} (${vizTitle(vizCfg(link).kind)})`, 'dim');
     emit('iface', id);
   }
 
@@ -2240,7 +2271,7 @@
     resetDeviceState();
     S.params = PRODUCTS[id].defaults(S);
     renderTierSelector();
-    $('#productName').textContent = `${PRODUCTS[id].tier} ${PRODUCTS[id].name}`;
+    $('#productName').textContent = `${PRODUCTS[id].tier} ${pText(PRODUCTS[id], 'name')}`;
     renderParamForm();
     renderMetricsSkeleton();
     renderDiagram();
@@ -2248,7 +2279,7 @@
     selectIface(PRODUCTS[id].defaultIface, true);
     S.metrics = computeMetrics();
     renderMetrics();
-    log(`Product → ${PRODUCTS[id].tier} ${PRODUCTS[id].name} (${PRODUCTS[id].chip})`, 'info');
+    log(`${tr('Product', '產品層級')} → ${PRODUCTS[id].tier} ${pText(PRODUCTS[id], 'name')} (${pText(PRODUCTS[id], 'chip')})`, 'info');
     emit('product', id);
   }
 
@@ -2289,7 +2320,7 @@
   function ready(fn) { if (booted) fn(); else readyQueue.push(fn); }
 
   window.CoreFlow = {
-    version: '1.2.0',
+    version: '1.3.0',
     S, PRODUCTS, FAULTS, NAND, HDD, C, calc, CATALOG,
     util: { clamp, rand, randInt, fmtSI, fmtRate, fmtUs, hex, txt, roundRect, wrapLines, htmlEl, svgEl, gauss, smooth, erfc, MONO, SANS, TAU },
     viz: { WaveViz, BusViz, i2cOps, drawHdd, drawNand },
@@ -2371,7 +2402,7 @@
     $('#osSwitch').addEventListener('click', () => setOs(S.os === 'windows' ? 'linux' : 'windows'));
     $('#vizPause').addEventListener('click', (e) => {
       S.vizPaused = !S.vizPaused;
-      e.currentTarget.textContent = S.vizPaused ? 'Resume' : 'Pause';
+      e.currentTarget.textContent = S.vizPaused ? tr('Resume', '繼續') : tr('Pause', '暫停');
       e.currentTarget.setAttribute('aria-pressed', String(S.vizPaused));
     });
     $('#resetLab').addEventListener('click', () => { log('Lab reset', 'dim'); selectProduct(S.productId); });
@@ -2412,7 +2443,7 @@
         if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 76);
       }, 400);
     }
-    log('CoreFlow Lab ready: pick a tier, click an interface, then break something in the Fault Lab.', 'ok');
+    log(tr('CoreFlow Lab ready: pick a tier, click an interface, then break something in the Fault Lab.', 'CoreFlow Lab 就緒：選一個層級、點一條介面，然後到故障實驗室把東西弄壞。'), 'ok');
     booted = true;
     readyQueue.splice(0).forEach((fn) => { try { fn(); } catch (err) { console.error('[CoreFlow] module init failed', err); } });
     requestAnimationFrame((t) => { last = t; requestAnimationFrame(frame); });
