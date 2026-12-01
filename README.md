@@ -329,7 +329,6 @@ CoreFlow-Lab/
 ├── index.html
 ├── slice/index.html            v0.1 單檔垂直切片（NVMe / PCIe DMA 模擬器）
 ├── .htaccess                   Apache：Gzip、快取、安全標頭
-├── .github/workflows/pages.yml GitHub Pages 自動部署
 ├── assets/
 │   ├── app.css
 │   └── app.js                  核心：狀態、模擬、通用模型、內建視覺化、方塊圖、模組橋接
@@ -353,7 +352,7 @@ CoreFlow-Lab/
 ## 部署
 
 ### GitHub Pages（已設定）
-`.github/workflows/pages.yml` 會在每次 push 到 `main` 時自動部署。Repo 的 **Settings → Pages → Source** 需為 **GitHub Actions**。
+Repo 的 **Settings → Pages → Source** 設為 **Deploy from a branch（main / root）**，每次 push 到 `main` 後 GitHub 會自動重新部署（約 1 分鐘）。
 
 ### Apache HTTP Server
 複製整個資料夾到 DocumentRoot，並允許 `AllowOverride FileInfo Indexes Options`（或 `All`）。`.htaccess` 包含：
