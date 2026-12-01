@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CoreFlow Lab</title>
+  <meta name="description" content="CoreFlow: SoC, Interface &amp; OS Architecture Lab - interactive simulator for MCU, storage and AI-cluster interfaces, OS driver stacks and fault injection.">
+  <meta name="theme-color" content="#070b16">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1527'/%3E%3Cpath d='M6 16h6l3-7 4 14 3-7h4' fill='none' stroke='%2322d3ee' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/app.css?v=1.1.0">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="#0e1527" stroke="#1f2a44"/>
+        <path d="M6 16h6l3-7 4 14 3-7h4" fill="none" stroke="#22d3ee" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <h1>CoreFlow</h1>
+        <span>SoC, Interface &amp; OS Architecture Lab</span>
+      </div>
+    </div>
+
+    <nav class="tiers" id="tierSelector" aria-label="Product tier selector"></nav>
+
+    <div class="top-right">
+      <button id="laToggleTop" type="button" class="btn ghost" aria-controls="laDrawer">Logic Analyzer</button>
+      <button id="challengeBtn" type="button" class="btn challenge-btn" aria-controls="challengeHud">Challenge Mode</button>
+      <span id="healthChip" class="chip ok" role="status" aria-live="polite">NOMINAL</span>
+      <div class="os-toggle">
+        <span class="os-label" id="osLabelWin">Windows</span>
+        <button id="osSwitch" type="button" role="switch" aria-checked="false" aria-label="Operating system: Windows or Linux"><span class="knob"></span></button>
+        <span class="os-label" id="osLabelLinux">Linux</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <!-- Row 1: block diagram + parameters/metrics -->
+    <section class="panel diagram-panel" aria-labelledby="diagramTitle">
+      <div class="panel-head">
+        <h2 id="diagramTitle">System Block Diagram · <span id="productName"></span></h2>
+        <span class="hint">Click any bus / interface line to zoom into its protocol &amp; timing</span>
+      </div>
+      <svg id="diagram" viewBox="0 0 960 400" role="group" aria-label="System block diagram"></svg>
+      <div class="legend">
+        <span><i class="lg-dot"></i>data packet</span>
+        <span><i class="lg-line sel"></i>selected interface</span>
+        <span><i class="lg-line bad"></i>faulted / stalled</span>
+        <span><i class="lg-line dim"></i>inactive path</span>
+      </div>
+    </section>
+
+    <section class="panel control-panel" aria-labelledby="paramTitle">
+      <div class="panel-head"><h2 id="paramTitle">Parameters</h2></div>
+      <form id="paramForm" novalidate></form>
+      <div class="panel-head metrics-head"><h2>Live Metrics</h2><span class="hint">first-order queueing model</span></div>
+      <div id="metrics" class="metrics"></div>
+      <dl id="extras" class="extras"></dl>
+    </section>
+
+    <!-- Row 2: protocol visualizer + OS stack -->
+    <section class="panel viz-panel" aria-labelledby="vizTitle">
+      <div class="panel-head">
+        <h2 id="vizTitle">Protocol &amp; Timing Visualizer</h2>
+        <div class="viz-tools">
+          <div id="vizControls" class="viz-controls"></div>
+          <button id="vizPause" type="button" class="btn ghost" aria-pressed="false">Pause</button>
+        </div>
+      </div>
+      <div class="canvas-wrap"><canvas id="vizCanvas" aria-label="Protocol and timing visualizer"></canvas></div>
+      <p id="vizCaption" class="caption"></p>
+    </section>
+
+    <section class="panel os-panel" aria-labelledby="osTitle">
+      <div class="panel-head">
+        <h2 id="osTitle">OS Driver Stack · <span id="osName"></span></h2>
+        <span class="hint">highlighted = path used by selected interface</span>
+      </div>
+      <div id="irqPath" class="irq-path"></div>
+      <p id="modeNote" class="mode-note"></p>
+      <ol id="osStack" class="os-stack"></ol>
+      <details class="snippet" open>
+        <summary id="snippetTitle">Code</summary>
+        <pre id="osSnippet"></pre>
+      </details>
+    </section>
+
+    <!-- Row 3: fault lab + event log -->
+    <section class="panel fault-panel" id="faultPanel" aria-labelledby="faultTitle">
+      <div class="panel-head">
+        <h2 id="faultTitle">Interview Fault-Injection Lab</h2>
+        <div class="fault-head-tools">
+          <span class="hint">Inject a fault, watch it break, then pick the right fix (not every fix is right)</span>
+          <button id="resetLab" type="button" class="btn ghost">Reset Lab</button>
+        </div>
+      </div>
+      <div id="faultCards" class="fault-cards"></div>
+    </section>
+
+    <section class="panel log-panel" id="logPanel" aria-labelledby="logTitle">
+      <div class="panel-head"><h2 id="logTitle">Event Log</h2><button id="clearLog" type="button" class="btn ghost">Clear</button></div>
+      <ol id="eventLog" class="event-log" aria-live="polite"></ol>
+    </section>
+
+    <!-- Row 4: cache coherency + thermal / DVFS (js/coherencyThermal.js) -->
+    <section class="panel coherency-panel" id="coherencyPanel" aria-label="Memory coherency lab"></section>
+    <section class="panel dvfs-panel" id="dvfsPanel" aria-label="Thermal and DVFS engine"></section>
+
+    <!-- Row 5: custom architecture sandbox (js/sandbox.js) -->
+    <section class="panel sandbox-panel span-all" id="sandboxPanel" aria-label="Custom architecture sandbox"></section>
+  </main>
+
+  <!-- Overlays (rendered by modules) -->
+  <aside id="challengeHud" class="challenge-hud" hidden aria-label="Whiteboard interview challenge"></aside>
+  <aside id="laDrawer" class="la-drawer" aria-label="Virtual logic analyzer"></aside>
+
+  <footer class="footer">
+    CoreFlow Lab · numbers are first-order teaching models, not datasheet values · static build, no external dependencies
+  </footer>
+
+  <noscript><p class="noscript">CoreFlow Lab needs JavaScript enabled to run the simulation.</p></noscript>
+  <script src="assets/app.js?v=1.1.0" defer></script>
+  <script src="js/logicAnalyzer.js?v=1.1.0" defer></script>
+  <script src="js/coherencyThermal.js?v=1.1.0" defer></script>
+  <script src="js/challengeMode.js?v=1.1.0" defer></script>
+  <script src="js/sandbox.js?v=1.1.0" defer></script>
+</body>
+</html>

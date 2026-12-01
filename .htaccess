@@ -1,0 +1,58 @@
+# ---------------------------------------------------------------
+# CoreFlow Lab - Apache 2.4 static hosting rules
+# Requires: mod_deflate, mod_expires, mod_headers (all optional-guarded)
+# Requires AllowOverride FileInfo Indexes Options (or All) for this dir.
+# ---------------------------------------------------------------
+
+Options -Indexes
+DirectoryIndex index.html
+AddDefaultCharset UTF-8
+
+<IfModule mod_mime.c>
+  AddType text/javascript              .js .mjs
+  AddType text/css                     .css
+  AddType image/svg+xml                .svg
+  AddType application/manifest+json    .webmanifest
+  AddCharset UTF-8 .html .css .js .svg .json
+</IfModule>
+
+# ---------- Gzip compression ----------
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css \
+                                text/javascript application/javascript \
+                                application/json image/svg+xml \
+                                application/manifest+json
+  # Already-compressed formats: never re-compress
+  SetEnvIfNoCase Request_URI "\.(?:gif|jpe?g|png|webp|avif|woff2?|zip|gz|br)$" no-gzip dont-vary
+</IfModule>
+
+# ---------- Caching ----------
+# index.html always revalidates; versioned assets (?v=x.y.z) cache for a year.
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresDefault                         "access plus 1 hour"
+  ExpiresByType text/html                "access plus 0 seconds"
+  ExpiresByType text/css                 "access plus 1 year"
+  ExpiresByType text/javascript          "access plus 1 year"
+  ExpiresByType application/javascript   "access plus 1 year"
+  ExpiresByType image/svg+xml            "access plus 1 month"
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "\.(css|js)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+
+  # Security headers (the app uses no inline scripts/styles and no CDNs)
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+</IfModule>
+
+FileETag MTime Size
+
+# Bump ?v= in index.html on every deploy, or browsers keep the cached JS/CSS.
