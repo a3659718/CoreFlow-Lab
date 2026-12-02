@@ -175,7 +175,7 @@
       text(s, cx, y + 23, `${T(name)}  ·  ${lat}  ·  ${size}`, { anchor: 'middle', fs: 12, fill: '#e6edf8', fw: 700 });
     });
     arrow(s, 40, 300, 40, 20, 'cyan', { label: L('faster · smaller · costlier per bit', '更快 · 更小 · 每 bit 更貴'), dx: 14, anchor: 'start', dy: 0, fs: 10 });
-    note(s, W, H, L('each level down: ~10× slower, ~10–100× larger', '每往下一層：約慢 10 倍、大 10–100 倍'));
+    note(s, W, H, L('each level down is slower and larger: ~3–10× inside the chip, ~1000× from DRAM to NVMe, ~100× from NVMe to HDD', '每往下一層都更慢更大：晶片內約 3–10 倍，DRAM 到 NVMe 約 1000 倍，NVMe 到 HDD 約 100 倍'));
     return s;
   }
 

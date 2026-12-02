@@ -262,7 +262,11 @@
     sec(tr('What happens', '做了什麼'), s.does);
     sec(tr('Typical failure', '常見故障'), s.fail, 'warn');
     sec(tr('How to debug', '怎麼除錯'), s.debug);
-    sec(tr('Interview question', '面試題'), s.q, 'q');
+    if (CF.answers && CF.answers.get(s.q)) {
+      const d = htmlEl('div', { class: 'boot-sec q' });
+      d.append(htmlEl('span', { class: 'fixes-label' }, tr('Interview question · click for the answer', '面試題 · 點題目看解答')), CF.answers.qa(s.q));
+      cardEl.append(d);
+    } else sec(tr('Interview question', '面試題'), s.q, 'q');
     const f = B.blocked && i === B.idx && PLATFORMS[B.platform].faults.find((x) => x.id === B.fault);
     if (f) {
       const fx = htmlEl('button', { type: 'button', class: 'btn', onclick: () => {

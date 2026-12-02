@@ -2027,6 +2027,24 @@ void add4(float *d, const float *a, const float *b, int n)
 
   /* ---------------- UI ---------------- */
 
+  /** Follow-up questions, each with its reference answer folded underneath. */
+  function followBlock(c, open) {
+    if (!c.followups || !c.followups.length) return null;
+    const fq = htmlEl('div', { class: 'kb-follow' });
+    const head = htmlEl('div', { class: 'kb-follow-head' });
+    head.append(htmlEl('span', { class: 'fixes-label' }, tr('Follow-up questions · click for the answer', '延伸追問 · 點題目看解答')));
+    // ?qa=1 opens every answer (handy for links and screenshots)
+    const openAll = open || new URLSearchParams(location.search).get('qa') === '1';
+    const items = c.followups.map((f) => (CF.answers ? CF.answers.qa(f, openAll) : htmlEl('p', null, '❓ ' + T(f))));
+    if (CF.answers && items.length) {
+      const all = htmlEl('button', { type: 'button', class: 'btn ghost kb-qa-all' }, openAll ? tr('Hide all answers', '全部收合') : tr('Show all answers', '全部展開'));
+      all.addEventListener('click', () => { const on = items.some((d) => !d.open); items.forEach((d) => { d.open = on; }); all.textContent = on ? tr('Hide all answers', '全部收合') : tr('Show all answers', '全部展開'); });
+      head.append(all);
+    }
+    fq.append(head, ...items);
+    return fq;
+  }
+
   function tryIt(c) {
     const t = c.tryIt;
     if (!t) return;
@@ -2397,7 +2415,7 @@ void add4(float *d, const float *a, const float *b, int n)
   let root, layout, sideEl, listEl, readerEl, countEl, catSel, mockBox, progressEl;
 
   const matches = (c) => (filter === 'all' || c.cat === filter)
-    && (!search || JSON.stringify([c.title, c.points, c.followups, c.steps || [], c.table || []]).toLowerCase().includes(search))
+    && (!search || (JSON.stringify([c.title, c.points, c.followups, c.steps || [], c.table || []]) + (CF.answers ? (c.followups || []).map(CF.answers.text).join(' ') : '')).toLowerCase().includes(search))
     && (kind === 'all' || (kind === 'todo' && !mastered.has(keyOf(c))) || (kind === 'visual' && diagramOf(c)) || (kind === 'calc' && c.calc) || (kind === 'widget' && c.widget) || (kind === 'steps' && c.steps) || (kind === 'code' && c.code));
   const visible = () => CARDS.map((c, i) => i).filter((i) => matches(CARDS[i]));
   const badgesOf = (c) => [diagramOf(c) ? '🖼' : '', c.steps ? (c.cat === 'design' ? '🧩' : '🔎') : '', c.calc ? '🧮' : '', c.widget ? '▶' : '', c.code ? '⌨' : ''].join('');
@@ -2514,15 +2532,13 @@ void add4(float *d, const float *a, const float *b, int n)
       reveal.addEventListener('click', () => { answer.hidden = false; reveal.remove(); });
       q.append(reveal);
       answer.hidden = true;
+      const fq = followBlock(c, true);
+      if (fq) answer.append(fq);
       readerEl.append(q, answer);
     } else {
       readerEl.append(answer);
-      if (c.followups && c.followups.length) {
-        const fq = htmlEl('div', { class: 'kb-follow' });
-        fq.append(htmlEl('span', { class: 'fixes-label' }, tr('Follow-up questions', '延伸追問')));
-        c.followups.forEach((f) => fq.append(htmlEl('p', null, '❓ ' + T(f))));
-        readerEl.append(fq);
-      }
+      const fq = followBlock(c, false);
+      if (fq) readerEl.append(fq);
     }
     if (c.tryIt) readerEl.append(htmlEl('button', { type: 'button', class: 'btn kb-try', onclick: () => tryIt(c) }, c.tryIt.px ? tr('▶ Open in the product teardown', '▶ 在產品拆解中打開') : tr('▶ Try it in the simulator', '▶ 在模擬器裡試試看')));
     listEl.querySelectorAll('.kb-row').forEach((r) => r.setAttribute('aria-current', String(+r.dataset.i === i)));
@@ -2547,7 +2563,8 @@ void add4(float *d, const float *a, const float *b, int n)
     if (!ids.length) return;
     const i = ids[Math.floor(Math.random() * ids.length)];
     const c = CARDS[i];
-    const qs = [...(c.followups || []).map((f) => [f, null]), ...(c.steps || []).map(([q, a]) => [q, a])];
+    const ans = (f) => { const a = CF.answers && CF.answers.get(f); return a ? [a.en, a.zh] : null; };
+    const qs = [...(c.followups || []).map((f) => [f, ans(f)]), ...(c.steps || []).map(([q, a]) => [q, a])];
     const [q, a] = qs.length ? qs[Math.floor(Math.random() * qs.length)] : [c.title, null];
     mockBox.replaceChildren();
     mockBox.hidden = false;

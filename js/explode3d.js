@@ -9,6 +9,7 @@
  *   w, h   footprint; t = height
  *   z0     resting height when assembled
  *   lvl    how far it moves when exploded (× gap); dir = unit direction
+ * Pipe:   B('_', x, y, w, h, t, z0, lvl, tone, { pipe: true, slab? }) draws a non-clickable pipe / cable (slab: a dark plate)
  * Model: { gap, fit (layout width), max (scale cap), mob? (phone fit factor, default 1.3), note, boxes() }
  * ===================================================================== */
 (() => {
@@ -243,9 +244,63 @@
         // external audio receivers
         [[-60, -108, -1], [-60, 108, 1], [160, -108, -1], [160, 108, 1]].forEach(([x, y, d]) => b.push(B('a_ear', x, y, 12, 12, 8, 48, 1.2, 'pink', { round: true, dir: [0, d, 0] })));
         return b; } },
+    cooling: { gap: 40, fit: 860, max: 0.85, note: L('Left: the rack (glass shell lifting off) with cold plates on every tray, the supply / return manifolds and the rear-door heat exchanger pulling back. Middle: the CDU (glass shell lifting) with N+1 pumps, plate heat exchanger, filter and sensors; CRAH in front. Right: facility water header, cooling tower with its fan lifting, chiller. Blue = cold, red = hot; a leak-detection cable runs along the floor.', '左邊：機櫃（玻璃外殼往上拉開），每層托盤都有水冷板，回液 / 供液分歧管與背門熱交換器往後拉。中間：CDU（玻璃外殼往上拉開），裡面有 N+1 泵浦、板式熱交換器、過濾器與感測器；前方是 CRAH。右邊：機房冷卻水集管、冷卻水塔（風扇往上拉開）、冰水主機。藍色是冷、紅色是熱；地上沿著一條漏液偵測線。'),
+      boxes: () => {
+        const P_ = (x, y, w, h, tone) => B('_', x, y, w, h, 6, 2, 0, tone, { pipe: true });
+        const b = [B('rack', -300, 0, 104, 120, 200, 0, 3.6, 'steel', { glass: true, label: L('rack', '機櫃') })];
+        // cold plates on 6 trays spread apart; manifolds and the rear door pull back
+        for (let k = 0; k < 6; k++) b.push(B('coldplate', -300, 6, 84, 92, 8, 14 + k * 30, 0.35 * k, 'blue', k === 5 ? { deco: 'fins', label: L('cold plates', '水冷板') } : { deco: 'fins' }));
+        b.push(
+          B('manifold', -340, -54, 12, 12, 190, 2, 1, 'red', { dir: [0, -1, 0] }),
+          B('manifold', -260, -54, 12, 12, 190, 2, 1, 'blue', { dir: [0, -1, 0] }),
+          B('rdhx', -300, -72, 112, 14, 190, 0, 2.2, 'blue', { dir: [0, -1, 0], deco: 'fins' }),
+          // CDU: glass shell lifts, internals rise a little
+          B('cdu', -80, 0, 170, 130, 130, 0, 3.6, 'blue', { glass: true, label: 'CDU' }),
+          B('pump', -130, -30, 50, 50, 40, 0, 0.8, 'cyan', { round: true, deco: 'platter' }),
+          B('hx', -50, -26, 70, 60, 80, 0, 0.8, 'violet', { label: 'HX', deco: 'lines' }),
+          B('filter', -130, 40, 44, 30, 30, 0, 0.8, 'gray'),
+          B('sensors', -50, 42, 60, 28, 14, 0, 0.8, 'gray', { label: L('sensors', '感測') }),
+          B('crah', -80, 170, 170, 50, 80, 0, 0, 'gray', { label: 'CRAH', deco: 'fins' }),
+          // facility side
+          B('facility', 130, 0, 60, 170, 60, 0, 0, 'gray', { label: 'FWS' }),
+          B('tower', 330, -70, 130, 120, 150, 0, 0, 'steel', { label: L('cooling tower', '冷卻水塔'), deco: 'fins' }),
+          B('tower', 330, -70, 86, 86, 10, 150, 1.8, 'gray', { round: true, deco: 'platter' }),
+          B('chiller', 330, 95, 120, 74, 56, 0, 0, 'cyan', { label: L('chiller', '冰水主機') }),
+          B('leak', -190, 96, 330, 6, 3, 0, 0, 'red'),
+          B('leak', -362, 0, 6, 190, 3, 0, 0, 'red'),
+          // pipes: rack <-> CDU (secondary loop), CDU <-> facility, facility <-> tower / chiller
+          P_(-205, -34, 110, 8, 'red'), P_(-205, 34, 110, 8, 'blue'),
+          P_(52, -40, 104, 8, 'red'), P_(52, 40, 104, 8, 'blue'),
+          P_(215, -70, 100, 8, 'red'), P_(215, 50, 100, 8, 'blue'), P_(262, 76, 8, 60, 'blue'));
+        return b; } },
+    power: { gap: 40, fit: 900, max: 0.85, note: L('Left → right: utility feed and transformer, UPS with its battery cabinet, overhead busway (PDU) feeding the rack. The rack: BBU at the bottom, compute trays, power shelf on top lifting off, 54 V busbar at the back pulling away. Right: one compute tray zoomed in: IBC (54 → 12 V), VRM phases around the GPU (12 → 0.8 V) and decoupling caps, each layer lifting.', '由左到右：市電引入與變壓器、UPS 與電池櫃、上方的母線槽（PDU）送電到機櫃。機櫃：最下面是 BBU，中間是運算托盤，最上面的電源架往上拉開，背面的 54 V 匯流排往後拉。右邊：放大一個運算托盤：IBC（54 → 12 V）、圍在 GPU 旁的 VRM 相位（12 → 0.8 V）與去耦電容，各層往上拉開。'),
+      boxes: () => {
+        const W = (x, y, w, h, z0 = 2, t = 6) => B('_', x, y, w, h, t, z0, 0, 'amber', { pipe: true });
+        const b = [
+          B('utility', -400, -60, 44, 44, 150, 0, 0, 'gray'),
+          B('xfmr', -400, 70, 90, 80, 70, 0, 0.8, 'gray', { label: L('transformer', '變壓器'), deco: 'fins' }),
+          B('ups', -250, 70, 90, 76, 90, 0, 0.8, 'amber', { label: 'UPS' }),
+          B('ups', -250, -50, 90, 60, 60, 0, 0.8, 'amber', { label: L('batteries', '電池'), deco: 'grid' }),
+          B('pdu', -85, -70, 344, 28, 14, 200, 1, 'amber', { label: L('busway', '母線槽') }),
+          // rack column
+          B('bbu', 80, 0, 110, 100, 30, 0, 0, 'green', { label: 'BBU' }),
+          B('powershelf', 80, 0, 110, 100, 30, 176, 2.6, 'amber', { label: L('power shelf', '電源架') }),
+          B('busbar', 80, -58, 100, 10, 200, 0, 1.4, 'amber', { dir: [0, -1, 0] }),
+          // one compute tray, zoomed in
+          B('ibc', 270, -60, 70, 44, 14, 8, 1, 'amber', { label: 'IBC' }),
+          B('gpu', 310, 30, 90, 90, 12, 8, 2.4, 'green', { label: 'GPU' }),
+          ];
+        // decoupling caps in a ring between the GPU and its VRM phases
+        for (let k = 0; k < 8; k++) { const a = (k + 0.5) * Math.PI / 4; b.push(B('caps', 310 + 60 * Math.cos(a), 30 + 60 * Math.sin(a), 12, 12, 8, 8, 1.2, 'gray')); }
+        for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; b.push(B('vrm', 310 + 78 * Math.cos(a), 30 + 78 * Math.sin(a), 22, 22, 10, 8, 1.6, 'red')); }
+        for (let k = 0; k < 4; k++) b.push(B('_', 80, 0, 104, 94, 6, 40 + k * 32, 0, 'gray', { pipe: true, slab: true }));
+        b.push(B('_', 300, 0, 230, 230, 8, 0, 0, 'green', { pipe: true, slab: true }),
+          W(-400, 0, 8, 90), W(-325, 70, 60, 8), W(-250, 0, 8, 60), W(-250, -70, 8, 8, 2, 200), W(80, -70, 8, 8, 2, 200),
+          W(180, -60, 120, 8, 40), W(270, -10, 8, 60, 8));
+        return b; } },
   };
   /** Which 2D view gets which 3D model. */
-  const FOR_VIEW = { touch: 'touch', gpu: 'gpu', ssd: 'ssd', rack: 'rack', tray: 'tray', hdd: 'hdd', edge: 'edge', glasses: 'glasses', glassesflow: 'glasses', cpo: 'cpo', lidar: 'lidar', av: 'av', avflow: 'av' };
+  const FOR_VIEW = { touch: 'touch', gpu: 'gpu', ssd: 'ssd', rack: 'rack', tray: 'tray', hdd: 'hdd', edge: 'edge', glasses: 'glasses', glassesflow: 'glasses', cpo: 'cpo', lidar: 'lidar', av: 'av', avflow: 'av', cooling: 'cooling', power: 'power' };
 
   /* ---------------- rendering ---------------- */
   const state = { rx: 58, rz: -32, explode: 0.65, cur: 0, model: null, world: null, view: null, onPick: null, boxes: [] };
@@ -261,6 +316,21 @@
   function boxEl(b) {
     const el = document.createElement('div');
     el.className = 's3-box';
+    if (b.pipe) {
+      // decorative pipe / cable: not a part, not clickable, not in the quiz
+      el.classList.add('s3-pipe');
+      el.setAttribute('aria-hidden', 'true');
+      Object.assign(el.style, { left: `${b.x - b.w / 2}px`, top: `${b.y - b.h / 2}px`, width: `${b.w}px`, height: `${b.h}px`, pointerEvents: 'none' });
+      // slab: a dark board-like plate; otherwise a bright glowing pipe / cable
+      const c = TONE[b.tone], bg = b.slab ? FILL[b.tone] : c, sd = b.slab ? SIDE[b.tone] : c, bd = `1px solid ${c}`, op = b.slab ? '1' : '.8';
+      face('s3-bottom', { inset: '0', background: sd, opacity: op }, el);
+      face('s3-side', { left: '0', top: `${b.h}px`, width: `${b.w}px`, height: `${b.t}px`, transformOrigin: 'top', transform: 'rotateX(90deg)', background: sd, opacity: op }, el);
+      face('s3-side', { left: '0', top: `${-b.t}px`, width: `${b.w}px`, height: `${b.t}px`, transformOrigin: 'bottom', transform: 'rotateX(-90deg)', background: sd, opacity: op }, el);
+      face('s3-side', { left: `${b.w}px`, top: '0', width: `${b.t}px`, height: `${b.h}px`, transformOrigin: 'left', transform: 'rotateY(-90deg)', background: sd, opacity: op }, el);
+      face('s3-side', { left: `${-b.t}px`, top: '0', width: `${b.t}px`, height: `${b.h}px`, transformOrigin: 'right', transform: 'rotateY(90deg)', background: sd, opacity: op }, el);
+      face('s3-top', { inset: '0', transform: `translateZ(${b.t}px)`, background: bg, border: b.slab ? bd : 'none', opacity: op, boxShadow: b.slab ? 'none' : `0 0 6px ${c}` }, el);
+      return el;
+    }
     el.dataset.comp = b.id;
     el.setAttribute('role', 'button');
     el.setAttribute('tabindex', '0');
