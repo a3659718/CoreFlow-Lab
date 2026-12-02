@@ -659,3 +659,42 @@ body.focus-mode .dashboard > section.focus-target { grid-column: 1 / -1; }
 }
 .kb-progress b i { font-style: normal; }
 .kb-progress b i:empty { min-height: 6px; }
+
+/* =====================================================================
+ * v1.9: friendlier first use + phone polish
+ * ===================================================================== */
+.tb-sec-menu { display: none; }
+.diagram-btn { margin-left: auto; font-size: 12px; }
+#diagramPanel .panel-head { gap: 8px; flex-wrap: wrap; }
+.fab-top { position: fixed; right: 16px; bottom: 60px; z-index: 25; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line-2); background: rgba(14, 21, 39, .92); color: var(--cyan); font-size: 20px; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
+.fab-top[hidden] { display: none; }
+.fab-top:hover { border-color: var(--cyan); }
+.tips { position: relative; display: grid; gap: 8px; background: linear-gradient(90deg, #0c2230, #121b31 60%); border-color: #1e5266; padding: 12px 40px 12px 14px; }
+.tips-title { font-size: 13.5px; }
+.tips-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.tips-step { border-color: var(--cyan); }
+.tips-close { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; }
+.tips-close:hover { border-color: var(--line-2); color: var(--text); }
+@media (max-width: 640px) {
+  /* header: keep brand + language + tier strip; the rest lives in the toolbar menus */
+  .topbar { gap: 8px; }
+  .top-right a.btn, #laToggleTop, #challengeBtn, #healthChip, .os-toggle { display: none !important; }
+  .top-right { position: absolute; top: 10px; right: 12px; }
+  .topbar { position: relative; }
+  .brand span { font-size: 11px; }
+  /* toolbar: one row, sections behind a menu */
+  .toolbar { flex-wrap: nowrap; padding: 6px 8px; }
+  .tb-sections { display: none; }
+  .tb-sec-menu { display: block; }
+  .tb-tools { order: 0; width: 100%; overflow-x: auto; }
+  .tb-search-label { display: none; }
+  .tb-btn { padding: 7px 10px; }
+  .fab-top { right: 12px; bottom: 58px; }
+  .tips { padding: 10px 36px 10px 10px; }
+  .tips-row { gap: 6px; }
+  .tips-row .btn { flex: 1 1 calc(50% - 6px); justify-content: center; text-align: center; padding: 6px 8px; font-size: 12px; min-height: 34px; }
+  .tips-title { font-size: 12.5px; }
+  .diagram-btn { margin-left: 0; }
+  .panel { padding: 10px; }
+  .panel-head h2 { font-size: 13px; }
+}

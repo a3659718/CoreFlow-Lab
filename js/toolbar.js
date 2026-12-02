@@ -78,7 +78,19 @@
   /* ---------------- menu contents ---------------- */
   const tierItems = () => Object.keys(CF.PRODUCTS).map((id, n) => ({ label: `Lv.${n + 1} ${tierName(id)}`, checked: CF.S.productId === id, action: () => { CF.selectProduct(id); goTo('diagramPanel'); } }));
   const ifaceItems = () => CF.PRODUCTS[CF.S.productId].links.map((l) => ({ label: linkLabel(l), checked: CF.S.ifaceId === l.id, action: () => { CF.selectIface(l.id); goTo('vizPanel'); } }));
+  const sectionItems = () => SECTIONS.filter(([id]) => { const el = document.getElementById(id); return el && !el.hidden; })
+    .map(([id, ic, lab]) => ({ label: `${ic} ${T(lab)}`, checked: activeId === id, action: () => goTo(id) }));
+  /** Which architecture diagram matches each tier (knowledge-base "visual" cards). */
+  const TIER_DIAGRAM = { mcu: 'mcu', touch: 'irq', hdd: 'iostack', ssd: 'nvme', edge: 'soc', ai: 'gpu' };
+  function openDiagram(key) {
+    const KB = CF.interviewBank;
+    if (!KB) return;
+    const i = KB.CARDS.findIndex((c) => c.cat === 'visual' && c.diagram === (key || TIER_DIAGRAM[CF.S.productId]));
+    if (i >= 0) KB.openCard(i);
+  }
   const labItems = () => [
+    { label: tr('📐 Architecture diagram for this tier', '📐 這個層級的架構圖解'), action: () => openDiagram() },
+    { label: tr('📚 All architecture diagrams', '📚 全部架構圖解'), action: () => { if (CF.interviewBank) { CF.interviewBank.setFilter('visual'); goTo('kbPanel'); } } },
     { label: tr('🔬 Logic analyzer', '🔬 邏輯分析儀'), action: () => CF.logicAnalyzer && CF.logicAnalyzer.toggle(true) },
     { label: tr('🏁 Whiteboard challenge', '🏁 白板挑戰模式'), action: () => { const b = $('#challengeBtn'); if (b) b.click(); } },
     { label: tr('🧪 Staff-level lab', '🧪 Staff 級實驗室'), action: () => { if (CF.staffLab) CF.staffLab.setMode('staff'); goTo('faultPanel'); } },
@@ -220,6 +232,7 @@
     });
     const tools = htmlEl('div', { class: 'tb-tools' });
     health = htmlEl('span', { class: 'tb-health', title: tr('System health', '系統狀態') });
+    const secMenu = menu(L('☰ Sections', '☰ 區塊'), sectionItems, { cls: 'tb-sec-menu' });
     menus = [
       menu(() => `Lv.${Object.keys(CF.PRODUCTS).indexOf(CF.S.productId) + 1} ${tierName(CF.S.productId)}`, tierItems, { cls: 'tb-tier' }),
       menu(L('Interface', '介面'), ifaceItems),
@@ -227,14 +240,52 @@
       menu(L('Faults', '故障'), faultItems),
       menu(L('View', '檢視'), viewItems)];
     const search = htmlEl('button', { type: 'button', class: 'tb-btn tb-search', 'aria-label': tr('Search (Ctrl+K)', '搜尋（Ctrl+K）') });
-    search.append(htmlEl('span', null, tr('🔍 Search', '🔍 搜尋')), htmlEl('kbd', null, 'Ctrl K'));
+    search.append(htmlEl('span', null, '🔍'), htmlEl('span', { class: 'tb-search-label' }, tr('Search', '搜尋')), htmlEl('kbd', null, 'Ctrl K'));
     search.addEventListener('click', () => openPalette());
     exitBtn = htmlEl('button', { type: 'button', class: 'tb-btn tb-exit', hidden: true }, tr('✕ Exit focus', '✕ 離開專注'));
     exitBtn.addEventListener('click', () => toggleFocus(false));
-    tools.append(health, ...menus, exitBtn, search);
+    tools.append(secMenu, search, health, ...menus, exitBtn);
     bar.append(secs, tools);
     header.after(bar);
     buildPalette();
+    buildExtras();
+  }
+
+  /* ---------------- back-to-top, first-use tips, diagram shortcut ---------------- */
+  const TIPS_KEY = 'coreflow.tips.dismissed';
+  let topBtn;
+  function buildExtras() {
+    topBtn = htmlEl('button', { type: 'button', class: 'fab-top', hidden: true, 'aria-label': tr('Back to top', '回到頂端') }, '↑');
+    topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    document.body.append(topBtn);
+
+    const head = document.querySelector('#diagramPanel .panel-head');
+    if (head) {
+      const b = htmlEl('button', { type: 'button', class: 'btn ghost diagram-btn' }, tr('📐 Architecture diagram', '📐 架構圖解'));
+      b.addEventListener('click', () => openDiagram());
+      head.append(b);
+    }
+
+    const q = new URLSearchParams(location.search);
+    let dismissed = false;
+    try { dismissed = localStorage.getItem(TIPS_KEY) === '1'; } catch (e) { dismissed = false; }
+    if (dismissed || q.get('only') || q.get('settle') || q.get('kb') || q.get('tip')) return;
+    const tips = htmlEl('section', { class: 'panel tips span-all', id: 'tipsPanel', 'aria-label': tr('Getting started', '新手導覽') });
+    const steps = [
+      [tr('① Pick a product tier', '① 選一個產品層級'), () => { const m = bar.querySelector('.tb-tier'); if (m) m.click(); }],
+      [tr('② Click a bus in the diagram', '② 點方塊圖上的匯流排'), () => goTo('diagramPanel')],
+      [tr('③ Inject a fault, find the fix', '③ 注入故障，找出正確修法'), () => goTo('faultPanel')],
+      [tr('📚 Interview questions', '📚 面試題庫'), () => goTo('kbPanel')],
+      [tr('📐 Architecture diagrams', '📐 架構圖解'), () => openDiagram()],
+      [tr('🔍 Search everything (Ctrl+K)', '🔍 搜尋全部（Ctrl+K）'), () => openPalette()]];
+    tips.append(htmlEl('b', { class: 'tips-title' }, tr('👋 New here? Start with three steps:', '👋 第一次使用？三個步驟開始：')));
+    const row = htmlEl('div', { class: 'tips-row' });
+    steps.forEach(([lab, fn], i) => { const b = htmlEl('button', { type: 'button', class: 'btn' + (i < 3 ? ' tips-step' : ' ghost') }, lab); b.addEventListener('click', fn); row.append(b); });
+    const x = htmlEl('button', { type: 'button', class: 'tips-close', 'aria-label': tr('Hide these tips', '隱藏導覽') }, '✕');
+    x.addEventListener('click', () => { tips.remove(); try { localStorage.setItem(TIPS_KEY, '1'); } catch (e) { /* ignore */ } });
+    tips.append(row, x);
+    const dash = document.querySelector('.dashboard');
+    if (dash) dash.prepend(tips);
   }
 
   function syncHealth() {
@@ -276,7 +327,7 @@
     syncHealth();
     spy();
     let ticking = false;
-    window.addEventListener('scroll', () => { if (ticking) return; ticking = true; requestAnimationFrame(() => { ticking = false; spy(); }); }, { passive: true });
+    window.addEventListener('scroll', () => { if (ticking) return; ticking = true; requestAnimationFrame(() => { ticking = false; spy(); if (topBtn) topBtn.hidden = window.scrollY < 900; }); }, { passive: true });
     window.addEventListener('resize', () => { measure(); spy(); });
     if (window.ResizeObserver) new ResizeObserver(measure).observe(bar);
     const chip = $('#healthChip');
@@ -292,6 +343,6 @@
     if (location.hash && document.getElementById(location.hash.slice(1))) setTimeout(() => goTo(location.hash.slice(1)), 300);
   }
 
-  CF.toolbar = { openPalette, closePalette, toggleFocus, goTo };
+  CF.toolbar = { openPalette, closePalette, toggleFocus, goTo, openDiagram };
   CF.ready(init);
 })();
