@@ -510,7 +510,40 @@
     return s;
   }
 
-  const BUILDERS = { mcu, gpu, soc, hier, iostack, nvme, boot, irq, pcie, dma, linuxdrv, wdm, rtos, memlayout, harvard, pipeline };
+  /* ---------------- zero copy: read()+send() and friends ---------------- */
+  function zerocopy() {
+    const W = 780, H = 400, s = root(W, H, 'Zero-copy comparison');
+    const rows = [
+      [L('read() + send()', 'read() + send()'), [['Disk', 'gray'], 'DMA', [L('page cache', 'page cache'), 'violet'], 'CPU', [L('user buffer', '使用者緩衝'), 'green'], 'CPU', [L('socket buffer', 'socket 緩衝'), 'violet'], 'DMA', ['NIC', 'amber']], L('2 DMA · 2 CPU · 4 switches', '2 DMA · 2 CPU · 4 次切換'), 'red'],
+      [L('mmap() + send()', 'mmap() + send()'), [['Disk', 'gray'], 'DMA', [L('page cache (mapped)', 'page cache（已映射）'), 'violet'], 'CPU', [L('socket buffer', 'socket 緩衝'), 'violet'], 'DMA', ['NIC', 'amber']], L('2 DMA · 1 CPU · 4 switches', '2 DMA · 1 CPU · 4 次切換'), 'amber'],
+      ['sendfile()', [['Disk', 'gray'], 'DMA', [L('page cache', 'page cache'), 'violet'], 'CPU', [L('socket buffer', 'socket 緩衝'), 'violet'], 'DMA', ['NIC', 'amber']], L('2 DMA · 1 CPU · 2 switches', '2 DMA · 1 CPU · 2 次切換'), 'amber'],
+      [L('sendfile() + SG-DMA', 'sendfile() + SG-DMA'), [['Disk', 'gray'], 'DMA', [L('page cache', 'page cache'), 'violet'], 'desc', ['NIC', 'amber']], L('2 DMA · 0 CPU · 2 switches', '2 DMA · 0 CPU · 2 次切換'), 'green'],
+      [L('RDMA / GPUDirect', 'RDMA / GPUDirect'), [[L('remote memory', '遠端記憶體'), 'gray'], 'DMA', ['NIC', 'amber'], 'DMA', [L('GPU / app memory', 'GPU / App 記憶體'), 'green']], L('DMA only · no syscalls', '只有 DMA · 無系統呼叫'), 'green']];
+    rows.forEach(([name, chain, sum, tone], r) => {
+      const y = 22 + r * 66;
+      text(s, 14, y + 18, name, { fs: 11.5, fill: '#e6edf8', fw: 700 });
+      let x = 150;
+      chain.forEach((c) => {
+        if (typeof c === 'string') {
+          const col = c === 'CPU' ? 'red' : c === 'DMA' ? 'green' : 'gray';
+          arrow(s, x, y + 20, x + 40, y + 20, col, { label: c === 'desc' ? L('desc.', '描述符') : c, dy: -6, fs: 9.5, dash: c === 'desc' });
+          x += 44;
+        } else {
+          const w = 84;
+          box(s, x, y, w, 40, null, null, c[1], { r: 5 });
+          const words = wrap2(T(c[0]), w);
+          words.forEach((wd, k) => text(s, x + w / 2, y + 24 + k * 13 - (words.length - 1) * 6.5, wd, { anchor: 'middle', fs: 10, fill: '#e6edf8', fw: 600 }));
+          x += w + 4;
+        }
+      });
+      text(s, 14, y + 38, sum, { fs: 9.5, fill: TONE[tone], fw: 700 });
+    });
+    text(s, 14, 356, L('red = CPU copy (reads + writes DRAM) · green = DMA · dashed = only descriptors move', '紅 = CPU 複製（讀 + 寫 DRAM）· 綠 = DMA · 虛線 = 只傳描述符'), { fs: 10.5 });
+    text(s, 14, 376, L('Same idea everywhere: dma-buf for cameras, io_uring fixed buffers for storage, AF_XDP for packets.', '同樣的想法到處都有：鏡頭用 dma-buf、儲存用 io_uring 固定緩衝、封包用 AF_XDP。'), { fs: 10.5, fill: '#a5f3fc' });
+    return s;
+  }
+
+  const BUILDERS = { mcu, gpu, soc, hier, iostack, nvme, boot, irq, pcie, dma, linuxdrv, wdm, rtos, memlayout, harvard, pipeline, zerocopy };
 
   /** Knowledge-base cards that are mainly a diagram ("Architecture diagrams" category). */
   const cards = [
@@ -584,6 +617,10 @@
     { cat: 'visual', diagram: 'pipeline', title: L('Five-stage pipeline, forwarding and hazards', '五級管線、forwarding 與 hazard'),
       points: [L('The timing grid shows a load-use stall that forwarding cannot remove.', '時序圖展示 forwarding 也無法消除的 load-use 停頓。')],
       followups: [L('Where would a branch misprediction show up in this grid?', '分支預測錯誤會出現在這張圖的哪裡？')] },
+    { cat: 'visual', diagram: 'zerocopy', title: L('Zero copy: how many copies does read() + send() make?', '零拷貝：read() + send() 會複製幾次？'),
+      points: [L('Count both copies and context switches: read() + send() = 2 DMA + 2 CPU copies + 4 user / kernel switches.', '要同時算複製與上下文切換：read() + send() = 2 次 DMA + 2 次 CPU 複製 + 4 次使用者 / 核心切換。'),
+        L('Every CPU copy costs CPU time and twice the bytes in DRAM bandwidth (read + write), and pollutes the caches.', '每次 CPU 複製都要花 CPU 時間，並吃掉兩倍的 DRAM 頻寬（讀 + 寫），還會污染快取。')],
+      followups: [L('Which of these still works if you must encrypt (TLS) the data on the way?', '如果途中要加密（TLS），哪一種還能用？')] },
   ];
 
   /** Existing cards (by English title) that also get a diagram (one key or a list). */
@@ -594,6 +631,7 @@
     'PCIe: TLPs, flow control, ordering and efficiency': 'pcie', 'Interrupt controllers, MSI-X and affinity': ['irq', 'pcie'], 'Memory allocation & the DMA API': 'dma',
     '"Random data corruption on DMA buffers"': 'dma', 'Lock-free SPSC ring buffer': 'dma', 'Linux device model & probe()': 'linuxdrv', 'Character devices, ioctl, mmap, poll': 'linuxdrv',
     'Scheduler, preemption and real-time': 'rtos', 'Kernel launch path & driver': 'wdm',
+    'sk_buff, offloads and zero copy': 'zerocopy', 'Memory allocation & the DMA API': 'dma',
   };
 
   CF.kbDiagrams = { build: (k) => (BUILDERS[k] ? BUILDERS[k]() : null), keys: Object.keys(BUILDERS), cards, ATTACH };

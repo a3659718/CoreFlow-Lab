@@ -44,7 +44,7 @@
       S('dev', 'compute', L('Touch DSP finds the touches', '觸控 DSP 找出觸控點'), L('controller SRAM', '控制器 SRAM'), L('Baseline subtraction, filtering, blob detection, palm rejection and ID tracking produce a HID input report.', '扣除 baseline、濾波、找 blob、防手掌、追蹤 ID，最後產生 HID input report。'), '—', '—', '~1–2 ms', 'dsp', null),
       S('dev', 'irq', L('Report queued, INT# asserted', '報告排隊，拉低 INT#'), L('controller output FIFO', '控制器輸出 FIFO'), L('INT# is level-low and stays asserted until the host has read the report.', 'INT# 為低電位準位觸發，主機讀走報告前都保持拉低。'), '—', '—', '—', 'dsp', 'int'),
       S('kernel', 'irq', L('GPIO interrupt → threaded handler', 'GPIO 中斷 → threaded handler'), L('host interrupt', '主機中斷'), L('The SoC GPIO controller raises an interrupt; the top half only wakes the handler thread (IRQF_ONESHOT keeps the line masked).', 'SoC GPIO 控制器發出中斷；top half 只喚醒處理執行緒（IRQF_ONESHOT 讓中斷線保持遮蔽）。'), 'GIC → gpio irqchip → i2c-hid threaded IRQ', 'GPIO → HIDI2C.sys ISR → DPC / work item', '~10–50 µs', 'host', 'int'),
-      S('bus', 'mmio', L('Host reads the report over I²C', '主機經 I²C 讀取報告'), L('I²C controller FIFO → kernel buffer', 'I²C 控制器 FIFO → 核心緩衝'), L('The I²C controller clocks the bytes in; short transfers are PIO (the CPU reads the RX FIFO register by MMIO), long ones may use DMA.', 'I²C 控制器把資料收進來；短傳輸用 PIO（CPU 以 MMIO 讀 RX FIFO 暫存器），長傳輸可能用 DMA。'), 'i2c_transfer() → i2c-designware / i2c-imx', 'SPB request → I²C controller driver (SpbCx)', L('~0.6 ms for 64 B @ 1 MHz', '1 MHz 下 64 B 約 0.6 ms'), 'host', 'hid'),
+      S('bus', 'copy', L('Host reads the report over I²C (PIO)', '主機經 I²C 讀取報告（PIO）'), L('I²C controller FIFO → kernel buffer', 'I²C 控制器 FIFO → 核心緩衝'), L('The I²C controller clocks the bytes in; short transfers are PIO (the CPU reads the RX FIFO register by MMIO), long ones may use DMA.', 'I²C 控制器把資料收進來；短傳輸用 PIO（CPU 以 MMIO 讀 RX FIFO 暫存器），長傳輸可能用 DMA。'), 'i2c_transfer() → i2c-designware / i2c-imx', 'SPB request → I²C controller driver (SpbCx)', L('~0.6 ms for 64 B @ 1 MHz', '1 MHz 下 64 B 約 0.6 ms'), 'host', 'hid'),
       S('kernel', 'copy', L('HID core turns it into input events', 'HID core 轉成輸入事件'), L('kernel input event queue', '核心輸入事件佇列'), L('The report descriptor tells the HID core how to parse it; multitouch slots become input events.', 'HID core 依 report descriptor 解析；多點觸控 slot 轉成輸入事件。'), 'hid-core → hid-multitouch → input_mt_* → evdev', 'hidclass.sys → HID collection → pointer input stack', '~20 µs', 'host', null),
       S('user', 'copy', L('User-space input stack', '使用者空間輸入堆疊'), L('event queue in the compositor / app', '合成器 / App 的事件佇列'), L('Events are read from the device node and turned into gestures and pointer events for the focused window.', '從裝置節點讀出事件，轉成手勢與指標事件送給目前視窗。'), 'libinput reads /dev/input/eventX', 'Win32 input → WM_POINTER messages', '~100 µs', 'host', null),
       S('gui', 'compute', L('App redraws', 'App 重畫'), L('GPU framebuffer → display', 'GPU 畫面緩衝 → 螢幕'), L('The app reacts, renders with the GPU and the compositor flips the frame; total touch-to-photon latency is typically 20–50 ms.', 'App 反應後用 GPU 繪製，合成器翻頁輸出；觸控到畫面的總延遲通常 20–50 ms。'), 'Wayland compositor → GPU → DRM/KMS page flip', 'app → DirectComposition / DWM → display', L('~16 ms / frame', '每幀約 16 ms'), 'host', null)] },
@@ -79,7 +79,7 @@
       S('user', 'mmio', L('Completion polled from user space', '使用者空間輪詢完成'), L('completion queue in host memory', '主機記憶體中的完成佇列'), L('RDMA is kernel-bypass: the app polls its completion queue directly, with no system call and no interrupt.', 'RDMA 是 kernel bypass：App 直接輪詢完成佇列，沒有系統呼叫也沒有中斷。'), 'ibv_poll_cq()', 'ND2 completion queue', '< 1 µs', 'cpu', 'swnic'),
       S('dev', 'compute', L('GPU kernels process the data', 'GPU kernel 處理資料'), L('GPU HBM + SM registers', 'GPU HBM + SM 暫存器'), L('Thousands of warps read the data from HBM; NVLink all-reduce shares results between GPUs.', '數千個 warp 從 HBM 讀資料；NVLink all-reduce 在 GPU 之間交換結果。'), 'CUDA kernel launch · NCCL', 'CUDA kernel launch · NCCL', '~ms', 'gpus', 'hbm'),
       S('dev', 'mmio', L('On-die sensors: temperature, power', '晶片感測器：溫度、功耗'), L('GPU registers', 'GPU 暫存器'), L('The driver reads GPU sensors via MMIO; the BMC reads the same values out-of-band over SMBus.', '驅動以 MMIO 讀 GPU 感測器；BMC 則經 SMBus 頻外讀取相同數值。'), 'NVML → nvidia.ko (ioctl)', 'NVML → nvlddmkm.sys', '~ms', 'bmc', 'smbus'),
-      S('user', 'copy', L('Metrics exporter', '指標匯出程式'), L('user process', '使用者行程'), L('A daemon samples the metrics every second and exposes them over HTTP.', '常駐程式每秒取樣指標並以 HTTP 提供。'), 'DCGM exporter → Prometheus scrape', 'DCGM / perf counters → exporter', '~1 s', 'cpu', null),
+      S('user', 'compute', L('Metrics exporter', '指標匯出程式'), L('user process', '使用者行程'), L('A daemon samples the metrics every second and exposes them over HTTP.', '常駐程式每秒取樣指標並以 HTTP 提供。'), 'DCGM exporter → Prometheus scrape', 'DCGM / perf counters → exporter', '~1 s', 'cpu', null),
       S('gui', 'compute', L('Dashboard in the browser', '瀏覽器中的儀表板'), L('browser → GPU → display', '瀏覽器 → GPU → 螢幕'), L('Grafana queries the time series and renders the charts in the browser.', 'Grafana 查詢時間序列，在瀏覽器中畫出圖表。'), 'Grafana / web UI', 'Grafana / web UI', L('~seconds', '約數秒'), 'cpu', null)] },
   };
 
@@ -92,6 +92,108 @@
       'copy_to_user() · mmap (dma_mmap_coherent) · dma-buf fd · io_uring', 'IRP buffered / direct I/O (MDL) · shared section · D3D shared handle', L('RTOS: queue / message buffer between tasks', 'RTOS：任務間用 queue / message buffer')],
     [L('Notification', '通知方式'), L('Interrupt (MSI-X, GPIO, level / edge) or polling (NAPI, io_uring SQPOLL, RDMA CQ polling) when events are too frequent.', '中斷（MSI-X、GPIO、準位 / 邊緣）；事件太頻繁時改用輪詢（NAPI、io_uring SQPOLL、RDMA CQ 輪詢）。'),
       'request_threaded_irq() · NAPI · poll() / epoll', 'WdfInterruptCreate() (ISR + DPC) · IOCP', L('NVIC priority + DMA half / full callbacks', 'NVIC 優先權 + DMA 半滿 / 全滿 callback')]];
+
+  /* ---------------- copy ledger: how many times is the data moved? ---------------- */
+  // cpu = CPU copies (memcpy / copy_to_user / PIO), dma = DMA transfers touching host RAM.
+  // DRAM traffic per payload byte ≈ dma + 2 × cpu (a CPU copy reads and writes).
+  const LEDGER = {
+    mcu: { shown: 'base', rate: 4,
+      base: { cpu: 3, dma: 2, ev: [L('MCU: SRAM ring → USB packet buffer (firmware memcpy)', 'MCU：SRAM 環 → USB 封包緩衝（韌體 memcpy）'), L('host: xHCI buffer → tty flip buffer (cdc_acm)', '主機：xHCI 緩衝 → tty flip buffer（cdc_acm）'), L('host: kernel → user (copy_to_user in read())', '主機：核心 → 使用者（read() 的 copy_to_user）')] },
+      opt: { cpu: 0, dma: 3, ev: [L('USB OTG DMA reads the SRAM ring directly (pack in place)', 'USB OTG DMA 直接讀 SRAM 環（原地打包）'), L('host: libusb / WinUSB bulk transfers land in mapped user buffers', '主機：libusb / WinUSB 的 bulk 傳輸直接落在映射好的使用者緩衝')] },
+      tech: [[L('Let the USB DMA read the sample buffer', '讓 USB DMA 直接讀樣本緩衝'), L('removes the firmware memcpy', '省掉韌體的 memcpy'), 'USB OTG HS internal DMA', 'USB OTG HS internal DMA', L('buffers must be aligned and stay valid until the transfer completes', '緩衝要對齊，且傳輸完成前不能被改')],
+        [L('Bypass the tty layer: vendor bulk interface', '繞過 tty 層：用 vendor bulk 介面'), L('removes the cdc_acm + copy_to_user copies', '省掉 cdc_acm 與 copy_to_user 兩次複製'), 'libusb + usbfs mmap (zero-copy)', 'WinUSB · RAW_IO', L('needs your own protocol instead of a COM port', '要自訂協定，不能直接當 COM port 用')],
+        [L('Bigger transfers', '加大單次傳輸'), L('fewer URBs / IRPs and interrupts', '減少 URB / IRP 與中斷次數'), '16–64 KB bulk requests, several in flight', '16–64 KB requests, multiple outstanding', L('adds latency per transfer', '每次傳輸的延遲變大')]] },
+    touch: { shown: 'base', rate: 0.015,
+      base: { cpu: 3, dma: 0, ev: [L('I²C RX FIFO → kernel buffer (PIO: the CPU reads every byte)', 'I²C RX FIFO → 核心緩衝（PIO：CPU 逐 byte 讀）'), L('HID report → input events (hid-multitouch)', 'HID report → 輸入事件（hid-multitouch）'), L('evdev → user space (read)', 'evdev → 使用者空間（read）')] },
+      opt: { cpu: 2, dma: 1, ev: [L('SPI-HID with DMA fills the report buffer', 'SPI-HID 用 DMA 填入報告緩衝'), L('report → input events', 'report → 輸入事件'), L('evdev → user space', 'evdev → 使用者空間')] },
+      tech: [[L('Copies do not matter here: optimise latency', '這裡複製次數不重要：要優化的是延遲'), L('64 B × 240 Hz is only ~15 KB/s', '64 B × 240 Hz 只有約 15 KB/s'), L('threaded IRQ priority (chrt), avoid polling', 'threaded IRQ 優先權（chrt），不要輪詢'), L('higher HIDI2C priority, fast-path input', '提高 HIDI2C 優先權、輸入快速路徑'), L('measure touch-to-photon, not bytes', '量觸控到畫面的時間，而不是位元組')],
+        [L('SPI-HID instead of I²C', '用 SPI-HID 取代 I²C'), L('bus time 0.6 ms → ~30 µs, DMA instead of PIO', '匯流排時間 0.6 ms → 約 30 µs，用 DMA 取代 PIO'), 'spi-hid driver', 'HID over SPI (Windows 11)', L('more pins, more power', '腳位更多、功耗更高')]] },
+    hdd: { shown: 'base', rate: 250,
+      base: { cpu: 1, dma: 1, ev: [L('page cache → user buffer (copy_to_user)', 'page cache → 使用者緩衝（copy_to_user）')] },
+      opt: { cpu: 0, dma: 1, ev: [L('DMA straight into the user buffer (O_DIRECT) or map the page cache (mmap)', 'DMA 直接寫入使用者緩衝（O_DIRECT），或直接映射 page cache（mmap）')] },
+      tech: [[L('O_DIRECT / unbuffered I/O', 'O_DIRECT / 無緩衝 I/O'), L('removes the page-cache copy', '省掉 page cache 複製'), 'open(O_DIRECT) · aligned buffers', 'FILE_FLAG_NO_BUFFERING', L('no read-ahead or caching: you must cache yourself', '沒有預讀與快取：要自己做快取')],
+        [L('mmap the file', 'mmap 檔案'), L('reads the page cache in place', '直接讀 page cache'), 'mmap() + madvise(MADV_SEQUENTIAL)', 'CreateFileMapping / MapViewOfFile', L('page faults and TLB cost; I/O errors become SIGBUS', '有 page fault 與 TLB 成本；I/O 錯誤會變成 SIGBUS')],
+        [L('Serve files without touching user space', '不經使用者空間就送出檔案'), L('read()+send() = 2 CPU copies → 0–1', 'read()+send() 的 2 次 CPU 複製 → 0–1 次'), 'sendfile() · splice()', 'TransmitFile()', L('the data cannot be modified on the way', '途中不能修改資料')]] },
+    ssd: { shown: 'opt', rate: 7000,
+      base: { cpu: 1, dma: 2, ev: [L('page cache → user buffer (copy_to_user); plus the SQE / CQE DMAs', 'page cache → 使用者緩衝（copy_to_user）；另有 SQE / CQE 的 DMA')] },
+      opt: { cpu: 0, dma: 2, ev: [L('the drive DMAs straight into registered user buffers; only SQE / CQE DMAs remain', '碟直接 DMA 到已註冊的使用者緩衝；只剩 SQE / CQE 的 DMA')] },
+      tech: [[L('O_DIRECT + io_uring with fixed buffers', 'O_DIRECT + io_uring 固定緩衝'), L('no copy, no per-I/O page pinning', '沒有複製，也不用每次 I/O 都 pin 頁'), 'io_uring_register_buffers · IORING_OP_READ_FIXED', 'IoRing (Windows 11) · unbuffered I/O + IOCP', L('needs aligned buffers and queue depth to keep the drive busy', '需要對齊的緩衝與足夠的佇列深度')],
+        [L('Polled completions', '輪詢完成'), L('removes the interrupt and wake-up per I/O', '省掉每次 I/O 的中斷與喚醒'), 'IORING_SETUP_IOPOLL · nvme poll_queues', 'StorNVMe completion handling (driver controlled)', L('burns a CPU core while polling', '輪詢時會佔用一顆 CPU 核心')],
+        [L('User-space driver', '使用者空間驅動'), L('no syscalls at all', '完全沒有系統呼叫'), 'SPDK (vfio-pci)', '—', L('you lose the filesystem and must own the device', '沒有檔案系統，裝置要整顆自己管')]] },
+    edge: { shown: 'opt', rate: 373,
+      base: { cpu: 3, dma: 1, ev: [L('V4L2 buffer → app buffer (memcpy)', 'V4L2 緩衝 → App 緩衝（memcpy）'), L('app buffer → NPU input tensor (memcpy + format convert)', 'App 緩衝 → NPU 輸入 tensor（memcpy + 格式轉換）'), L('annotated frame → display buffer (memcpy)', '加註的影像 → 顯示緩衝（memcpy）')] },
+      opt: { cpu: 0, dma: 3, ev: [L('CSI DMA writes a dma-buf; ISP, NPU and display read the same buffer by fd', 'CSI DMA 寫入 dma-buf；ISP、NPU、顯示器用 fd 讀同一塊緩衝'), L('only small results (boxes) are copied', '只有很小的結果（框）會被複製')] },
+      tech: [[L('Share buffers with dma-buf', '用 dma-buf 共享緩衝'), L('removes every frame memcpy', '省掉每一幀的 memcpy'), 'VIDIOC_EXPBUF → import fd · dma_fence', 'D3D11 / D3D12 shared handles · Media Foundation', L('all engines must agree on format, stride and alignment', '所有引擎要對格式、stride、對齊達成一致')],
+        [L('Let hardware convert formats', '讓硬體做格式轉換'), L('ISP outputs the NPU input format directly', 'ISP 直接輸出 NPU 要的格式'), 'media controller pipeline', 'MFT with hardware acceleration', L('less flexibility in the app', 'App 的彈性變小')],
+        [L('Overlay planes', '疊加平面'), L('display scans the camera buffer, no compositing copy', '顯示器直接掃描鏡頭緩衝，合成時不再複製'), 'DRM/KMS atomic multi-plane', 'multi-plane overlay (MPO)', L('limited number of planes and formats', '平面數量與支援格式有限')]] },
+    ai: { shown: 'opt', rate: 50000,
+      base: { cpu: 2, dma: 3, ev: [L('NIC DMA → kernel socket buffers; copy_to_user into the app', 'NIC DMA → 核心 socket 緩衝；copy_to_user 到 App'), L('app buffer → pinned staging buffer (memcpy)', 'App 緩衝 → pinned 暫存緩衝（memcpy）'), L('cudaMemcpy H2D (copy engine DMA over PCIe)', 'cudaMemcpy H2D（經 PCIe 的 copy engine DMA）')] },
+      opt: { cpu: 0, dma: 1, ev: [L('GPUDirect RDMA: the NIC writes into GPU memory, host RAM is not touched', 'GPUDirect RDMA：網卡直接寫入 GPU 記憶體，完全不碰主機記憶體')] },
+      tech: [[L('RDMA (kernel bypass)', 'RDMA（繞過核心）'), L('no socket copies, no syscalls per message', '沒有 socket 複製，每則訊息也不用系統呼叫'), 'ibv_post_recv / ibv_poll_cq', 'NetworkDirect', L('needs RDMA NICs and a lossless or congestion-controlled fabric', '需要 RDMA 網卡與無損或有壅塞控制的網路')],
+        [L('GPUDirect RDMA', 'GPUDirect RDMA'), L('removes the host staging copy and the H2D copy', '省掉主機暫存複製與 H2D 複製'), 'nvidia-peermem / dma-buf · ibv_reg_mr(GPU ptr)', 'GPUDirect (limited on Windows)', L('NIC and GPU should sit under the same PCIe switch', '網卡與 GPU 最好在同一個 PCIe 交換器下')],
+        [L('Pinned memory if you must copy', '一定要複製時用 pinned memory'), L('lets the copy engine DMA without an extra bounce', '讓 copy engine 直接 DMA，不再多一次繞道'), 'cudaHostAlloc / cudaHostRegister', 'cudaHostAlloc', L('pinned memory cannot be swapped out', 'pinned memory 不能被換出')]] },
+  };
+
+  let ledgerEl;
+  function renderLedger() {
+    if (!ledgerEl) return;
+    const t = CF.S.productId, G = LEDGER[t], win = CF.S.os === 'windows';
+    ledgerEl.replaceChildren();
+    if (!G) return;
+    ledgerEl.append(htmlEl('p', { class: 'hint' }, G.shown === 'opt' ? tr('The steps above already show the optimised path; left is the typical / naive way.', '上方步驟畫的是優化後的路徑；左邊是常見 / 較差的做法。') : tr('The steps above show the typical path; right is how to optimise it.', '上方步驟畫的是常見做法；右邊是優化後的做法。')));
+    const cols = htmlEl('div', { class: 'lg-cols' });
+    [['base', tr('Typical', '常見做法'), 'warn'], ['opt', tr('Optimised', '優化後'), 'ok']].forEach(([k, lab, cls]) => {
+      const d = G[k];
+      const c = htmlEl('div', { class: `lg-col ${cls}` });
+      c.append(htmlEl('b', null, lab));
+      const nums = htmlEl('div', { class: 'lg-nums' });
+      [[tr('CPU copies', 'CPU 複製'), d.cpu, d.cpu ? 'bad' : 'ok'], ['DMA', d.dma, ''], [tr('DRAM traffic / byte', 'DRAM 流量 / byte'), `${d.dma + 2 * d.cpu}×`, '']].forEach(([k2, v, c2]) => {
+        const n = htmlEl('span', { class: 'lg-num ' + c2 });
+        n.append(htmlEl('strong', null, String(v)), htmlEl('small', null, k2));
+        nums.append(n);
+      });
+      c.append(nums);
+      const ul = htmlEl('ul');
+      d.ev.forEach((e) => ul.append(htmlEl('li', null, T(e))));
+      c.append(ul);
+      cols.append(c);
+    });
+    ledgerEl.append(cols);
+    // techniques
+    const tl = htmlEl('div', { class: 'lg-tech' });
+    G.tech.forEach(([name, gain, lin, w, cost]) => {
+      const r = htmlEl('div', { class: 'lg-t' });
+      r.append(htmlEl('b', null, T(name)), htmlEl('span', { class: 'lg-gain' }, '✓ ' + T(gain)), htmlEl('code', null, T(win ? w : lin)), htmlEl('span', { class: 'lg-cost' }, '⚠ ' + T(cost)));
+      tl.append(r);
+    });
+    ledgerEl.append(htmlEl('span', { class: 'fixes-label' }, tr('How to optimise', '怎麼優化')), tl);
+    // calculator
+    const calc = htmlEl('div', { class: 'lg-calc' });
+    const rateIn = htmlEl('input', { type: 'number', min: 0.001, max: 1e6, step: 'any', 'aria-label': 'rate' });
+    rateIn.value = G.rate;
+    const memIn = htmlEl('input', { type: 'number', min: 0.5, max: 200, step: 0.5, 'aria-label': 'memcpy' });
+    memIn.value = 10;
+    const out = htmlEl('dl', { class: 'extras kb-calc-out' });
+    const compute = () => {
+      const rate = Math.max(0.001, parseFloat(rateIn.value) || G.rate), mem = Math.max(0.5, parseFloat(memIn.value) || 10);
+      out.replaceChildren();
+      [['base', tr('typical', '常見')], ['opt', tr('optimised', '優化後')]].forEach(([k, lab]) => {
+        const d = G[k];
+        const cpu = d.cpu * rate / (mem * 1000) * 100;
+        const traffic = rate * (d.dma + 2 * d.cpu);
+        const cpuTxt = cpu > 100 ? tr(`${(cpu / 100).toFixed(1)} CPU cores`, `${(cpu / 100).toFixed(1)} 顆 CPU 核心`) : `${cpu.toFixed(cpu < 1 ? 3 : 1)} % ${tr('of a core', '（一顆核心）')}`;
+        out.append(htmlEl('dt', null, `${lab}: ${tr('CPU for copies', '複製用掉的 CPU')}`), htmlEl('dd', { class: cpu > 50 ? 'bad' : cpu > 10 ? 'warn' : 'ok' }, cpuTxt),
+          htmlEl('dt', null, `${lab}: ${tr('DRAM traffic', 'DRAM 流量')}`), htmlEl('dd', null, traffic >= 1000 ? `${(traffic / 1000).toFixed(2)} GB/s` : `${traffic.toFixed(traffic < 1 ? 3 : 1)} MB/s`));
+      });
+    };
+    rateIn.addEventListener('input', compute); memIn.addEventListener('input', compute);
+    const f1 = htmlEl('label', { class: 'la-field' }); f1.append(htmlEl('span', null, tr('data rate (MB/s)', '資料速率（MB/s）')), rateIn);
+    const f2 = htmlEl('label', { class: 'la-field' }); f2.append(htmlEl('span', null, tr('memcpy speed per core (GB/s)', '每核心 memcpy 速度（GB/s）')), memIn);
+    const inRow = htmlEl('div', { class: 'kb-calc-in' }); inRow.append(f1, f2);
+    calc.append(htmlEl('span', { class: 'fixes-label' }, tr('Calculator: what do the copies cost?', '試算機：這些複製要花多少？')), inRow, out);
+    ledgerEl.append(calc);
+    compute();
+  }
 
   /* ---------------- UI ---------------- */
   let box, listEl, lanesEl, accessEl, playBtn, cur = 0, timer = null, lastHl = [];
@@ -114,7 +216,7 @@
     const win = CF.S.os === 'windows';
     listEl.replaceChildren();
     P.steps.forEach((st, i) => {
-      const li = htmlEl('li', { class: 'dp-step' + (i === cur ? ' on' : '') + (i < cur ? ' done' : '') });
+      const li = htmlEl('li', { class: 'dp-step' + (i === cur ? ' on' : '') + (i < cur ? ' done' : '') + (st.how === 'copy' ? ' is-copy' : '') });
       const head = htmlEl('button', { type: 'button', class: 'dp-head', 'aria-expanded': String(i === cur) });
       const [howLabel, tone] = HOW[st.how];
       head.append(htmlEl('span', { class: 'dp-n' }, String(i + 1)), htmlEl('span', { class: 'dp-t' }, T(st.title)), htmlEl('span', { class: `dp-how tone-${tone}` }, T(howLabel)));
@@ -144,6 +246,9 @@
     });
     highlight(P.steps[cur]);
     box.querySelector('.dp-count').textContent = `${cur + 1} / ${P.steps.length}`;
+    const nCopy = P.steps.filter((x) => x.how === 'copy').length, nDma = P.steps.filter((x) => x.how === 'dma').length, nZero = P.steps.filter((x) => x.how === 'zero').length;
+    box.querySelector('.dp-sum').textContent = tr(`This path: ${nCopy} CPU copies · ${nDma} DMA transfers · ${nZero} zero-copy hand-offs`, `這條路徑：CPU 複製 ${nCopy} 次 · DMA ${nDma} 次 · 零拷貝交接 ${nZero} 次`);
+    renderLedger();
     // CPU ↔ device access cheat sheet for this OS
     accessEl.replaceChildren();
     ACCESS.forEach(([t, d, lin, w, mcu]) => {
@@ -185,11 +290,16 @@
     next.addEventListener('click', () => { stop(); step(1); });
     ctl.append(prev, playBtn, next, htmlEl('span', { class: 'dp-count hint' }), htmlEl('span', { class: 'hint dp-legend' }, tr('the matching block lights up in the diagram', '方塊圖上對應的元件會亮起')));
     listEl = htmlEl('ol', { class: 'dp-list' });
+    const sumEl = htmlEl('p', { class: 'dp-sum' });
+    const lg = htmlEl('details', { class: 'dp-ledger', open: true });
+    lg.append(htmlEl('summary', null, tr('📦 How many times is the data moved? How to optimise it', '📦 資料被搬了幾次？怎麼優化')));
+    ledgerEl = htmlEl('div', { class: 'lg-body' });
+    lg.append(ledgerEl);
     const acc = htmlEl('details', { class: 'dp-access' });
     acc.append(htmlEl('summary', null, tr('How does the CPU reach device memory? (MMIO · DMA · to user space · notification)', 'CPU 怎麼存取裝置的記憶體？（MMIO · DMA · 到使用者空間 · 通知方式）')));
     accessEl = htmlEl('div', { class: 'dp-acc-grid' });
     acc.append(accessEl);
-    box.append(lanesEl, ctl, listEl, acc);
+    box.append(lanesEl, ctl, listEl, sumEl, lg, acc);
     const snippet = panel.querySelector('details.snippet');
     if (snippet) snippet.before(box); else panel.append(box);
     box.addEventListener('toggle', () => { if (!box.open) { stop(); clearHl(); } else render(); });
@@ -204,6 +314,6 @@
     if (q.get('path')) { const n = parseInt(q.get('path'), 10); if (isFinite(n)) { cur = Math.max(0, n - 1); render(); } }
   }
 
-  CF.dataPath = { PATHS, ACCESS, render, step };
+  CF.dataPath = { PATHS, ACCESS, LEDGER, render, step };
   CF.ready(init);
 })();

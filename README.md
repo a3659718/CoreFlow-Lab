@@ -2,7 +2,7 @@
 
 > 給 **Embedded Software / 韌體 / 驅動程式工程師** 的互動式系統架構模擬器與面試準備工具。
 > 從微瓦級 MCU 到百萬瓦級 AI 叢集，共 **6 個產品層級**，每層都有會動的方塊圖、協定時序視覺化、Windows ⇄ Linux 驅動堆疊對照，以及「先弄壞再修好」的故障注入題。
-> 另外附 **164 題面試知識庫**（含 16 張架構圖解、試算機、互動小工具）、**規格章節對照**、方塊圖上每個元件的**懸停資訊卡**，以及每個層級**從感測器一路到 GUI 的端到端資料路徑**。
+> 另外附 **166 題面試知識庫**（含 17 張架構圖解、試算機、互動小工具）、**規格章節對照**、方塊圖上每個元件的**懸停資訊卡**，以及每個層級**從感測器一路到 GUI 的端到端資料路徑**（含「資料被複製幾次、怎麼優化」）。
 > 純 HTML5 + CSS3 + Vanilla JavaScript（Canvas / SVG），**零相依套件、免建置**，可直接放到 Apache 或 GitHub Pages，手機也能用。
 
 **🌐 線上版本：** https://a3659718.github.io/CoreFlow-Lab/?lang=zh（右上角或「檢視」選單可切換 EN / 中文）
@@ -48,7 +48,7 @@
 | 方式 | 用途 |
 |---|---|
 | **固定工具列**（頁面頂端） | 區塊捷徑（捲動時自動標出目前位置）、層級 / 介面 / 實驗室 / 故障 / 檢視 下拉選單、系統狀態燈 |
-| **🔍 命令面板**（`Ctrl+K`、`⌘K` 或 `/`） | 一個搜尋框找全部：區塊、層級、介面、25 個故障（自動切換層級並注入）、164 題面試題、各種動作；輸入 `?` 看快捷鍵 |
+| **🔍 命令面板**（`Ctrl+K`、`⌘K` 或 `/`） | 一個搜尋框找全部：區塊、層級、介面、25 個故障（自動切換層級並注入）、166 題面試題、各種動作；輸入 `?` 看快捷鍵 |
 | **🎯 專注模式**（檢視選單） | 只顯示目前區塊，適合閱讀或分享畫面 |
 | **🔗 複製連結**（檢視選單 / 題目） | 把目前層級、介面、語言或某一題做成連結分享 |
 
@@ -72,7 +72,7 @@
 | **故障注入實驗室** | 25 題故障；每張卡標出要查的規格章節；可切換到 Staff-Level 實驗室 |
 | **事件紀錄** | 每次注入、修正、警告的說明 |
 | **開機流程** | x86 UEFI、ARM 嵌入式、Cortex-M 三種平台，逐段說明「做什麼、常見故障、怎麼除錯、面試題」，可注入開機故障 |
-| **面試知識庫** | 164 題、19 類，見下方說明 |
+| **面試知識庫** | 166 題、19 類，見下方說明 |
 | **快取一致性 / DVFS / 架構沙盒** | DMA 與 CPU cache 不一致實驗、功耗與熱降頻模型、自組系統算頻寬與功耗 |
 
 | 方塊圖 + 工具列 | 規格章節對照（視覺化面板 + 故障卡） |
@@ -95,7 +95,7 @@
 
 | 分組 | 分類（題數） | 重點 |
 |---|---|---|
-| 圖解 | 架構圖解（16） | MCU、GPU、SoC、PCIe、DMA、Linux 驅動模型、Windows 驅動堆疊、RTOS、行程記憶體配置、馮紐曼 vs 哈佛、五級管線、記憶體階層、I/O 堆疊、NVMe 流程、開機鏈、中斷路徑 |
+| 圖解 | 架構圖解（17） | MCU、GPU、SoC、PCIe、DMA、Linux 驅動模型、Windows 驅動堆疊、RTOS、行程記憶體配置、馮紐曼 vs 哈佛、五級管線、零拷貝、記憶體階層、I/O 堆疊、NVMe 流程、開機鏈、中斷路徑 |
 | 核心基礎 | 作業系統核心觀念（21）、Linux kernel（10）、並行與記憶體模型（8）、計算機架構（13）、C 語言手寫題（8）、嵌入式 C / RTOS（7） | 行程/執行緒、狀態與排程器、ISR 規則、Polling / 中斷 / DMA、記憶體配置、FCFS/SJF/RR、臨界區與 Peterson、死結與銀行家演算法、編譯連結載入、分頁與 page fault、FIFO/LRU/OPT；中斷上下文、鎖、DMA API；spinlock、CAS/ABA、記憶體順序；馮紐曼 vs 哈佛、ISA / RISC vs CISC、ABI、ILP/DLP/TLP、五級管線、快取、TLB；memmove、位元操作、UB 陷阱 |
 | 介面與硬體 | 匯流排協定實務（7）、規格章節速查（21）、GPU 架構（5）、電源管理（5）、控制與訊號處理（6） | I2C/SPI/UART/CAN/USB/PCIe；19 份規格；SIMT、合併存取、佔用率；休眠恢復、runtime PM；PID、Q 格式、FIR/IIR、ADC |
 | 系統與除錯 | 底層系統設計（4）、除錯深度題（5）、量化與架構取捨（8）、網路與虛擬化（5）、安全（6） | 逐步示範解答 + 試算機；面試官追問鏈；Little's law、Amdahl、功耗；NAPI、virtio/SR-IOV；安全開機、TEE、旁通道 |
@@ -141,6 +141,34 @@
 
 `?path=4` 可直接跳到第 4 步。
 
+### 資料被搬了幾次？怎麼優化
+
+**這條路徑的統計**：路徑最下方會自動算出「CPU 複製 X 次、DMA Y 次、零拷貝交接 Z 次」，CPU 複製的步驟以紅色標記。
+
+**📦 複製帳本**：每個層級都對照「常見做法 vs 優化後」，顯示：
+- CPU 複製次數、DMA 次數，以及每個位元組的 DRAM 流量（約等於 DMA 次數 + 2 × CPU 複製次數，因為一次複製要讀又要寫）。
+- 每次複製發生在哪裡，例如 `page cache → 使用者緩衝（copy_to_user）`。
+- 怎麼優化：每種技巧都列出省掉哪次複製、Linux / Windows API 與代價。
+
+| 層級 | 常見 → 優化後（CPU 複製） | 主要技巧 |
+|---|---|---|
+| MCU | 3 → 0 | USB DMA 直接讀樣本緩衝、改用 libusb / WinUSB 繞過 tty、加大傳輸 |
+| 觸控 | 3 → 2 | 資料量只有約 15 KB/s，重點是延遲：SPI-HID + DMA、IRQ 優先權 |
+| HDD | 1 → 0 | `O_DIRECT` / `FILE_FLAG_NO_BUFFERING`、`mmap`、`sendfile` / `TransmitFile` |
+| SSD | 1 → 0 | `O_DIRECT` + io_uring 固定緩衝、輪詢完成、SPDK |
+| Edge AI | 3 → 0 | dma-buf 共享、硬體格式轉換、顯示疊加平面 |
+| AI 叢集 | 2 → 0 | RDMA、GPUDirect RDMA、pinned memory |
+
+**試算機**：輸入資料速率與每核心 memcpy 速度，就能算出兩種做法各要用掉多少 CPU 與 DRAM 頻寬。例如 SSD 7 GB/s 多一次複製就要 70% 的一顆核心；AI 叢集 50 GB/s 的常見做法要 10 顆核心。
+
+另外知識庫新增經典題 **「read() + send() 會複製幾次？」**：
+- **圖解**：read/send、mmap、sendfile、sendfile + SG-DMA、RDMA 五種做法的複製次數與上下文切換次數。
+- **試算機**：算出每種做法要用多少 CPU 與 DRAM 頻寬。
+
+| 複製帳本（Lv.1 MCU） | 零拷貝比較圖 |
+|---|---|
+| ![複製帳本](docs/screenshots/57-copy-ledger.png) | ![零拷貝](docs/screenshots/58-kb-zero-copy.png) |
+
 | Lv.4 SSD：DMA 寫入主機記憶體（Linux） | Lv.1 MCU：USB 進入主機（Windows） |
 |---|---|
 | ![SSD 資料路徑](docs/screenshots/53-data-path-ssd.png) | ![MCU 資料路徑](docs/screenshots/54-data-path-mcu.png) |
@@ -170,11 +198,11 @@
 
 ## 架構圖解
 
-16 張手繪 SVG 大圖，中英雙語。來源有四處：
+17 張手繪 SVG 大圖，中英雙語。來源有四處：
 - 知識庫的「架構圖解」分類。
 - 方塊圖右上角的 **📐 架構圖解**：依目前層級開對應的圖，MCU → MCU 圖、AI 叢集 → GPU 圖、SSD → NVMe 流程，以此類推。
 - 懸停資訊卡上的 📐 按鈕：例如 MCU、DMA、PCIe 交換器、GPU。
-- 自動附在 24 張相關題目上，例如 GPU SIMT、RTOS、中斷、DMA API、Linux device model、PCIe TLP、行程記憶體配置、五級管線、記憶體階層、安全開機。
+- 自動附在 26 張相關題目上，例如 GPU SIMT、RTOS、中斷、DMA API、Linux device model、PCIe TLP、行程記憶體配置、五級管線、記憶體階層、安全開機。
 
 | 圖 | 內容 |
 |---|---|
@@ -194,6 +222,7 @@
 | **行程記憶體配置** | kernel / stack / mmap / heap / .bss / .data / .rodata / .text，變數放在哪一段的例子，以及 MCU 的 flash / SRAM 版本 |
 | **馮紐曼 vs 哈佛** | 共用匯流排 vs 分開的指令 / 資料匯流排，以及現代 CPU 的修改型哈佛（分開的 L1 I/D cache） |
 | **五級管線** | IF / ID / EX / MEM / WB 與管線暫存器、forwarding 路徑，以及含 load-use 停頓的時序圖 |
+| **零拷貝** | read/send、mmap、sendfile、sendfile + SG-DMA、RDMA 各自的 DMA / CPU 複製次數與切換次數 |
 
 | MCU 方塊圖 | GPU 架構 |
 |---|---|
@@ -396,11 +425,11 @@ CoreFlow-Lab/
 │   ├── staffLab.js             Staff-Level 實驗室
 │   ├── bootFlow.js             開機流程
 │   ├── specRefs.js             規格章節對照
-│   ├── kbDiagrams.js           16 張架構圖解（內嵌 SVG）
-│   ├── interviewBank.js        面試知識庫（164 題、試算機、小工具）
+│   ├── kbDiagrams.js           17 張架構圖解（內嵌 SVG）
+│   ├── interviewBank.js        面試知識庫（166 題、試算機、小工具）
 │   ├── toolbar.js              固定工具列、選單、專注模式、命令面板、新手導覽
 │   ├── hoverCards.js           方塊圖懸停資訊卡（關鍵數字、除錯、相關故障、規格）
-│   └── dataPath.js             端到端資料路徑（感測器 → DMA → 驅動 → 使用者空間 → GUI）
+│   └── dataPath.js             端到端資料路徑（感測器 → DMA → 驅動 → 使用者空間 → GUI）＋複製帳本與優化
 └── docs/screenshots/
 ```
 
@@ -482,6 +511,7 @@ python -m http.server 8080
 
 | 版本 | 重點 |
 |---|---|
+| v2.2 | 複製帳本：每個層級「常見 vs 優化後」的 CPU 複製 / DMA 次數、DRAM 流量、優化技巧（Linux / Windows API 與代價）與成本試算機；零拷貝比較圖與「read() + send() 複製幾次」題目 |
 | v2.1 | 端到端資料路徑（6 個層級，從感測器 / 裝置經 DMA、驅動、使用者空間到 GUI，Linux / Windows API 對照、方塊圖同步亮起）；作業系統與計算機架構補 16 題（ISR 規則、I/O 方式、行程狀態、記憶體配置、排程 / 銀行家 / 分頁置換試算機、編譯連結載入、ISA、ABI、平行處理、五級管線）與 3 張新圖 |
 | v2.0 | 5 張新架構圖（PCIe、DMA、Linux 驅動模型、Windows 驅動堆疊、RTOS）、方塊圖懸停資訊卡（83 個元件的關鍵數字、除錯、相關故障、規格，可釘住） |
 | v1.9 | 新手導覽、手機版標題列精簡與單行工具列（☰ 區塊選單）、回到頂端按鈕、方塊圖「📐 架構圖解」捷徑、README 整合 |

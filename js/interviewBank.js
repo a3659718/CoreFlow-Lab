@@ -1885,6 +1885,24 @@ void add4(float *d, const float *a, const float *b, int n)
         L('SSD → host: when the command is done, firmware has the PCIe IP send an MSI-X message, which crosses the link and becomes a host CPU interrupt.', 'SSD → 主機：命令完成後，韌體讓 PCIe IP 送出 MSI-X 訊息，經過連結變成主機 CPU 的中斷。'),
         L('Firmware often polls hot queues instead of taking an interrupt per command, just like the host does at high IOPS.', '韌體常對繁忙的佇列改用輪詢，不再每個命令都中斷，就像主機在高 IOPS 時一樣。')],
       followups: [L('Where would you add a timestamp to measure command latency inside the drive?', '要量測碟內命令延遲，你會在哪裡加時間戳？')], tryIt: { tier: 'ssd', iface: 'dma' } }),
+    xcard({ cat: 'quant', diagram: 'zerocopy', title: L('Counting copies: read/send vs mmap vs sendfile vs zero copy', '數複製次數：read/send vs mmap vs sendfile vs 零拷貝'),
+      points: [
+        L('A classic question: serve a file over the network. read() + send() copies twice on the CPU (page cache → user → socket) and crosses user / kernel four times.', '經典題：把檔案經網路送出。read() + send() 會用 CPU 複製兩次（page cache → 使用者 → socket），並在使用者 / 核心間切換四次。'),
+        L('mmap removes one copy; sendfile keeps the data in the kernel (2 switches); with a scatter-gather NIC the CPU copies nothing.', 'mmap 省掉一次複製；sendfile 讓資料留在核心（2 次切換）；網卡支援 scatter-gather 時 CPU 完全不用複製。'),
+        L('Each CPU copy costs time (~10 GB/s per core) and 2× the bytes in DRAM traffic; at 100 Gbit/s that is more than a core per copy.', '每次 CPU 複製都要花時間（每核心約 10 GB/s），還有 2 倍位元組的 DRAM 流量；100 Gbit/s 時每次複製就要超過一顆核心。'),
+        L('How to optimise anywhere: share buffers instead of copying (dma-buf, fixed buffers), let devices DMA where the data is needed, batch to cut syscalls, poll when events are frequent.', '各處通用的優化：用共享緩衝取代複製（dma-buf、固定緩衝）、讓裝置直接 DMA 到需要資料的地方、批次處理減少系統呼叫、事件頻繁時改輪詢。')],
+      calc: { inputs: [
+        { k: 'rate', label: L('throughput (MB/s)', '吞吐量（MB/s）'), v: 5000, min: 1, max: 1e6, step: 1 },
+        { k: 'mem', label: L('memcpy per core (GB/s)', '每核心 memcpy（GB/s）'), v: 10, min: 0.5, max: 200, step: 0.5 },
+        { k: 'kb', label: L('bytes per call (KB)', '每次呼叫資料量（KB）'), v: 64, min: 0.5, max: 1e6, step: 0.5 },
+        { k: 'sw', label: L('cost per user / kernel switch (µs)', '每次使用者 / 核心切換成本（µs）'), v: 0.5, min: 0.01, max: 100, step: 0.01 }],
+        out: (v) => {
+          const calls = v.rate * 1000 / v.kb;
+          const cost = (cpu, sw) => cpu * v.rate / (v.mem * 1000) * 100 + calls * sw * v.sw / 1e6 * 100;
+          const rows = [['read() + send()', 2, 4], ['mmap() + send()', 1, 4], ['sendfile()', 1, 2], ['sendfile() + SG-DMA', 0, 2]];
+          return rows.map(([n, cpu, sw]) => { const c = cost(cpu, sw); const ct = c > 100 ? tr(`${(c / 100).toFixed(2)} cores`, `${(c / 100).toFixed(2)} 顆核心`) : `${c.toFixed(1)} % ${tr('of a core', '（一顆核心）')}`; return [n, `${ct} · DRAM ${((2 + 2 * cpu) * v.rate / 1000).toFixed(1)} GB/s`, c > 100 ? 'bad' : c > 30 ? 'warn' : 'ok']; });
+        } },
+      followups: [L('How many copies and switches does your logging path make per message?', '你的 log 路徑每則訊息會複製幾次、切換幾次？'), L('Why might sendfile not be zero-copy on your NIC?', '為什麼在你的網卡上 sendfile 可能不是零拷貝？')], tryIt: { tier: 'ai', iface: 'bounce' } }),
   ];
 
   /* ---------------- UI ---------------- */
