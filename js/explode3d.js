@@ -175,9 +175,46 @@
         });
         b.push(B('busbar', 226, 0, 10, 50, 30, 10, 0.7, 'amber', { dir: [1, 0, 0] }));
         return b; } },
+    cpo: { gap: 40, fit: 760, max: 0.85, note: L('Bottom → top: package substrate · switch ASIC with its SerDes ring · 8 optical engines (carrier → PIC → EIC) with fibre attach units pulling outward · cold plate. Left: front-panel external laser source; front: fibre shuffle to MPO.', '由下到上：封裝基板 · 交換 ASIC 與 SerDes 環 · 8 顆光學引擎（載板 → PIC → EIC），光纖接合單元往外拉出 · 水冷板。左邊是前面板外部雷射光源，前方是光纖重排到 MPO。'),
+      boxes: () => {
+        const b = [
+          B('o_substrate', 0, 0, 380, 380, 6, 0, 0, 'green', { label: L('substrate', '基板') }),
+          B('o_switch', 0, 0, 140, 140, 8, 6, 1, 'amber', { label: 'ASIC' }),
+          B('o_serdes', 0, -64, 128, 8, 2, 14, 1.6, 'cyan'), B('o_serdes', 0, 64, 128, 8, 2, 14, 1.6, 'cyan'),
+          B('o_serdes', -64, 0, 8, 112, 2, 14, 1.6, 'cyan'), B('o_serdes', 64, 0, 8, 112, 2, 14, 1.6, 'cyan'),
+          B('coldplate', 0, 0, 180, 180, 16, 20, 4.5, 'blue', { label: L('cold plate', '水冷板'), deco: 'fins' }),
+          B('o_els', -300, 0, 70, 180, 34, 0, 0, 'red', { label: 'ELS' }),
+          B('o_shuffle', 0, 270, 380, 44, 20, 0, 0, 'green', { label: L('fibre shuffle', '光纖重排') })];
+        const oes = [[-40, -125, 64, 60, [0, -1, 0]], [40, -125, 64, 60, [0, -1, 0]], [-40, 125, 64, 60, [0, 1, 0]], [40, 125, 64, 60, [0, 1, 0]],
+          [-125, -40, 60, 64, [-1, 0, 0]], [-125, 40, 60, 64, [-1, 0, 0]], [125, -40, 60, 64, [1, 0, 0]], [125, 40, 60, 64, [1, 0, 0]]];
+        oes.forEach(([x, y, w, h, d], i) => {
+          b.push(B('o_oe', x, y, w, h, 2, 6, 1, 'gray'));
+          b.push(B('o_pic', x, y, w - 6, h - 6, 4, 8, 1.8, 'violet', i === 0 ? { label: 'PIC' } : {}));
+          b.push(B('o_eic', x, y, w - 22, h - 22, 3, 12, 2.6, 'cyan'));
+          const fx = x + d[0] * (w / 2 + 10), fy = y + d[1] * (h / 2 + 10);
+          b.push(B('o_fau', fx, fy, d[0] ? 14 : 40, d[0] ? 40 : 14, 8, 8, 1.2, 'gray', { dir: d }));
+        });
+        return b; } },
+    lidar: { gap: 40, fit: 640, max: 0.78, note: L('Bottom → top: base (motor + encoder, T1 PHY + PTP, power) · rotary coupler · spinning head with lasers, GaN driver, TX / RX lenses, SPAD + TDC and the FPGA · heated window lifting away. Right: an FMCW silicon-photonics chip for comparison. The head spins.', '由下到上：底座（馬達 + 編碼器、T1 PHY + PTP、電源）· 旋轉耦合器 · 旋轉光學頭：雷射、GaN 驅動、TX / RX 透鏡、SPAD + TDC 與 FPGA · 加熱窗口往外拉開。右邊是對照用的 FMCW 矽光子晶片。光學頭會轉。'),
+      boxes: () => [
+        B('l_base', 0, 0, 260, 260, 40, 0, 0, 'steel', { label: L('base', '底座') }),
+        B('l_motor', 0, 0, 120, 120, 14, 40, 0.8, 'amber', { round: true }),
+        B('l_phy', 180, 40, 40, 70, 24, 8, 1, 'green', { dir: [1, 0, 0] }),
+        B('l_pwr', -180, 40, 40, 70, 24, 8, 1, 'amber', { dir: [-1, 0, 0] }),
+        B('l_coupler', 0, 0, 150, 150, 8, 54, 1.6, 'green', { round: true }),
+        B('l_scan', 0, 0, 230, 230, 8, 62, 2.4, 'steel', { round: true, deco: 'platter' }),
+        B('l_laser', -50, -40, 60, 36, 30, 70, 3.2, 'red', { label: L('lasers', '雷射') }),
+        B('l_driver', -50, 4, 60, 30, 8, 70, 3.2, 'amber', { label: 'GaN' }),
+        B('l_txopt', -50, -78, 48, 12, 36, 70, 3.2, 'cyan'),
+        B('l_rxopt', 40, -78, 70, 12, 46, 70, 3.2, 'cyan'),
+        B('l_det', 40, -40, 60, 36, 30, 70, 3.2, 'pink', { label: 'SPAD' }),
+        B('l_tdc', 40, 4, 60, 30, 8, 70, 3.2, 'violet', { label: 'TDC' }),
+        B('l_fpga', 0, 60, 130, 40, 8, 70, 3.2, 'cyan', { label: 'FPGA' }),
+        B('l_window', 0, 0, 250, 250, 8, 120, 7, 'cyan', { glass: true, label: L('window', '窗口'), dir: [0, -0.2, 1] }),
+        B('l_fmcw', 320, 0, 90, 70, 6, 0, 0, 'violet', { label: 'FMCW' })] },
   };
   /** Which 2D view gets which 3D model. */
-  const FOR_VIEW = { touch: 'touch', gpu: 'gpu', ssd: 'ssd', rack: 'rack', tray: 'tray', hdd: 'hdd', edge: 'edge', glasses: 'glasses', glassesflow: 'glasses' };
+  const FOR_VIEW = { touch: 'touch', gpu: 'gpu', ssd: 'ssd', rack: 'rack', tray: 'tray', hdd: 'hdd', edge: 'edge', glasses: 'glasses', glassesflow: 'glasses', cpo: 'cpo', lidar: 'lidar' };
 
   /* ---------------- rendering ---------------- */
   const state = { rx: 58, rz: -32, explode: 0.65, cur: 0, model: null, world: null, view: null, onPick: null, boxes: [] };

@@ -1,6 +1,6 @@
 /* =====================================================================
  * CoreFlow Lab: product explorer, "take the products apart"
- * (one product per simulator tier, plus camera AI smart glasses)
+ * (one product per simulator tier, plus smart glasses and a robotaxi)
  * ---------------------------------------------------------------------
  * Five animated SVG scenes: rack → compute tray → GPU package, plus the
  * liquid-cooling loop and the power chain. Flow layers (coolant, air,
@@ -546,9 +546,192 @@
     return svg;
   }
 
+  /* ---------------- AI rack: co-packaged optics (CPO) ---------------- */
+  function sceneCpo() {
+    start(900, 520, 'Co-packaged optics');
+    title(L('Co-packaged optics: light leaves right next to the switch chip', '共同封裝光學（CPO）：光就在交換晶片旁邊出去'));
+    comp('o_els'); rect(20, 140, 64, 160, 'red'); label(52, 214, 'ELS', { fs: 11 }); label(52, 232, L('laser', '雷射'), { fs: 9, fw: 400, fill: '#f5b5b5' }); endComp();
+    comp('o_substrate'); rect(120, 50, 340, 340, 'green', { fill: '#0b1a14', r: 8 }); label(128, 382, L('substrate', '基板'), { fs: 9, fill: '#8fd3b5', fw: 400, anchor: 'start' }); endComp();
+    comp('o_switch'); rect(220, 150, 140, 140, 'amber'); label(290, 212, L('Switch ASIC', '交換 ASIC'), { fs: 11.5 }); label(290, 230, '51.2–102.4 Tb/s', { fs: 9, fw: 400, fill: '#d6c48a' }); endComp();
+    comp('o_serdes'); rect(226, 156, 128, 7, 'cyan', { r: 2, sw: 1 }); rect(226, 277, 128, 7, 'cyan', { r: 2, sw: 1 }); rect(226, 166, 7, 108, 'cyan', { r: 2, sw: 1 }); rect(347, 166, 7, 108, 'cyan', { r: 2, sw: 1 }); label(290, 258, 'SerDes', { fs: 8.5, fill: '#9fd8e6', fw: 400 }); endComp();
+    const oes = [[222, 72, 60, 58], [298, 72, 60, 58], [222, 312, 60, 58], [298, 312, 60, 58], [142, 152, 58, 56], [142, 232, 58, 56], [380, 152, 58, 56], [380, 232, 58, 56]];
+    comp('o_oe'); oes.forEach(([x, y, w, h]) => { rect(x, y, w, h, 'violet', { r: 4 }); label(x + w / 2, y + h / 2 + 4, 'OE', { fs: 9.5 }); }); endComp();
+    comp('o_fau');
+    [[232, 62, 40, 10], [308, 62, 40, 10], [232, 370, 40, 10], [308, 370, 40, 10], [132, 160, 10, 40], [132, 240, 10, 40], [438, 160, 10, 40], [438, 240, 10, 40]].forEach(([x, y, w, h]) => rect(x, y, w, h, 'gray', { r: 2, sw: 1 }));
+    endComp();
+    comp('o_shuffle'); rect(60, 432, 470, 40, 'green'); label(295, 456, L('fibre shuffle → MPO front panel', '光纖重排 → MPO 前面板'), { fs: 10.5 }); endComp();
+    flow('data', 'M 132 192 H 104 V 432', { w: 1.8 });
+    flow('data', 'M 132 272 H 104', { w: 1.8 });
+    flow('data', 'M 252 62 V 42 H 104 V 160', { w: 1.8 });
+    flow('data', 'M 328 62 V 42 H 494 V 432', { w: 1.8 });
+    flow('data', 'M 448 180 H 494', { w: 1.8 });
+    flow('data', 'M 448 260 H 494', { w: 1.8 });
+    flow('data', 'M 252 380 V 432', { w: 1.8 });
+    flow('data', 'M 328 380 V 432', { w: 1.8, label: [334, 420, 'start', L('fibres', '光纖')] });
+    flow('power', 'M 84 170 H 132', { w: 2, arrow: [132, 170, 0] });
+    flow('power', 'M 84 250 H 132', { w: 2, arrow: [132, 250, 0] });
+    label(52, 128, L('CW light', '連續光'), { fs: 9, fill: '#fbbf24', fw: 400 });
+    // one optical engine, side view
+    label(730, 58, L('One optical engine (side view)', '一顆光學引擎（側視）'), { fs: 11, fill: '#c9bdf5' });
+    comp('o_eic'); rect(620, 76, 200, 40, 'cyan'); label(720, 100, L('EIC: drivers + TIAs', 'EIC：驅動器 + TIA'), { fs: 10 }); for (let x = 632; x <= 808; x += 16) circle(x, 122, 2.5, 'cyan', { sw: 1 }); endComp();
+    comp('o_pic'); rect(580, 128, 270, 64, 'violet'); label(640, 148, L('PIC (Si photonics)', 'PIC（矽光子）'), { fs: 9.5 }); el('path', { d: 'M 590 176 H 850', stroke: '#c4b5fd', 'stroke-width': 2, fill: 'none', 'pointer-events': 'none' }); endComp();
+    flow('data', 'M 592 176 H 848', { w: 1.5 });
+    comp('o_mod'); [690, 716, 742].forEach((x) => circle(x, 166, 8, 'pink', { fill: 'none', sw: 2 })); endComp();
+    comp('o_pd'); rect(776, 168, 30, 16, 'amber', { r: 2 }); endComp();
+    comp('o_fau'); rect(850, 158, 34, 36, 'gray', { r: 3 }); endComp();
+    comp('o_substrate'); rect(580, 198, 304, 14, 'green', { r: 3 }); endComp();
+    label(716, 230, L('micro-ring modulators', '微環調變器'), { fs: 9, fill: '#f5c2dc', fw: 400 });
+    label(791, 246, L('Ge photodiode', '鍺光偵測器'), { fs: 9, fill: '#fde68a', fw: 400 });
+    label(888, 262, L('fibre attach', '光纖接合'), { fs: 9, fill: '#c3cbe0', fw: 400, anchor: 'end' });
+    // compare: pluggable
+    label(730, 298, L('Compare: pluggable OSFP module', '對照：可插拔 OSFP 光模組'), { fs: 11, fill: '#c9bdf5' });
+    comp('o_trace'); rect(580, 352, 96, 14, 'amber', { r: 3 }); endComp();
+    label(628, 344, L('long PCB trace', '長 PCB 走線'), { fs: 9, fill: '#fde68a', fw: 400 });
+    comp('o_osfp'); rect(680, 312, 206, 116, 'gray', { fill: '#121a2c' }); label(783, 330, '800G OSFP', { fs: 10.5 }); label(783, 420, L('CMIS over I²C · DOM', 'CMIS（I²C）· DOM'), { fs: 9, fw: 400, fill: '#9fb0cc' }); endComp();
+    comp('o_dsp'); rect(692, 342, 60, 52, 'cyan'); label(722, 372, 'DSP', { fs: 10.5 }); endComp();
+    comp('o_pltx'); rect(762, 342, 70, 52, 'pink'); label(797, 366, L('lasers', '雷射'), { fs: 9.5 }); label(797, 380, 'TIA', { fs: 9 }); endComp();
+    comp('o_cmis'); rect(842, 342, 36, 52, 'green'); label(860, 372, 'MCU', { fs: 8.5 }); endComp();
+    label(580, 452, L('Pluggable: ~15 pJ/bit (DSP + long trace)', '可插拔：約 15 pJ/bit（DSP + 長走線）'), { fs: 10, anchor: 'start', fill: '#c3cbe0', fw: 500 });
+    label(580, 470, L('CPO: ~5 pJ/bit (short reach, no DSP)', 'CPO：約 5 pJ/bit（短距、沒有 DSP）'), { fs: 10, anchor: 'start', fill: '#8fd3b5', fw: 500 });
+    el('text', { x: 16, y: 508, 'font-size': 10, fill: '#9fb0cc' }, svg, T(L('Simplified from public CPO announcements (e.g. TSMC COUPE-based engines, external laser sources). Not any vendor\'s design.', '依公開 CPO 發表資訊簡化（例如 TSMC COUPE 光學引擎、外部雷射光源），不是任何廠商的設計。')));
+    return svg;
+  }
+
+  /* ---------------- robotaxi: sensor layout (top view) ---------------- */
+  function sceneAv() {
+    start(900, 520, 'Robotaxi sensor layout');
+    title(L('Robotaxi (Waymo-class): sensors and compute, top view', '自駕計程車（Waymo 類）：感測器與運算，俯視'));
+    // fields of view (decoration)
+    el('circle', { cx: 450, cy: 260, r: 238, fill: 'rgba(34,211,238,0.04)', stroke: '#1e5266', 'stroke-dasharray': '4 5', class: 'px-deco' });
+    el('path', { d: 'M 676 260 L 890 150 L 890 370 Z', fill: 'rgba(244,114,182,0.07)', stroke: '#6b2450', class: 'px-deco' });
+    el('path', { d: 'M 230 205 L 40 90 L 40 230 Z', fill: 'rgba(244,114,182,0.07)', stroke: '#6b2450', class: 'px-deco' });
+    el('path', { d: 'M 230 315 L 40 290 L 40 430 Z', fill: 'rgba(244,114,182,0.07)', stroke: '#6b2450', class: 'px-deco' });
+    el('path', { d: 'M 668 175 L 890 60 L 890 100 Z', fill: 'rgba(96,165,250,0.08)', stroke: '#1e3a6b', class: 'px-deco' });
+    label(450, 40, L('overlapping 360° coverage · up to ~500 m', '重疊 360° 覆蓋 · 最遠約 500 m'), { fs: 9.5, fill: '#7fb6c8', fw: 400 });
+    comp('a_vehicle');
+    rect(230, 150, 440, 220, 'steel', { fill: '#10172a', sw: 2, r: 60 });
+    [[280, 138], [560, 138], [280, 368], [560, 368]].forEach(([x, y]) => rect(x, y, 60, 14, 'gray', { r: 4, fill: '#1d2740' }));
+    endComp();
+    label(250, 395, L('rear', '車尾'), { fs: 9, fill: '#7d8aa5', fw: 400 });
+    label(650, 395, L('front →', '車頭 →'), { fs: 9, fill: '#7d8aa5', fw: 400 });
+    comp('a_dome'); circle(450, 260, 46, 'steel', { fill: '#161f33', sw: 1.6 }); endComp();
+    label(450, 322, L('roof sensor dome', '車頂感測罩'), { fs: 9, fill: '#9fb0cc', fw: 400 });
+    comp('a_lidar_top');
+    const sp = el('g', { class: 'px-spin' });
+    el('circle', { cx: 450, cy: 260, r: 20, fill: '#2a1022', stroke: TONE.pink, 'stroke-width': 1.5, class: 'px-shape' }, sp);
+    el('path', { d: 'M 450 260 L 450 242', stroke: TONE.pink, 'stroke-width': 2.5, 'pointer-events': 'none' }, sp);
+    endComp();
+    label(450, 290, 'LiDAR', { fs: 8.5, fill: '#f5c2dc' });
+    comp('a_cam');
+    [0, 45, 90, 135, 180, 225, 270, 315].forEach((a) => { const r = a * Math.PI / 180; rect(450 + 36 * Math.cos(r) - 4, 260 + 36 * Math.sin(r) - 4, 8, 8, 'pink', { r: 1.5, sw: 1 }); });
+    [[656, 226], [656, 286], [446, 154], [446, 358], [236, 256]].forEach(([x, y]) => rect(x, y, 8, 8, 'pink', { r: 1.5, sw: 1 }));
+    endComp();
+    label(450, 132, L('cameras ×13', '相機 ×13'), { fs: 9.5, fill: '#f5c2dc' });
+    comp('a_lidar_peri'); circle(670, 260, 9, 'pink'); circle(240, 205, 8, 'pink'); circle(240, 315, 8, 'pink'); endComp();
+    label(700, 266, L('front lidar', '前光達'), { fs: 9, fill: '#f5c2dc', fw: 400, anchor: 'start' });
+    label(30, 250, L('rear lidars', '後光達'), { fs: 9, fill: '#f5c2dc', fw: 400, anchor: 'start' });
+    comp('a_radar'); [[656, 168], [656, 344], [236, 166], [236, 346], [520, 148], [520, 364]].forEach(([x, y]) => rect(x, y, 14, 8, 'blue', { r: 2, sw: 1 })); endComp();
+    label(700, 112, L('front radar', '前雷達'), { fs: 9, fill: '#9cc2f5', fw: 400, anchor: 'start' });
+    label(226, 160, L('radar ×6', '雷達 ×6'), { fs: 9, fill: '#9cc2f5', fw: 400, anchor: 'end' });
+    comp('a_ear'); [[380, 156], [380, 364], [610, 160], [610, 360]].forEach(([x, y]) => circle(x, y, 3.5, 'pink', { sw: 1 })); endComp();
+    label(380, 395, L('EARs (audio)', 'EARs（音訊）'), { fs: 9, fill: '#f5c2dc', fw: 400 });
+    comp('a_clean'); rect(498, 250, 8, 20, 'blue', { r: 2, sw: 1 }); rect(680, 246, 6, 28, 'blue', { r: 2, sw: 1 }); endComp();
+    comp('a_compute'); rect(262, 214, 74, 92, 'cyan'); label(299, 256, L('compute', '主運算'), { fs: 10 }); label(299, 272, L('(trunk)', '（後車廂）'), { fs: 8.5, fw: 400, fill: '#9fd8e6' }); endComp();
+    comp('a_switch'); rect(344, 214, 56, 36, 'green'); label(372, 236, 'TSN', { fs: 9.5 }); endComp();
+    comp('a_fallback'); rect(344, 258, 56, 36, 'violet'); label(372, 280, L('backup', '備援'), { fs: 9 }); endComp();
+    comp('a_storage'); rect(262, 312, 74, 24, 'violet'); label(299, 328, L('logger', '記錄器'), { fs: 9 }); endComp();
+    comp('a_power'); rect(344, 302, 56, 34, 'amber'); label(372, 323, '2× LV', { fs: 9 }); endComp();
+    comp('a_gnss'); rect(506, 196, 46, 22, 'green'); label(529, 211, 'GNSS', { fs: 8.5 }); endComp();
+    comp('a_modem'); rect(506, 302, 46, 22, 'green'); label(529, 317, '5G', { fs: 9 }); endComp();
+    comp('a_dbw'); rect(580, 200, 64, 120, 'amber'); label(612, 252, L('by-wire', '線控'), { fs: 9.5 }); label(612, 268, L('steer', '轉向'), { fs: 8.5, fw: 400, fill: '#d6c48a' }); label(612, 282, L('brake', '煞車'), { fs: 8.5, fw: 400, fill: '#d6c48a' }); endComp();
+    flow('data', 'M 450 214 V 190 H 372 V 214', { w: 2 });
+    flow('data', 'M 336 232 H 344', { w: 2 });
+    flow('data', 'M 299 214 V 176 H 612 V 200', { w: 2, arrow: [612, 200, Math.PI / 2], label: [540, 172, 'middle', L('commands', '指令')] });
+    flow('power', 'M 372 336 V 352 H 612 V 320', { w: 2, arrow: [612, 320, -Math.PI / 2] });
+    label(16, 470, L('Public 6th-gen Waymo Driver figures: 13 cameras · 4 lidar · 6 radar · external audio receivers (5th gen: 29 cameras, 5 lidar, 6 radar).', '第 6 代 Waymo Driver 公開數字：13 顆相機 · 4 顆光達 · 6 顆雷達 · 外部音訊接收器（第 5 代：29 顆相機、5 顆光達、6 顆雷達）。'), { fs: 10, anchor: 'start', fill: '#c3cbe0', fw: 500 });
+    el('text', { x: 16, y: 508, 'font-size': 10, fill: '#9fb0cc' }, svg, T(L('Waymo-class, simplified from public information; part positions are illustrative, not an official design.', 'Waymo 類，依公開資訊簡化；元件位置僅為示意，不是官方設計。')));
+    return svg;
+  }
+
+  /* ---------------- robotaxi: lidar teardown ---------------- */
+  function sceneLidar() {
+    start(900, 520, 'Lidar teardown');
+    title(L('Spinning time-of-flight lidar: inside the head', '旋轉式飛行時間光達：光學頭內部'));
+    comp('l_window'); rect(60, 80, 360, 16, 'cyan', { r: 6, fill: '#0c2230' }); rect(60, 96, 16, 276, 'cyan', { r: 3, fill: '#0c2230' }); rect(404, 96, 16, 276, 'cyan', { r: 3, fill: '#0c2230' }); endComp();
+    label(240, 72, L('optical window (heated)', '光學窗口（加熱）'), { fs: 9, fill: '#9fd8e6', fw: 400 });
+    comp('l_scan'); rect(90, 108, 300, 240, 'steel', { fill: '#111a2e', r: 10 }); label(330, 338, L('spinning head', '旋轉光學頭'), { fs: 9, fill: '#9fb0cc', fw: 400 }); endComp();
+    label(240, 124, L('spins 360° at ~10–20 Hz', '約 10–20 Hz 旋轉 360°'), { fs: 9, fill: '#9fb0cc', fw: 400 });
+    comp('l_laser'); rect(110, 136, 80, 38, 'red'); label(150, 159, L('lasers', '雷射'), { fs: 10 }); endComp();
+    comp('l_driver'); rect(110, 182, 80, 30, 'amber'); label(150, 201, L('GaN driver', 'GaN 驅動'), { fs: 9 }); endComp();
+    comp('l_txopt'); rect(200, 130, 24, 50, 'cyan', { r: 12 }); endComp();
+    label(212, 194, 'TX', { fs: 9, fill: '#9fd8e6' });
+    comp('l_rxopt'); rect(200, 232, 24, 70, 'cyan', { r: 12 }); endComp();
+    label(212, 316, 'RX', { fs: 9, fill: '#9fd8e6' });
+    comp('l_det'); rect(110, 240, 80, 38, 'pink'); label(150, 263, 'SPAD', { fs: 10 }); endComp();
+    comp('l_tdc'); rect(110, 286, 80, 30, 'violet'); label(150, 305, 'TDC', { fs: 9.5 }); endComp();
+    comp('l_fpga'); rect(250, 280, 120, 40, 'cyan'); label(310, 304, 'FPGA / SoC', { fs: 10 }); endComp();
+    comp('l_coupler'); rect(150, 356, 180, 18, 'green'); label(240, 369, L('rotary coupler', '旋轉耦合器'), { fs: 9 }); endComp();
+    comp('l_base'); rect(60, 380, 360, 62, 'steel', { fill: '#141c30', r: 6 }); endComp();
+    comp('l_motor'); rect(72, 392, 110, 38, 'amber'); label(127, 415, L('motor + encoder', '馬達 + 編碼器'), { fs: 9 }); endComp();
+    comp('l_phy'); rect(190, 392, 104, 38, 'green'); label(242, 409, 'T1 PHY', { fs: 9.5 }); label(242, 423, '+ PTP', { fs: 8.5, fw: 400, fill: '#8fd3b5' }); endComp();
+    comp('l_pwr'); rect(302, 392, 106, 38, 'amber'); label(355, 415, L('power + heater', '電源 + 加熱'), { fs: 9 }); endComp();
+    el('rect', { x: 470, y: 130, width: 18, height: 180, rx: 3, fill: '#1d2740', stroke: '#5b6782', class: 'px-deco' });
+    label(479, 326, L('target', '目標'), { fs: 9, fill: '#9fb0cc', fw: 400 });
+    flow('data', 'M 224 156 H 470', { w: 2.2, arrow: [470, 156, 0], label: [330, 150, 'middle', L('905 nm pulse', '905 nm 脈衝')] });
+    flow('data', 'M 470 266 H 224', { w: 2.2, arrow: [226, 266, Math.PI], label: [430, 260, 'middle', L('return', '回波')] });
+    flow('data', 'M 190 301 H 250', { w: 2 });
+    flow('power', 'M 240 380 V 374', { w: 2 });
+    label(16, 470, L('One pulse → time of flight → one point: d = c·t / 2 (200 m ≈ 1.33 µs). Millions of points per second.', '一發脈衝 → 飛行時間 → 一個點：d = c·t / 2（200 m ≈ 1.33 µs）。每秒數百萬點。'), { fs: 10, anchor: 'start', fill: '#c3cbe0', fw: 500 });
+    // FMCW comparison
+    comp('l_fmcw'); rect(580, 70, 300, 168, 'violet', { fill: '#141030' }); label(730, 90, L('FMCW silicon-photonics lidar', 'FMCW 矽光子光達'), { fs: 10.5 });
+    [[592, 104, L('chirped 1550 nm laser', 'chirp 1550 nm 雷射')], [736, 104, L('on-chip waveguides', '晶片上的波導')], [592, 170, L('coherent RX', '同調接收')], [736, 170, L('FFT → range + speed', 'FFT → 距離 + 速度')]].forEach(([x, y, t]) => { el('rect', { x, y, width: 134, height: 54, rx: 6, fill: '#1d1840', stroke: '#3d3575', class: 'px-shape' }); label(x + 67, y + 31, t, { fs: 9, fw: 500 }); });
+    endComp();
+    const rows = [[L('', ''), 'ToF', 'FMCW'], [L('range', '測距'), L('c·t/2 timing', 'c·t/2 計時'), L('beat frequency', '拍頻')], [L('velocity', '速度'), L('frame to frame', '跨幀推算'), L('per point (Doppler)', '每點都有（都卜勒）')], [L('wavelength', '波長'), L('905 nm, Si SPAD', '905 nm，矽 SPAD'), L('1550 nm, Ge/InGaAs', '1550 nm，Ge/InGaAs')], [L('interference', '干擾'), L('needs coding', '需要編碼'), L('coherent, robust', '同調、抗干擾')], [L('cost today', '目前成本'), L('lower', '較低'), L('higher', '較高')]];
+    rows.forEach(([a, b, d], i) => { const y = 272 + i * 22; const head = i === 0; label(584, y, a, { fs: 9.5, anchor: 'start', fill: '#9fb0cc', fw: 500 }); label(696, y, b, { fs: 9.5, fill: head ? '#f5c2dc' : '#dbe4f3', fw: head ? 700 : 400 }); label(822, y, d, { fs: 9.5, fill: head ? '#c9bdf5' : '#dbe4f3', fw: head ? 700 : 400 }); });
+    el('path', { d: 'M 580 280 H 886', stroke: '#2a3a5e', 'pointer-events': 'none' });
+    el('text', { x: 16, y: 508, 'font-size': 10, fill: '#9fb0cc' }, svg, T(L('Generic spinning lidar, simplified from public material; not any specific product.', '一般旋轉式光達，依公開資料簡化，不是任何特定產品。')));
+    return svg;
+  }
+
+  /* ---------------- robotaxi: system data flow ---------------- */
+  function sceneAvFlow() {
+    start(900, 520, 'Robotaxi system flow');
+    title(L('Robotaxi: sensors → time sync → compute → actuators', '自駕計程車：感測器 → 時間同步 → 運算 → 致動器'));
+    const ins = [['a_cam', L('Cameras ×13', '相機 ×13'), L('GMSL serial', 'GMSL 串列'), 'pink'], ['a_lidar_top', L('Lidar ×4', '光達 ×4'), 'T1 Eth', 'pink'], ['a_radar', L('Radar ×6', '雷達 ×6'), 'Ethernet', 'blue'], ['a_ear', L('EARs (audio)', 'EARs（音訊）'), 'A2B / Eth', 'pink'], ['a_gnss', 'GNSS + IMU', 'PPS + Eth', 'green']];
+    ins.forEach(([id, n, bus, tone], i) => {
+      const y = 60 + i * 64;
+      comp(id); rect(20, y, 150, 46, tone); label(95, y + 28, n, { fs: 11 }); endComp();
+      if (i === 0) flow('data', `M 170 ${y + 23} H 400`, { w: 2.2, arrow: [400, y + 23, 0], label: [285, y + 17, 'middle', bus] });
+      else flow('data', `M 170 ${y + 23} H 230`, { w: 2.2, arrow: [230, y + 23, 0], label: [200, y + 16, 'middle', bus] });
+    });
+    comp('a_switch'); rect(230, 124, 100, 256, 'green', { fill: '#0b1f19' }); label(280, 240, L('TSN switch', 'TSN 交換器'), { fs: 10.5 }); label(280, 258, L('gPTP clock', 'gPTP 時鐘'), { fs: 9, fw: 400, fill: '#8fd3b5' }); endComp();
+    flow('data', 'M 330 250 H 400', { w: 2.5, arrow: [400, 250, 0], label: [365, 244, 'middle', '10G'] });
+    comp('a_compute');
+    rect(400, 60, 200, 330, 'cyan', { fill: '#0b1d29' });
+    label(500, 80, L('Main compute', '主運算單元'), { fs: 12 });
+    [L('sensor fusion', '感測融合'), L('perception (ML)', '感知（ML）'), L('prediction', '預測'), L('planning', '規劃'), L('control + checks', '控制 + 檢查')].forEach((t, k) => { el('rect', { x: 414, y: 92 + k * 58, width: 172, height: 44, rx: 6, fill: '#0f2a38', stroke: '#1e5266', class: 'px-shape' }); label(500, 119 + k * 58, t, { fs: 10, fw: 500 }); });
+    endComp();
+    comp('a_fallback'); rect(400, 404, 200, 46, 'violet'); label(500, 425, L('Fallback compute', '備援運算'), { fs: 10.5 }); label(500, 441, L('safe-stop if main fails', '主運算失效時安全停車'), { fs: 8.5, fw: 400, fill: '#c9bdf5' }); endComp();
+    flow('data', 'M 280 380 V 427 H 400', { w: 2, arrow: [400, 427, 0] });
+    comp('a_dbw'); rect(680, 60, 190, 80, 'amber'); label(775, 92, L('Drive-by-wire', '線控系統'), { fs: 11 }); label(775, 112, L('steer · brake (2×)', '轉向 · 煞車（雙套）'), { fs: 9, fw: 400, fill: '#d6c48a' }); endComp();
+    comp('a_modem'); rect(680, 170, 190, 56, 'green'); label(775, 194, L('5G modem', '5G 數據機'), { fs: 11 }); label(775, 212, L('remote assistance', '遠端協助'), { fs: 9, fw: 400, fill: '#8fd3b5' }); endComp();
+    comp('a_storage'); rect(680, 250, 190, 56, 'violet'); label(775, 274, L('Data logger SSD', '資料記錄 SSD'), { fs: 11 }); label(775, 292, L('fleet learning', '車隊學習'), { fs: 9, fw: 400, fill: '#c9bdf5' }); endComp();
+    comp('a_power'); rect(680, 404, 190, 46, 'amber'); label(775, 432, L('Redundant LV power', '冗餘低壓電源'), { fs: 10.5 }); endComp();
+    flow('data', 'M 600 100 H 680', { w: 2.5, arrow: [680, 100, 0], label: [622, 94, 'middle', L('cmds', '指令')] });
+    flow('data', 'M 600 198 H 680', { w: 2.2, arrow: [680, 198, 0] });
+    flow('data', 'M 600 278 H 680', { w: 2.2, arrow: [680, 278, 0], label: [622, 272, 'middle', L('logs', '記錄')] });
+    flow('data', 'M 600 415 H 650 V 128 H 680', { w: 2, arrow: [680, 128, 0] });
+    label(656, 350, L('takeover', '接手'), { fs: 9, fill: '#c9bdf5', fw: 400, anchor: 'start' });
+    flow('power', 'M 680 440 H 600', { w: 2.5, arrow: [600, 440, Math.PI] });
+    flow('data', 'M 500 390 V 404', { w: 2 });
+    label(16, 482, L('gPTP (IEEE 802.1AS) gives every sensor one clock, so a lidar point and a camera frame can be matched to ~1 µs.', 'gPTP（IEEE 802.1AS）讓所有感測器共用一個時鐘，光達點和相機影格可以對齊到約 1 µs。'), { fs: 10, anchor: 'start', fill: '#c3cbe0', fw: 500 });
+    el('text', { x: 16, y: 508, 'font-size': 10, fill: '#9fb0cc' }, svg, T(L('Waymo-class, simplified from public information; not an official architecture. Remote assistance is never in the safety loop.', 'Waymo 類，依公開資訊簡化，不是官方架構。遠端協助不在安全迴路內。')));
+    return svg;
+  }
+
   const AI_VIEWS = [
     ['rack', L('🗄 Rack', '🗄 機櫃'), sceneRack], ['tray', L('🧩 Compute tray', '🧩 運算托盤'), sceneTray], ['gpu', L('🔬 GPU package', '🔬 GPU 封裝'), sceneGpu],
-    ['cooling', L('💧 Cooling loop', '💧 液冷迴路'), sceneCooling], ['power', L('⚡ Power chain', '⚡ 供電路徑'), scenePower]];
+    ['cooling', L('💧 Cooling loop', '💧 液冷迴路'), sceneCooling], ['power', L('⚡ Power chain', '⚡ 供電路徑'), scenePower], ['cpo', L('💡 CPO optics', '💡 CPO 矽光'), sceneCpo]];
   /** Products: each tier of the simulator plus smart glasses. */
   const PRODUCTS = [
     ['mcu', L('Lv.1 MCU module', 'Lv.1 MCU 模組'), L('industrial MCU DAQ module', '工業 MCU 擷取模組'), [['mcu', L('🔌 Board', '🔌 電路板'), sceneMcu]]],
@@ -557,7 +740,8 @@
     ['ssd', L('Lv.4 SSD', 'Lv.4 SSD'), L('M.2 NVMe SSD', 'M.2 NVMe SSD'), [['ssd', L('💾 Board + NAND', '💾 電路板 + NAND'), sceneSsd]]],
     ['edge', L('Lv.5 Edge AI box', 'Lv.5 邊緣 AI 盒'), L('edge / automotive AI compute box', '邊緣 / 車用 AI 運算盒'), [['edge', L('🚗 Compute box', '🚗 運算盒'), sceneEdge]]],
     ['ai', L('Lv.6 AI rack', 'Lv.6 AI 機櫃'), L('liquid-cooled AI server rack', '液冷 AI 伺服器機櫃'), AI_VIEWS],
-    ['glasses', L('👓 Smart glasses', '👓 智慧眼鏡'), L('camera AI smart glasses', '相機 AI 智慧眼鏡'), [['glasses', L('👓 Layout', '👓 結構配置'), sceneGlasses], ['glassesflow', L('🔀 System flow', '🔀 系統資料流'), sceneGlassesFlow]]]];
+    ['glasses', L('👓 Smart glasses', '👓 智慧眼鏡'), L('camera AI smart glasses', '相機 AI 智慧眼鏡'), [['glasses', L('👓 Layout', '👓 結構配置'), sceneGlasses], ['glassesflow', L('🔀 System flow', '🔀 系統資料流'), sceneGlassesFlow]]],
+    ['av', L('🚕 Robotaxi sensors', '🚕 自駕車感測'), L('robotaxi sensor & compute system (Waymo-class)', '自駕車感測系統（Waymo 類）'), [['av', L('🚕 Vehicle layout', '🚕 車輛配置'), sceneAv], ['lidar', L('🔦 Lidar teardown', '🔦 光達拆解'), sceneLidar], ['avflow', L('🔀 System flow', '🔀 系統資料流'), sceneAvFlow]]]];
   const VIEWS = PRODUCTS.flatMap(([pid, , , vs]) => vs.map((v) => [v[0], v[1], v[2], pid]));
   const LAYERS = [['water', L('💧 coolant', '💧 液冷')], ['air', L('🌬 air', '🌬 氣流')], ['power', L('⚡ power', '⚡ 電力')], ['data', L('🔗 data', '🔗 資料')]];
 
@@ -715,7 +899,7 @@
   }
   function stopQuiz() { quiz = null; quizBar.hidden = true; stage.querySelectorAll('[data-comp]').forEach((g) => g.classList.remove('ok', 'bad', 'hint-me')); renderDetail(); }
   function nextQuiz() {
-    const pool = compsInView().filter((id) => P.C[id] && !['rack', 'traychassis', 'board', 'm_pcb', 's_pcb', 'h_seal', 'h_pcb', 'e_case', 'g_frame'].includes(id) && id !== (quiz && quiz.target));
+    const pool = compsInView().filter((id) => P.C[id] && !['rack', 'traychassis', 'board', 'm_pcb', 's_pcb', 'h_seal', 'h_pcb', 'e_case', 'g_frame', 'a_vehicle', 'l_base', 'l_scan', 'o_osfp'].includes(id) && id !== (quiz && quiz.target));
     quiz.target = pool[Math.floor(Math.random() * pool.length)];
     quizBar.hidden = false;
     quizBar.replaceChildren();
@@ -745,7 +929,7 @@
     head.append(headTitle, htmlEl('span', { class: 'hint' }, tr('click a part for details · double-click to zoom in · 🎯 practise finding parts', '點元件看說明 · 雙擊放大 · 🎯 練習找出元件')));
     root.append(head);
     const prods = htmlEl('div', { class: 'px-products', role: 'group', 'aria-label': tr('Product', '產品') });
-    PRODUCTS.forEach(([k, lab]) => { const b = htmlEl('button', { type: 'button', class: `px-prod${k === 'glasses' ? ' px-prod-new' : ''}`, 'aria-pressed': 'false' }, T(lab)); b.addEventListener('click', () => setProduct(k)); prodBtns[k] = b; prods.append(b); });
+    PRODUCTS.forEach(([k, lab]) => { const b = htmlEl('button', { type: 'button', class: `px-prod${k === 'av' ? ' px-prod-new' : ''}`, 'aria-pressed': 'false' }, T(lab)); b.addEventListener('click', () => setProduct(k)); prodBtns[k] = b; prods.append(b); });
     const prodWrap = htmlEl('div', { class: 'px-products-wrap' });
     prodWrap.append(prods);
     const edge = () => prodWrap.classList.toggle('at-end', prods.scrollLeft + prods.clientWidth >= prods.scrollWidth - 4);
@@ -804,7 +988,7 @@
     else if (q.get('tier') && PRODUCTS.some((x) => x[0] === tierNow)) setProduct(tierNow);
     else setProduct('ai');
     // follow the simulator tier (but stay on the glasses if the user picked them)
-    CF.on('product', (id) => { if (product !== 'glasses' && id !== product && PRODUCTS.some((x) => x[0] === id)) { selected = null; setProduct(id); renderDetail(); } });
+    CF.on('product', (id) => { if (!['glasses', 'av'].includes(product) && id !== product && PRODUCTS.some((x) => x[0] === id)) { selected = null; setProduct(id); renderDetail(); } });
     const pc = q.get('part');
     if (pc && P.C[pc]) find(pc); else renderDetail();
   }

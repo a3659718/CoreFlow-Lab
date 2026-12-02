@@ -39,6 +39,7 @@
     control: L('Control & signal processing', '控制與訊號處理'),
     behavior: L('Behavioral interviews', '行為面試'),
     spec: L('Spec chapter map', '規格章節速查'),
+    sensing: L('Lidar, photonics & autonomy', '光達、矽光與自駕'),
     company: L('How top companies interview', '頂尖大廠怎麼考'),
   };
 
@@ -1903,6 +1904,125 @@ void add4(float *d, const float *a, const float *b, int n)
           return rows.map(([n, cpu, sw]) => { const c = cost(cpu, sw); const ct = c > 100 ? tr(`${(c / 100).toFixed(2)} cores`, `${(c / 100).toFixed(2)} 顆核心`) : `${c.toFixed(1)} % ${tr('of a core', '（一顆核心）')}`; return [n, `${ct} · DRAM ${((2 + 2 * cpu) * v.rate / 1000).toFixed(1)} GB/s`, c > 100 ? 'bad' : c > 30 ? 'warn' : 'ok']; });
         } },
       followups: [L('How many copies and switches does your logging path make per message?', '你的 log 路徑每則訊息會複製幾次、切換幾次？'), L('Why might sendfile not be zero-copy on your NIC?', '為什麼在你的網卡上 sendfile 可能不是零拷貝？')], tryIt: { tier: 'ai', iface: 'bounce' } }),
+
+    /* ---------------- Lidar, photonics & autonomy ---------------- */
+    xcard({ cat: 'sensing', title: L('Lidar: pulsed ToF vs FMCW', '光達：脈衝 ToF vs FMCW'),
+      points: [L('Pulsed ToF: fire a ns pulse, time the echo, d = c·t / 2. 200 m is a 1.33 µs round trip; 1 ns of timing error = 15 cm.', '脈衝 ToF：打一發奈秒脈衝，量回波時間，d = c·t / 2。200 m 往返 1.33 µs；1 ns 計時誤差 = 15 cm。'),
+        L('SPAD receivers count single photons; many shots are histogrammed and the peak is the range. Sunlight and other lidars add background counts.', 'SPAD 接收器計數單一光子；多發累積成直方圖，峰值就是距離。陽光與其他光達會增加背景計數。'),
+        L('Max unambiguous range = c / (2·PRF): firing faster than the echo returns makes far objects alias to near ranges, unless pulses are coded.', '最大無歧義距離 = c / (2·PRF)：打得比回波回來還快，遠處物體會被誤判成近距離，除非對脈衝編碼。'),
+        L('FMCW: send a frequency chirp, mix the echo with the local laser. Beat frequency ∝ range, Doppler shift = radial speed for every point; coherent detection rejects sunlight and other lidars.', 'FMCW：發出頻率 chirp，把回波和本地雷射混頻。拍頻 ∝ 距離，都卜勒偏移 = 每個點的徑向速度；同調偵測不受陽光與其他光達干擾。'),
+        L('FMCW needs a narrow-linewidth, linear-chirp 1550 nm laser and coherent receivers: a natural fit for silicon photonics, but costlier today.', 'FMCW 需要窄線寬、chirp 線性的 1550 nm 雷射與同調接收器：很適合矽光子整合，但目前成本較高。')],
+      table: [[L('', ''), 'ToF', 'FMCW'],
+        [tr('Range from', '距離來自'), tr('echo time', '回波時間'), tr('beat frequency', '拍頻')],
+        [tr('Velocity', '速度'), tr('differentiate frames', '跨幀微分'), tr('per point, instant', '每點即時')],
+        [tr('Interference', '干擾'), tr('needs coding / filtering', '需要編碼 / 濾波'), tr('coherent, naturally robust', '同調，天生抗干擾')],
+        [tr('Typical wavelength', '常見波長'), '905 nm (or 1550 nm)', '1550 nm']],
+      calc: { inputs: [
+        { k: 'd', label: L('distance (m)', '距離（m）'), v: 200, min: 0.1, max: 2000, step: 0.1 },
+        { k: 'bin', label: L('timing bin (ps)', '計時解析度（ps）'), v: 250, min: 1, max: 10000, step: 1 },
+        { k: 'prf', label: L('pulse rate (kHz)', '脈衝頻率（kHz）'), v: 500, min: 1, max: 10000, step: 1 }],
+        out: (v) => {
+          const C = 299792458, rmax = C / (2 * v.prf * 1000);
+          return [[L('round trip', '往返時間'), `${(2 * v.d / C * 1e9).toFixed(1)} ns`],
+            [L('range per bin', '每格距離'), `${(C * v.bin * 1e-12 / 2 * 100).toFixed(2)} cm`],
+            [L('max unambiguous range', '最大無歧義距離'), `${rmax.toFixed(0)} m`, rmax >= v.d ? 'ok' : 'bad']];
+        } },
+      followups: [L('Why does a lidar lose range when it faces the sun?', '為什麼光達朝太陽時測距會變短？'), L('How would you detect and reject another car\'s lidar pulses?', '你會怎麼偵測並排除別台車的光達脈衝？')],
+      tryIt: { px: 'lidar', part: 'l_tdc' } }),
+    xcard({ cat: 'sensing', title: L('905 nm vs 1550 nm lidar', '光達 905 nm vs 1550 nm'),
+      points: [L('905 nm: cheap GaAs lasers and silicon SPAD / SiPM detectors from CMOS fabs. But the eye focuses 905 nm onto the retina, so Class 1 caps the pulse energy → range.', '905 nm：便宜的 GaAs 雷射，加上 CMOS 晶圓廠做的矽 SPAD / SiPM。但眼睛會把 905 nm 聚焦到視網膜，Class 1 限制了脈衝能量 → 限制距離。'),
+        L('1550 nm: absorbed in the cornea / lens, so eye-safe limits allow far more energy (often cited as orders of magnitude) → longer range. Needs fibre lasers and InGaAs (or Ge) detectors: more expensive.', '1550 nm：在角膜 / 水晶體就被吸收，眼睛安全上限允許多很多的能量（常說高好幾個數量級）→ 量得更遠。需要光纖雷射與 InGaAs（或 Ge）偵測器：比較貴。'),
+        L('1550 nm is absorbed more by water: rain and fog hurt it somewhat more per metre, partly offset by the higher power.', '1550 nm 更容易被水吸收：雨霧中每公尺的衰減比較大，部分被較高功率抵銷。'),
+        L('Camera sensors can be damaged by high-power lidar beams at some wavelengths: a known integration issue.', '高功率光達光束在某些波長可能損傷相機感測器：已知的整合問題。')],
+      table: [[L('', ''), '905 nm', '1550 nm'],
+        [tr('Detector', '偵測器'), 'Si SPAD / SiPM / APD', 'InGaAs / Ge APD'],
+        [tr('Laser', '雷射'), 'EEL / VCSEL', tr('fibre laser / DFB + amp', '光纖雷射 / DFB + 放大器')],
+        [tr('Eye-safe power', '眼睛安全功率'), tr('low', '低'), tr('much higher', '高很多')],
+        [tr('Cost', '成本'), tr('lower', '較低'), tr('higher', '較高')]],
+      followups: [L('Why does wavelength choice change the detector technology?', '為什麼波長選擇會改變偵測器技術？')],
+      tryIt: { px: 'lidar', part: 'l_laser' } }),
+    xcard({ cat: 'sensing', title: L('PTP / gPTP time sync for sensor fusion', '感測融合的 PTP / gPTP 時間同步'),
+      points: [L('Fusion must know when each measurement happened. At 30 m/s, 1 ms of time error = 3 cm of position error; 10 ms = 30 cm.', '融合必須知道每筆量測發生的時間。30 m/s 時，1 ms 時間誤差 = 3 cm 位置誤差；10 ms = 30 cm。'),
+        L('PTP exchange: master sends Sync at t1 (received t2), slave sends Delay_Req at t3 (received t4). offset = ((t2−t1) − (t4−t3)) / 2, delay = ((t2−t1) + (t4−t3)) / 2.', 'PTP 交換：主時鐘在 t1 送 Sync（t2 收到），從時鐘在 t3 送 Delay_Req（t4 收到）。offset = ((t2−t1) − (t4−t3)) / 2，delay = ((t2−t1) + (t4−t3)) / 2。'),
+        L('The formula assumes a symmetric path. Asymmetry (different PHY latency each way) becomes a constant offset error you cannot see from the protocol.', '公式假設路徑對稱。不對稱（兩個方向 PHY 延遲不同）會變成協定本身看不到的固定誤差。'),
+        L('gPTP (IEEE 802.1AS) is the automotive / TSN profile: every bridge is time-aware, peer-delay per link, hardware timestamps in the MAC / PHY, sub-µs accuracy.', 'gPTP（IEEE 802.1AS）是車用 / TSN 版本：每個橋接器都感知時間，每條連結量 peer delay，MAC / PHY 硬體時間戳，精度次微秒。'),
+        L('Lidars also phase-lock their spin to the PPS / PTP second, so the scan sweeps past each camera at a predictable time.', '光達也會把旋轉相位鎖到 PPS / PTP 秒，讓掃描在可預期的時間掃過每台相機的視野。')],
+      steps: [
+        [L('Lidar and camera objects are offset when the car turns, fine when driving straight. Why?', '車子轉彎時光達和相機的物體會錯開，直走時正常，為什麼？'), L('Classic time misalignment: the error only shows when the scene moves relative to the sensors (yaw). Compare timestamps, not just extrinsic calibration.', '典型的時間沒對齊：只有場景相對感測器移動（轉向）時才看得出來。要比對時間戳，不只是外參校正。')],
+        [L('How do you check the clocks?', '怎麼檢查時鐘？'), L('Read PTP state on each device (offset from master, path delay, port state). Then a physical test: flash an LED seen by camera and timestamp it against PPS.', '讀每個裝置的 PTP 狀態（與主時鐘的 offset、路徑延遲、埠狀態）。再做實體測試：用相機拍閃爍 LED，與 PPS 比對時間戳。')],
+        [L('PTP says offset is 50 ns, but data is still 2 ms late.', 'PTP 顯示 offset 只有 50 ns，但資料還是晚了 2 ms。'), L('The clock is right but the timestamp is taken at the wrong moment: on packet arrival in software instead of at exposure / firing time. Fix the timestamp point.', '時鐘是對的，但時間戳打錯時機：在軟體收到封包時才打，而不是在曝光 / 發射時打。要修正打時間戳的位置。')]],
+      calc: { inputs: [
+        { k: 't1', label: L('t1: Sync sent (ns)', 't1：送出 Sync（ns）'), v: 1000, min: 0, max: 1e9, step: 1 },
+        { k: 't2', label: L('t2: Sync received (ns)', 't2：收到 Sync（ns）'), v: 1650, min: 0, max: 1e9, step: 1 },
+        { k: 't3', label: L('t3: Delay_Req sent (ns)', 't3：送出 Delay_Req（ns）'), v: 5000, min: 0, max: 1e9, step: 1 },
+        { k: 't4', label: L('t4: Delay_Req received (ns)', 't4：收到 Delay_Req（ns）'), v: 5150, min: 0, max: 1e9, step: 1 },
+        { k: 'spd', label: L('vehicle speed (km/h)', '車速（km/h）'), v: 60, min: 0, max: 300, step: 1 }],
+        out: (v) => {
+          const off = ((v.t2 - v.t1) - (v.t4 - v.t3)) / 2, dly = ((v.t2 - v.t1) + (v.t4 - v.t3)) / 2;
+          const err = Math.abs(off) * 1e-9 * v.spd / 3.6 * 100;
+          return [[L('offset (slave − master)', 'offset（從 − 主）'), `${off.toFixed(0)} ns`], [L('mean path delay', '平均路徑延遲'), `${dly.toFixed(0)} ns`],
+            [L('position error if uncorrected', '未修正時的位置誤差'), `${err < 0.01 ? err.toExponential(1) : err.toFixed(3)} cm`, err < 1 ? 'ok' : 'warn']];
+        } },
+      followups: [L('What happens to fusion when the grandmaster fails over?', '主時鐘切換時融合會發生什麼事？'), L('Why use hardware timestamps instead of software ones?', '為什麼要用硬體時間戳，而不是軟體時間戳？')],
+      tryIt: { px: 'avflow', part: 'a_switch' } }),
+    xcard({ cat: 'sensing', title: L('Point-cloud bandwidth and logging', '點雲頻寬與資料記錄'),
+      points: [L('Bandwidth = points/s × returns × bytes per return. A ~1.3 M point/s lidar with dual returns at 12 B is ~31 MB/s ≈ 250 Mb/s.', '頻寬 = 每秒點數 × 回波數 × 每個回波的 bytes。每秒約 1.3 M 點、雙回波、每個 12 B，大約 31 MB/s ≈ 250 Mb/s。'),
+        L('UDP bursts per firing sequence: size switch buffers and socket buffers for the burst, not the average.', '每個發射序列都是 UDP 爆量：交換器與 socket 緩衝要以爆量來設計，不是平均。'),
+        L('Receive path: NIC RSS / multiple queues, big rmem, pinned cores, zero-copy into the fusion buffer. Count drops at NIC, kernel and app.', '接收路徑：NIC RSS / 多佇列、加大 rmem、綁定核心、零拷貝進融合緩衝。在 NIC、kernel 與應用三處都要統計丟包。'),
+        L('Cameras dominate raw bytes (13 × multi-MP × 30 fps). Logging everything is TB per hour: log on triggers, compress, upload selectively.', '原始資料量主要來自相機（13 顆 × 數百萬畫素 × 30 fps）。全部記錄每小時是 TB 等級：依觸發記錄、壓縮、選擇性上傳。')],
+      calc: { inputs: [
+        { k: 'pps', label: L('points / s per lidar (M)', '每顆光達每秒點數（M）'), v: 1.3, min: 0.01, max: 50, step: 0.01 },
+        { k: 'ret', label: L('returns per point', '每點回波數'), v: 2, min: 1, max: 4, step: 1 },
+        { k: 'bytes', label: L('bytes per return', '每個回波 bytes'), v: 12, min: 2, max: 64, step: 1 },
+        { k: 'n', label: L('lidars', '光達數量'), v: 4, min: 1, max: 20, step: 1 }],
+        out: (v) => {
+          const per = v.pps * 1e6 * v.ret * v.bytes, mb = per * 8 / 1e6;
+          return [[L('per lidar', '每顆光達'), `${(per / 1e6).toFixed(1)} MB/s (${mb.toFixed(0)} Mb/s)`],
+            [L('1000BASE-T1 load', '1000BASE-T1 負載'), `${(mb / 10).toFixed(0)} %`, mb < 700 ? 'ok' : mb < 1000 ? 'warn' : 'bad'],
+            [L('all lidars per hour', '全部光達每小時'), `${(per * v.n * 3600 / 1e9).toFixed(0)} GB`]];
+        } },
+      followups: [L('Where would you drop data first when the link saturates?', '連結飽和時你會先丟哪些資料？')],
+      tryIt: { px: 'avflow', part: 'a_storage' } }),
+    xcard({ cat: 'sensing', title: L('Co-packaged optics (CPO) vs pluggables', '共同封裝光學（CPO）vs 可插拔光模組'),
+      points: [L('Pluggable: ASIC SerDes drives ~20 cm of PCB + connector to the front-panel module, which has its own DSP to clean the signal. Easy to replace, but ~15 pJ/bit end to end.', '可插拔：ASIC SerDes 推約 20 cm 的 PCB 與連接器到前面板模組，模組再用自己的 DSP 整理訊號。容易更換，但端到端約 15 pJ/bit。'),
+        L('CPO: optical engines sit on the same package, millimetres from the ASIC. Short-reach SerDes, no DSP, no long trace → roughly 3× less optics power (public claims vary by vendor).', 'CPO：光學引擎放在同一個封裝上，離 ASIC 只有幾毫米。短距 SerDes、沒有 DSP、沒有長走線 → 光學功耗大約省到三分之一（各廠公開數字不同）。'),
+        L('Silicon photonics engine: PIC (waveguides, micro-ring or Mach-Zehnder modulators, Ge photodetectors, fibre couplers) + EIC (drivers, TIAs) stacked together.', '矽光子引擎：PIC（波導、微環或馬赫-曾德調變器、鍺光偵測器、光纖耦合器）加 EIC（驅動器、TIA）疊在一起。'),
+        L('Lasers stay outside in a front-panel external laser source (ELS): they are the least reliable part and need to be replaceable and kept cool.', '雷射留在外面，放在前面板的外部雷射光源（ELS）：雷射最不可靠，要能更換，也要保持低溫。'),
+        L('Trade-offs: serviceability (no hot-swap of an engine), known-good-engine yield, fibre attach and handling, thermal crosstalk into micro-rings, and new test flows.', '取捨：可維修性（引擎不能熱插拔）、引擎良率、光纖接合與處理、熱對微環的影響，以及新的測試流程。')],
+      table: [[L('', ''), L('Pluggable', '可插拔'), 'CPO'],
+        [tr('Electrical reach', '電訊號距離'), '~15–25 cm', tr('mm', '毫米級')],
+        [tr('DSP / retimer', 'DSP / retimer'), tr('yes', '有'), tr('no', '沒有')],
+        [tr('Optics power', '光學功耗'), tr('~15 pJ/bit', '約 15 pJ/bit'), tr('~5 pJ/bit', '約 5 pJ/bit')],
+        [tr('Field replace', '現場更換'), tr('hot-swap module', '熱插拔模組'), tr('replace ELS only', '只能換 ELS')]],
+      calc: { inputs: [
+        { k: 'tbps', label: L('switch bandwidth (Tb/s)', '交換頻寬（Tb/s）'), v: 102.4, min: 1, max: 1000, step: 0.1 },
+        { k: 'pl', label: L('pluggable (pJ/bit)', '可插拔（pJ/bit）'), v: 15, min: 1, max: 50, step: 0.5 },
+        { k: 'cpo', label: L('CPO (pJ/bit)', 'CPO（pJ/bit）'), v: 5, min: 0.5, max: 50, step: 0.5 }],
+        out: (v) => {
+          const a = v.tbps * v.pl, b = v.tbps * v.cpo;
+          return [[L('pluggable optics', '可插拔光學功耗'), `${a.toFixed(0)} W`], [L('CPO optics', 'CPO 光學功耗'), `${b.toFixed(0)} W`],
+            [L('saved per switch', '每台省下'), `${(a - b).toFixed(0)} W (${((1 - b / a) * 100).toFixed(0)} %)`, b < a ? 'ok' : 'warn']];
+        } },
+      followups: [L('Why keep the laser outside the package?', '為什麼雷射要放在封裝外面？'), L('What is LPO and how does it compare to CPO?', 'LPO 是什麼？跟 CPO 比起來如何？')],
+      tryIt: { px: 'cpo', part: 'o_oe' } }),
+    xcard({ cat: 'sensing', title: L('Optical module bring-up: CMIS and DOM', '光模組除錯：CMIS 與 DOM'),
+      points: [L('CMIS is the management interface of QSFP-DD / OSFP modules: an I²C memory map with pages for identity, module state machine, per-lane data-path state, alarms / warnings and DOM.', 'CMIS 是 QSFP-DD / OSFP 模組的管理介面：I²C 記憶體映射，分頁放識別資訊、模組狀態機、每通道 data path 狀態、告警 / 警告與 DOM。'),
+        L('DOM (digital optical monitoring): temperature, supply voltage, per-lane TX bias, TX power and RX power, each with high / low alarm and warning thresholds.', 'DOM（數位光學監控）：溫度、供電電壓、每通道 TX 偏壓、發送與接收光功率，各自有高 / 低告警與警告門檻。'),
+        L('Host flow: detect presence → read identity → set application (speed / lanes) → release low-power mode → wait for ModuleReady → enable data paths → check DataPathActivated.', '主機流程：偵測插入 → 讀識別 → 設定 application（速度 / 通道）→ 解除低功耗模式 → 等 ModuleReady → 啟用 data path → 確認 DataPathActivated。'),
+        L('The BMC / switch OS polls dozens of modules over muxed I²C: keep polling budgets, handle NACKs and clock stretching, and never block the data plane on it.', 'BMC / 交換器作業系統透過多工 I²C 輪詢數十顆模組：控制輪詢預算、處理 NACK 與 clock stretching，絕不能讓它卡住資料面。')],
+      steps: [
+        [L('Link is down on one port. First read?', '某個埠連結斷了，第一個讀什麼？'), L('Module state and per-lane flags: TX fault, RX LOS, LOL (loss of lock), then RX power vs threshold.', '模組狀態與每通道旗標：TX fault、RX LOS、LOL（失鎖），再看收光功率與門檻比較。')],
+        [L('RX power is very low on all lanes.', '所有通道收光功率都很低。'), L('Fibre problem: dirty / damaged connector, wrong polarity, or the far-end TX is off. Check the far end\'s TX power and clean both ends.', '光纖問題：連接器髒污 / 損壞、極性接反，或對端 TX 沒開。檢查對端發送功率並清潔兩端。')],
+        [L('RX power is fine, but the link flaps under load.', '收光功率正常，但負載高時連結會斷斷續續。'), L('Look at module temperature and pre-FEC BER over time. Rising temperature with rising BER → cooling or laser ageing.', '看模組溫度與 pre-FEC BER 的變化。溫度上升、BER 也上升 → 散熱問題或雷射老化。')]],
+      followups: [L('Why is I²C a bottleneck in a 64-port switch?', '為什麼 I²C 在 64 埠交換器上會成為瓶頸？')],
+      tryIt: { px: 'cpo', part: 'o_cmis' } }),
+    card('sensing', L('Redundancy in a driverless car', '無人車的冗餘設計'),
+      [L('No human backup, so every safety-critical chain needs a second path: compute (main + fallback), power (two LV networks), steering and braking (dual-channel by-wire), network paths and clocks.', '沒有人類當備援，所以每條安全關鍵鏈都要有第二條路：運算（主 + 備援）、電源（兩套低壓網路）、轉向與煞車（雙通道線控）、網路路徑與時鐘。'),
+        L('Sensor diversity is redundancy too: camera, lidar and radar fail differently (glare, rain, multipath), so fusion can cross-check.', '感測器多樣性本身就是冗餘：相機、光達、雷達的失效方式不同（眩光、雨、多路徑），融合時可以互相驗證。'),
+        L('Fallback goal is a minimal-risk condition (pull over / stop safely), not full driving. It must work with the main computer dead.', '備援的目標是最小風險狀態（靠邊 / 安全停車），不是完整駕駛；主電腦掛掉時也必須能做到。'),
+        L('Look for common-cause failures: one fuse, one connector, one clock, one software library shared by both paths.', '找共因失效：兩條路共用同一個保險絲、接頭、時鐘或軟體函式庫。'),
+        L('Standards vocabulary: ISO 26262 (functional safety, ASIL), ISO 21448 SOTIF (performance limits), UL 4600 (autonomy safety case).', '標準用語：ISO 26262（功能安全、ASIL）、ISO 21448 SOTIF（性能限制）、UL 4600（自駕安全論證）。')],
+      [L('How would you test that the fallback really is independent?', '你怎麼測試備援真的獨立？'), L('What should happen when the remote-assistance link drops?', '遠端協助連線斷掉時應該怎樣？')], null, { px: 'avflow', part: 'a_fallback' }),
   ];
 
   /* ---------------- UI ---------------- */
@@ -1926,6 +2046,12 @@ void add4(float *d, const float *a, const float *b, int n)
       return;
     }
     if (t.boot && CF.bootFlow) { document.getElementById('bootPanel').scrollIntoView({ behavior: 'smooth' }); return; }
+    if (t.px && CF.productExplorer) {
+      CF.productExplorer.setView(t.px);
+      if (t.part) CF.productExplorer.pick(t.part);
+      document.getElementById('explorerPanel').scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
     if (t.tier) {
       if (CF.S.productId !== t.tier) CF.selectProduct(t.tier);
       if (t.iface) CF.selectIface(t.iface);
@@ -2255,7 +2381,7 @@ void add4(float *d, const float *a, const float *b, int n)
   const GROUPS = [
     [L('Visual', '圖解'), ['visual']],
     [L('Fundamentals', '核心基礎'), ['os', 'linux', 'concur', 'arch', 'cprog', 'embedded']],
-    [L('Hardware & interfaces', '介面與硬體'), ['bus', 'spec', 'gpu', 'power', 'control']],
+    [L('Hardware & interfaces', '介面與硬體'), ['bus', 'spec', 'gpu', 'power', 'control', 'sensing']],
     [L('Systems & debugging', '系統與除錯'), ['design', 'debug', 'quant', 'netvirt', 'security']],
     [L('Career', '職涯'), ['behavior', 'company']],
   ];
@@ -2398,7 +2524,7 @@ void add4(float *d, const float *a, const float *b, int n)
         readerEl.append(fq);
       }
     }
-    if (c.tryIt) readerEl.append(htmlEl('button', { type: 'button', class: 'btn kb-try', onclick: () => tryIt(c) }, tr('▶ Try it in the simulator', '▶ 在模擬器裡試試看')));
+    if (c.tryIt) readerEl.append(htmlEl('button', { type: 'button', class: 'btn kb-try', onclick: () => tryIt(c) }, c.tryIt.px ? tr('▶ Open in the product teardown', '▶ 在產品拆解中打開') : tr('▶ Try it in the simulator', '▶ 在模擬器裡試試看')));
     listEl.querySelectorAll('.kb-row').forEach((r) => r.setAttribute('aria-current', String(+r.dataset.i === i)));
     const row = listEl.querySelector(`[data-i="${i}"]`);
     if (row) { const lr = listEl.getBoundingClientRect(), rr = row.getBoundingClientRect(); if (rr.top < lr.top || rr.bottom > lr.bottom) listEl.scrollTop += rr.top - lr.top - 40; }
