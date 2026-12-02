@@ -142,6 +142,25 @@ Lv.6 液冷 AI 伺服器機櫃的 5 個視圖，從機櫃一路放大到晶片�
 
 **動畫**：液冷（冷藍 / 熱紅）、氣流、電力、資料四種流動都會動，硬碟碟片會旋轉，都可以分別開關或暫停。
 
+**🧊 3D 爆炸圖**：視圖列上可以切換「🗺 2D / 🧊 3D 爆炸圖」。觸控面板、GPU 封裝、SSD、AI 機櫃、智慧眼鏡有 3D 版本：
+- 用純 CSS 3D 畫成立體方塊，不需要任何外部函式庫。
+- **滑鼠拖曳**可以旋轉；手機上左右滑動旋轉，上下滑動仍然是捲動頁面。
+- **💥 拆開程度**滑桿把各層拉開或合起來，**↕ 傾斜**滑桿調整俯視角度，另有「⟲ 重設」和「▶ 自動旋轉」。
+- 點任何方塊都會選取同一個元件，說明、供應鏈、試算機和辨識練習都跟 2D 共用。
+
+| 3D 爆炸圖 | 看得到什麼 |
+|---|---|
+| 觸控面板 | 背光 → 顯示面板 → 偏光片 → 觸控感測層 → 光學膠 → 保護玻璃，側邊是軟板上的觸控 IC 與 TDDI |
+| GPU 封裝 | 電路板 + VRM → BGA → ABF 基板 → 微凸塊 → 中介層 → 2 顆晶粒 + 8 顆 HBM → TIM → 水冷板 |
+| SSD | M.2 電路板與元件、散熱片；一顆晶粒內的 3D NAND 層；一個封裝內堆疊的 8 顆晶粒 |
+| AI 機櫃 | 11 層托盤拉開（電源架、運算托盤、NVLink 交換托盤、管理交換器），旁邊有 CDU、歧管與匯流排 |
+| 智慧眼鏡 | 鏡框前端（相機、隱私燈、麥克風、配戴偵測），元件從兩側鏡腳浮出，下方是充電盒 |
+
+**手機版**：
+- 點元件後，說明會從畫面底部滑出，按 ✕ 關閉。
+- 2D 圖可以用「− 100% +」放大到 250%，再左右滑動看細節。
+- 產品按鈕列右側有漸層，提示還可以往右滑。
+
 **點任何元件**（圖上或右側清單）會顯示：
 - **用途**：這個元件做什麼。
 - **📏 關鍵數字**：教學用的典型值。
@@ -161,7 +180,7 @@ Lv.6 液冷 AI 伺服器機櫃的 5 個視圖，從機櫃一路放大到晶片�
 - 雙擊元件可以放大到下一層。
 - 「🔍 搜尋」或 Ctrl+K 可以直接用元件名稱或供應商名稱找元件，例如輸入「Stäubli」會找到快接頭。
 
-**網址參數**：`?pxp=mcu|touch|hdd|ssd|edge|ai|glasses` 開指定產品；`?px=` 開指定視圖（`mcu`、`touch`、`hdd`、`ssd`、`edge`、`rack`、`tray`、`gpu`、`cooling`、`power`、`glasses`、`glassesflow`）；`&part=g_battery` 直接選取元件。
+**網址參數**：`?pxp=mcu|touch|hdd|ssd|edge|ai|glasses` 開指定產品；`?px=` 開指定視圖（`mcu`、`touch`、`hdd`、`ssd`、`edge`、`rack`、`tray`、`gpu`、`cooling`、`power`、`glasses`、`glassesflow`）；`&part=g_battery` 直接選取元件；加上 `&px3d=1` 直接開 3D 爆炸圖。
 
 | 機櫃（選取 CDU） | 運算托盤（選取 GPU） |
 |---|---|
@@ -190,6 +209,18 @@ Lv.6 液冷 AI 伺服器機櫃的 5 個視圖，從機櫃一路放大到晶片�
 | 智慧眼鏡：系統資料流（選取 SoC） |
 |---|
 | ![眼鏡資料流](docs/screenshots/70-teardown-glasses-flow.png) |
+
+| 3D：觸控面板（選取觸控感測層） | 3D：GPU 封裝（選取 HBM） |
+|---|---|
+| ![3D 觸控](docs/screenshots/71-3d-touch.png) | ![3D GPU](docs/screenshots/72-3d-gpu.png) |
+
+| 3D：SSD（選取晶粒堆疊） | 3D：AI 機櫃（選取 CDU） |
+|---|---|
+| ![3D SSD](docs/screenshots/73-3d-ssd.png) | ![3D 機櫃](docs/screenshots/74-3d-rack.png) |
+
+| 3D：智慧眼鏡（選取電池） |
+|---|
+| ![3D 眼鏡](docs/screenshots/75-3d-glasses.png) |
 
 ---
 
@@ -479,7 +510,7 @@ flowchart LR
   VE -->|"registerViz(kind)"| Core
 ```
 
-**載入順序**：`i18n.js` → `products.js` → `app.js` → `vizEmbedded.js` → `glossary.js` → 各模組 → `specRefs.js` → `kbDiagrams.js` → `interviewBank.js` → `toolbar.js` → `hoverCards.js` → `dataPath.js` → `productData.js` → `productData2.js` → `productExplorer.js`。
+**載入順序**：`i18n.js` → `products.js` → `app.js` → `vizEmbedded.js` → `glossary.js` → 各模組 → `specRefs.js` → `kbDiagrams.js` → `interviewBank.js` → `toolbar.js` → `hoverCards.js` → `dataPath.js` → `productData.js` → `productData2.js` → `explode3d.js` → `productExplorer.js`。
 
 **初始化方式**：核心在 `DOMContentLoaded` 後啟動，各模組透過 `CoreFlow.ready()` 初始化。
 
@@ -509,6 +540,7 @@ CoreFlow-Lab/
 │   ├── hoverCards.js           方塊圖懸停資訊卡（關鍵數字、除錯、相關故障、規格）
 │   ├── productData.js          產品拆解元件資料（51 個元件：用途、數字、故障、供應鏈、試算機）
 │   ├── productData2.js         產品拆解元件資料（MCU、觸控、硬碟、SSD、邊緣 AI、智慧眼鏡共 82 個元件，電池續航試算）
+│   ├── explode3d.js            3D 爆炸圖（純 CSS 3D：觸控、GPU 封裝、SSD、AI 機櫃、智慧眼鏡）
 │   ├── productExplorer.js      產品拆解動畫（7 個產品、12 個視圖、產品選擇器、辨識練習）
 │   └── dataPath.js             端到端資料路徑（感測器 → DMA → 驅動 → 使用者空間 → GUI）＋複製帳本與優化
 └── docs/screenshots/
@@ -528,6 +560,7 @@ CoreFlow-Lab/
 | `spec` | `1` | 規格章節對照預設展開 |
 | `path` | `4` | 端到端資料路徑直接跳到第 N 步 |
 | `pxp` | `glasses` | 產品拆解要開的產品 |
+| `px3d` | `1` | 產品拆解直接開 3D 爆炸圖 |
 | `px` / `part` | `cooling` / `cdu` | 產品拆解的視圖與預選元件 |
 | `focus` | `faultPanel` | 開頁捲到指定區塊 |
 | `kb` | `visual` `os` `linux` `concur` `arch` `cprog` `embedded` `bus` `spec` `gpu` `power` `control` `design` `debug` `quant` `netvirt` `security` `behavior` `company` | 知識庫分類 |
@@ -594,6 +627,7 @@ python -m http.server 8080
 
 | 版本 | 重點 |
 |---|---|
+| v2.5 | 3D 爆炸圖（純 CSS 3D，可拖曳旋轉、拆開程度與傾斜滑桿、自動旋轉）：觸控面板、GPU 封裝、SSD、AI 機櫃、智慧眼鏡；手機版底部滑出說明卡、2D 圖縮放按鈕、產品列滑動提示；硬碟 VCM 改畫成磁鐵 + 線圈，車用 AI 盒乙太網路走線縮短；`?px3d=1` |
 | v2.4 | 產品拆解擴充到 7 個產品：Lv.1 MCU 擷取板、Lv.2 觸控面板爆炸圖、Lv.3 硬碟（碟片會轉）、Lv.4 SSD（含 3D NAND 與晶粒堆疊）、Lv.5 車用 AI 運算盒，加上智慧眼鏡（結構配置 + 系統資料流 + 電池續航試算）；產品選擇器、跟模擬器層級同步、`?pxp=` 參數，元件總數 133 |
 | v2.3 | 產品拆解：液冷 AI 伺服器機櫃 5 個動畫視圖（機櫃、運算托盤、GPU 封裝、液冷迴路、供電路徑），51 個可點選元件附用途、數字、故障除錯與供應鏈，CDU 流量 / 供電效率試算機，辨識練習 |
 | v2.2 | 複製帳本：每個層級「常見 vs 優化後」的 CPU 複製 / DMA 次數、DRAM 流量、優化技巧（Linux / Windows API 與代價）與成本試算機；零拷貝比較圖與「read() + send() 複製幾次」題目 |

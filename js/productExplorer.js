@@ -356,8 +356,9 @@
     comp('h_spindle'); circle(230, 250, 34, 'steel', { fill: '#222c44' }); label(230, 254, L('spindle', '主軸'), { fs: 9.5 }); endComp();
     comp('h_filter'); rect(44, 424, 76, 40, 'gray', { r: 4 }); label(82, 448, L('filter', '過濾器'), { fs: 9.5 }); endComp();
     comp('h_ramp'); rect(366, 120, 50, 20, 'gray', { r: 3 }); label(391, 134, L('ramp', '坡道'), { fs: 9 }); endComp();
-    comp('h_vcm'); el('path', { d: 'M 440 440 A 70 70 0 0 1 520 380 L 530 470 Z', fill: FILL.red, stroke: TONE.red, 'stroke-width': 1.4, class: 'px-shape' }); label(498, 452, 'VCM', { fs: 10.5 }); endComp();
-    comp('h_hsa'); el('path', { d: 'M 470 400 L 306 172', stroke: '#8a97b0', 'stroke-width': 14, 'stroke-linecap': 'round', fill: 'none', class: 'px-shape' }); circle(470, 400, 20, 'steel', { fill: '#222c44' }); label(470, 404, L('pivot', '軸'), { fs: 8.5 }); endComp();
+    comp('h_vcm'); el('path', { d: 'M 452 424 A 58 58 0 0 0 528 430 L 524 476 A 92 92 0 0 1 444 470 Z', fill: FILL.red, stroke: TONE.red, 'stroke-width': 1.4, class: 'px-shape' }); el('path', { d: 'M 482 428 L 516 452 L 506 466 L 472 442 Z', fill: 'none', stroke: '#fca5a5', 'stroke-width': 2, class: 'px-shape' }); endComp();
+    label(436, 482, L('VCM (magnet + coil)', 'VCM（磁鐵 + 線圈）'), { fs: 9.5, anchor: 'end', fill: '#fca5a5', fw: 400 });
+    comp('h_hsa'); el('path', { d: 'M 506 450 L 306 172', stroke: '#8a97b0', 'stroke-width': 14, 'stroke-linecap': 'round', fill: 'none', class: 'px-shape' }); circle(470, 400, 20, 'steel', { fill: '#222c44' }); label(470, 404, L('pivot', '軸'), { fs: 8.5 }); endComp();
     comp('h_preamp'); rect(408, 302, 34, 22, 'pink', { r: 3 }); endComp();
     label(452, 300, L('preamp', '前置放大'), { fs: 9, anchor: 'start', fill: '#f5c2dc', fw: 400 });
     comp('h_head'); rect(294, 158, 22, 16, 'amber', { r: 2 }); endComp();
@@ -375,7 +376,7 @@
     flow('data', 'M 310 178 L 418 312', { w: 2 });
     flow('data', 'M 442 312 H 556 V 130 H 596', { w: 2.5, arrow: [596, 130, 0], label: [546, 100, 'end', L('read / write signal', '讀寫訊號')] });
     flow('power', 'M 596 230 H 560 V 250 H 266', { w: 2.5, arrow: [266, 250, Math.PI] });
-    flow('power', 'M 596 262 H 566 V 430 H 528', { w: 2.5, arrow: [528, 430, Math.PI] });
+    flow('power', 'M 596 262 H 566 V 452 H 530', { w: 2.5, arrow: [530, 452, Math.PI] });
     el('text', { x: 16, y: 508, 'font-size': 10.5, fill: '#9fb0cc' }, svg, T(L('The VCM swings the arm; the servo loop keeps the head on track. Platters spin (pause with ⏸).', 'VCM 讓手臂擺動，伺服迴路讓磁頭保持在磁軌上。碟片會轉（可用 ⏸ 暫停）。')));
     return svg;
   }
@@ -447,7 +448,7 @@
     flow('data', 'M 605 252 V 272', { w: 2 });
     flow('data', 'M 670 292 H 680 M 710 290 H 730', { w: 2 });
     flow('data', 'M 268 322 H 300 V 290 H 360 V 280', { w: 2 });
-    flow('data', 'M 220 348 V 476 H 700 V 470 M 710 350 H 730', { w: 1.6 });
+    flow('data', 'M 220 348 V 386 H 680 M 710 350 H 730', { w: 1.6, label: [300, 380, 'start', L('Ethernet', '乙太網路')] });
     flow('power', 'M 730 440 H 710 M 680 425 H 660', { w: 2.5, arrow: [660, 425, Math.PI] });
     flow('power', 'M 540 425 H 406 V 370', { w: 2.5, arrow: [406, 372, -Math.PI / 2] });
     flow('power', 'M 452 320 V 280', { w: 2.5, arrow: [452, 282, -Math.PI / 2] });
@@ -562,7 +563,7 @@
 
   /* ---------------- UI ---------------- */
   let root, stage, listEl, detailEl, searchIn, headTitle, viewsEl, viewBtns = {}, prodBtns = {}, layerOn = { water: true, air: true, power: true, data: true };
-  let view = 'rack', product = 'ai', selected = null, quiz = null, paused = false;
+  let view = 'rack', product = 'ai', mode3d = false, zoom = 1, modeEl, zoomEl, selected = null, quiz = null, paused = false;
 
   function renderProduct() {
     const pr = PRODUCTS.find((x) => x[0] === product);
@@ -585,7 +586,12 @@
     if (hit[3] !== product || !Object.keys(viewBtns).length) { product = hit[3]; renderProduct(); }
     Object.entries(viewBtns).forEach(([k, b]) => b.setAttribute('aria-pressed', String(k === v)));
     const fn = hit[2];
-    stage.replaceChildren(fn());
+    const E3 = CF.explode3d;
+    const can3d = !!(E3 && E3.has(v));
+    if (modeEl) { modeEl.hidden = !can3d; modeEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === '3d') === (mode3d && can3d)))); }
+    if (mode3d && can3d) stage.replaceChildren(E3.render(v, pick));
+    else { stage.replaceChildren(fn()); applyZoom(); }
+    root.classList.toggle('px-is3d', mode3d && can3d);
     applyLayers();
     bindSvg();
     renderList();
@@ -593,6 +599,12 @@
     markSelected();
     if (quiz) nextQuiz();
   }
+  function applyZoom() {
+    const s = stage.querySelector('svg');
+    if (s) { s.style.width = `${zoom * 100}%`; s.style.minWidth = `${640 * zoom}px`; }
+    if (zoomEl) zoomEl.querySelector('output').textContent = `${Math.round(zoom * 100)}%`;
+  }
+  function setMode(m3) { mode3d = m3; setView(view); }
   function applyLayers() {
     const s = stage.querySelector('svg');
     if (!s) return;
@@ -611,7 +623,8 @@
     });
   }
   function markSelected() {
-    stage.querySelectorAll('.px-comp').forEach((g) => g.classList.toggle('sel', g.dataset.comp === selected));
+    stage.querySelectorAll('.px-comp, .s3-box').forEach((g) => g.classList.toggle('sel', g.dataset.comp === selected));
+    if (detailEl) detailEl.classList.toggle('px-sheet-open', !!selected && !quiz && window.matchMedia('(max-width: 900px)').matches);
     listEl.querySelectorAll('.px-item').forEach((b) => b.setAttribute('aria-current', String(b.dataset.comp === selected)));
   }
   function pick(id) {
@@ -650,6 +663,9 @@
       return;
     }
     const [catLab, tone] = P.CATS[d.cat];
+    const close = htmlEl('button', { type: 'button', class: 'px-sheet-close', 'aria-label': tr('Close', '關閉') }, '✕');
+    close.addEventListener('click', () => { selected = null; markSelected(); renderDetail(); });
+    detailEl.append(close);
     detailEl.append(htmlEl('span', { class: `px-chip tone-${tone}` }, T(catLab)), htmlEl('h3', null, T(d.name)), htmlEl('p', null, T(d.what)));
     const sec = (icon, lab, body) => { const s = htmlEl('div', { class: 'px-sec' }); s.append(htmlEl('b', null, `${icon} ${lab}`), htmlEl('p', null, body)); detailEl.append(s); };
     sec('📏', tr('Key numbers (typical)', '關鍵數字（典型值）'), T(d.num));
@@ -697,7 +713,7 @@
     selected = null; markSelected();
     nextQuiz();
   }
-  function stopQuiz() { quiz = null; quizBar.hidden = true; stage.querySelectorAll('.px-comp').forEach((g) => g.classList.remove('ok', 'bad', 'hint-me')); renderDetail(); }
+  function stopQuiz() { quiz = null; quizBar.hidden = true; stage.querySelectorAll('[data-comp]').forEach((g) => g.classList.remove('ok', 'bad', 'hint-me')); renderDetail(); }
   function nextQuiz() {
     const pool = compsInView().filter((id) => P.C[id] && !['rack', 'traychassis', 'board', 'm_pcb', 's_pcb', 'h_seal', 'h_pcb', 'e_case', 'g_frame'].includes(id) && id !== (quiz && quiz.target));
     quiz.target = pool[Math.floor(Math.random() * pool.length)];
@@ -718,7 +734,7 @@
     if (!ok) stage.querySelectorAll(`[data-comp="${quiz.target}"]`).forEach((g) => g.classList.add('hint-me'));
     selected = quiz.target;
     renderDetail();
-    setTimeout(() => { stage.querySelectorAll('.px-comp').forEach((g) => g.classList.remove('ok', 'bad', 'hint-me')); if (quiz) nextQuiz(); }, ok ? 700 : 1600);
+    setTimeout(() => { stage.querySelectorAll('[data-comp]').forEach((g) => g.classList.remove('ok', 'bad', 'hint-me')); if (quiz) nextQuiz(); }, ok ? 700 : 1600);
   }
 
   function build() {
@@ -730,7 +746,13 @@
     root.append(head);
     const prods = htmlEl('div', { class: 'px-products', role: 'group', 'aria-label': tr('Product', '產品') });
     PRODUCTS.forEach(([k, lab]) => { const b = htmlEl('button', { type: 'button', class: `px-prod${k === 'glasses' ? ' px-prod-new' : ''}`, 'aria-pressed': 'false' }, T(lab)); b.addEventListener('click', () => setProduct(k)); prodBtns[k] = b; prods.append(b); });
-    root.append(prods);
+    const prodWrap = htmlEl('div', { class: 'px-products-wrap' });
+    prodWrap.append(prods);
+    const edge = () => prodWrap.classList.toggle('at-end', prods.scrollLeft + prods.clientWidth >= prods.scrollWidth - 4);
+    prods.addEventListener('scroll', edge, { passive: true });
+    window.addEventListener('resize', edge);
+    setTimeout(edge, 0);
+    root.append(prodWrap);
     const bar = htmlEl('div', { class: 'px-bar' });
     const views = htmlEl('div', { class: 'seg px-views', role: 'group', 'aria-label': tr('View', '視圖') });
     viewsEl = views;
@@ -743,11 +765,16 @@
       l.append(cb, document.createTextNode(T(lab)));
       layers.append(l);
     });
-    const pause = htmlEl('button', { type: 'button', class: 'btn ghost' }, tr('⏸ Pause flow', '⏸ 暫停流動'));
+    const pause = htmlEl('button', { type: 'button', class: 'btn ghost px-pause' }, tr('⏸ Pause flow', '⏸ 暫停流動'));
     pause.addEventListener('click', () => { paused = !paused; pause.textContent = paused ? tr('▶ Play flow', '▶ 播放流動') : tr('⏸ Pause flow', '⏸ 暫停流動'); applyLayers(); });
     const qb = htmlEl('button', { type: 'button', class: 'btn challenge-btn' }, tr('🎯 Find-the-part quiz', '🎯 辨識練習'));
     qb.addEventListener('click', () => (quiz ? stopQuiz() : startQuiz()));
-    bar.append(views, layers, pause, qb);
+    modeEl = htmlEl('div', { class: 'seg px-mode', role: 'group', 'aria-label': tr('2D or 3D', '2D 或 3D') });
+    [['2d', tr('🗺 2D', '🗺 2D')], ['3d', tr('🧊 3D exploded', '🧊 3D 爆炸圖')]].forEach(([m, lab]) => { const b = htmlEl('button', { type: 'button', 'data-mode': m, 'aria-pressed': String(m === '2d') }, lab); b.addEventListener('click', () => setMode(m === '3d')); modeEl.append(b); });
+    zoomEl = htmlEl('div', { class: 'px-zoom', role: 'group', 'aria-label': tr('Zoom', '縮放') });
+    const zb = (lab, dz, aria) => { const b = htmlEl('button', { type: 'button', class: 'btn ghost', 'aria-label': aria }, lab); b.addEventListener('click', () => { zoom = Math.min(2.5, Math.max(1, Math.round((zoom + dz) * 2) / 2)); applyZoom(); }); return b; };
+    zoomEl.append(zb('−', -0.5, tr('Zoom out', '縮小')), htmlEl('output', null, '100%'), zb('+', 0.5, tr('Zoom in', '放大')));
+    bar.append(views, modeEl, zoomEl, layers, pause, qb);
     root.append(bar);
     quizBar = htmlEl('div', { class: 'px-quiz', hidden: true });
     root.append(quizBar);
@@ -770,6 +797,7 @@
     const q = new URLSearchParams(location.search);
     const v = q.get('px');
     const pp = q.get('pxp');
+    if (q.get('px3d') === '1') mode3d = true;
     const tierNow = CF.S && CF.S.productId;
     if (VIEWS.some((x) => x[0] === v)) setView(v);
     else if (PRODUCTS.some((x) => x[0] === pp)) setProduct(pp);
@@ -788,10 +816,11 @@
       const hit = VIEWS.find(([, , fn]) => fn().querySelector(`[data-comp="${id}"]`));
       if (hit) setView(hit[0]);
     }
+    if (mode3d && !stage.querySelector(`[data-comp="${id}"]`)) { mode3d = false; setView(view); }
     if (quiz) stopQuiz();
     pick(id);
   }
 
-  CF.productExplorer = { setView, setProduct, pick, find, VIEWS, PRODUCTS };
+  CF.productExplorer = { setView, setProduct, setMode, pick, find, VIEWS, PRODUCTS };
   CF.ready(init);
 })();
