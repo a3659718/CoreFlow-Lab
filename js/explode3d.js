@@ -298,9 +298,33 @@
           W(-400, 0, 8, 90), W(-325, 70, 60, 8), W(-250, 0, 8, 60), W(-250, -70, 8, 8, 2, 200), W(80, -70, 8, 8, 2, 200),
           W(180, -60, 120, 8, 40), W(270, -10, 8, 60, 8));
         return b; } },
+    mcu: { gap: 36, fit: 760, max: 0.85, note: L('The DAQ board seen from above, parts lifting off the PCB. Left of the dashed isolation barrier (field side): terminals, protection, AFE, Vref, ADC. Across it: digital isolator and isolated DC/DC. Right (logic side): Cortex-M33 MCU, temperature sensor, EEPROM, crystals, SWD, USB PHY + USB-C, 24 V power input.', '從上方看擷取板，元件從 PCB 往上浮起。虛線隔離帶左邊（現場端）：端子、保護、AFE、Vref、ADC；跨過隔離帶是數位隔離器與隔離 DC/DC；右邊（邏輯端）：Cortex-M33 MCU、溫度感測器、EEPROM、石英振盪器、SWD、USB PHY + USB-C、24 V 電源輸入。'),
+      boxes: () => {
+        const k = 0.8;
+        // R(): place a part using the 2D picture's coordinates (900 × 520 viewBox, centre 450, 260)
+        const R = (id, x, y, w, h, t, lvl, tone, o) => B(id, (x + w / 2 - 450) * k, (y + h / 2 - 260) * k, w * k, h * k, t, 6, lvl, tone, o);
+        const b = [B('m_pcb', 0, 0, 860 * k, 440 * k, 6, 0, 0, 'green', { label: null }),
+          B('_', (406 - 450) * k, 0, 3, 384 * k, 1, 6, 0, 'amber', { pipe: true })];
+        for (let i = 0; i < 8; i++) b.push(R('m_term', 34, 80 + i * 36, 40, 28, 18, 1.4, 'gray', { dir: [-0.6, 0, 0.8] }));
+        b.push(
+          R('m_prot', 92, 80, 60, 280, 8, 1, 'red'),
+          R('m_afe', 172, 90, 92, 110, 6, 1.6, 'pink', { label: 'AFE' }),
+          R('m_ref', 172, 226, 92, 54, 6, 1.6, 'amber', { label: 'Vref' }),
+          R('m_adc', 282, 90, 86, 190, 6, 1.6, 'violet', { label: 'ADC' }),
+          R('m_iso', 380, 130, 52, 70, 8, 2, 'blue', { label: 'ISO' }),
+          R('m_iso', 380, 300, 52, 56, 12, 2, 'blue'),
+          R('m_mcu', 480, 120, 150, 150, 8, 2.4, 'cyan', { label: 'MCU' }),
+          R('m_temp', 476, 54, 72, 40, 4, 1.4, 'pink'),
+          R('m_eeprom', 564, 54, 72, 40, 4, 1.4, 'violet'),
+          R('m_xtal', 490, 292, 54, 24, 6, 1.4, 'gray'), R('m_xtal', 560, 292, 54, 24, 6, 1.4, 'gray'),
+          R('m_swd', 660, 292, 70, 30, 10, 1.4, 'gray'),
+          R('m_usb', 676, 168, 84, 54, 4, 1.6, 'gray', { label: 'PHY' }),
+          R('m_usb', 790, 166, 80, 58, 14, 1.6, 'gray', { label: 'USB-C', dir: [0.6, 0, 0.8] }),
+          R('m_pwr', 660, 380, 210, 70, 14, 1.6, 'amber', { label: L('24 V power', '24 V 電源') }));
+        return b; } },
   };
   /** Which 2D view gets which 3D model. */
-  const FOR_VIEW = { touch: 'touch', gpu: 'gpu', ssd: 'ssd', rack: 'rack', tray: 'tray', hdd: 'hdd', edge: 'edge', glasses: 'glasses', glassesflow: 'glasses', cpo: 'cpo', lidar: 'lidar', av: 'av', avflow: 'av', cooling: 'cooling', power: 'power' };
+  const FOR_VIEW = { touch: 'touch', gpu: 'gpu', ssd: 'ssd', rack: 'rack', tray: 'tray', hdd: 'hdd', edge: 'edge', glasses: 'glasses', glassesflow: 'glasses', cpo: 'cpo', lidar: 'lidar', av: 'av', avflow: 'av', cooling: 'cooling', power: 'power', mcu: 'mcu' };
 
   /* ---------------- rendering ---------------- */
   const state = { rx: 58, rz: -32, explode: 0.65, cur: 0, model: null, world: null, view: null, onPick: null, boxes: [] };
