@@ -9,6 +9,43 @@
 
 ![中文介面總覽](docs/screenshots/24-overview-zh.png)
 
+### v1.8 新增：工具列、命令面板、知識庫改版、架構圖解
+- **固定工具列**：原本很高的標題列改成會跟著捲走，只留一條細工具列固定在頂端，手機上不再被標題列佔掉大半畫面。工具列包含：
+  - **區塊捷徑**：方塊圖、參數指標、視覺化、OS 堆疊、故障實驗、事件、開機、面試題庫、一致性、DVFS、沙盒。捲動時會自動標出目前所在區塊。
+  - **下拉選單**：「層級」「介面」「實驗室」「故障」（直接注入目前層級的故障、重置實驗室）「檢視」。
+  - **檢視選單**：
+    - 專注模式：只顯示目前區塊。
+    - 暫停動畫、切換 Windows/Linux、切換語言。
+    - 複製目前畫面的連結。
+    - 鍵盤快捷鍵說明。
+  - **系統狀態燈**：工具列上即時顯示正常或故障狀態。
+- **命令面板（Ctrl+K / ⌘K / `/`）**：一個搜尋框找全部內容，包括區塊、層級、介面、25 個故障（會自動切換層級並注入）、140 題面試題、實驗室與各種動作。輸入「?」可以看快捷鍵。
+- **面試知識庫改版**：
+  - **三欄版面**：左邊是分類欄，分成圖解、核心基礎、介面與硬體、系統與除錯、職涯五組，每類都有進度條；中間是題目清單；右邊是閱讀區。
+  - **閱讀區功能**：
+    - 標記「已掌握」：進度只存在這台裝置的瀏覽器。
+    - 🙈 自測模式：先只看題目與延伸追問，口頭回答後再按「顯示答案」。
+    - 上一題／下一題；在知識庫內也可以用鍵盤 `j` / `k` 換題。
+    - 🔗 複製題目連結：`?kb=分類&card=編號`。
+  - **篩選**：可依題型篩選，包括未掌握、有圖解、試算機、互動小工具、追問鏈、程式碼。
+  - **手機版**：先看清單，點題目進入閱讀頁，再用「← 題目清單」返回。
+- **架構圖解（新分類，8 張大圖）**：
+  - MCU（Cortex-M）方塊圖：核心、NVIC、匯流排矩陣、DMA、Flash/SRAM、APB 周邊、時脈電源、中斷線。
+  - GPU 架構：GPC → SM → L2 → HBM，並把一個 SM 放大成 4 個分區。
+  - 邊緣 AI / 車用 SoC：NoC、ISP、NPU、DDR。
+  - 記憶體階層金字塔。
+  - 儲存 I/O 堆疊：Linux 與 Windows 對照。
+  - NVMe 命令流程 7 步驟。
+  - x86 / ARM / Cortex-M 開機鏈。
+  - 中斷完整路徑。
+- **相關題目自動附圖**：圖也會附在 11 張相關題目上，例如 GPU 的 SIMT/warp、RTOS、中斷上下文、記憶體階層、安全開機。全部是內嵌 SVG，中英雙語。
+
+![MCU 方塊圖](docs/screenshots/40-kb-mcu-diagram.png)
+![GPU 架構圖](docs/screenshots/41-kb-gpu-diagram.png)
+![SoC 架構圖](docs/screenshots/42-kb-soc-diagram.png)
+![NVMe 命令流程](docs/screenshots/43-kb-nvme-flow.png)
+![固定工具列](docs/screenshots/44-toolbar-overview.png)
+
 ### v1.7 新增：規格章節對照 + 手機版修正
 - **規格章節對照（除錯時查哪本規格、哪一章）**：涵蓋 19 份規格／文件，包括 I²C（NXP UM10204）、SMBus/PMBus、SPI、UART、CAN（ISO 11898）、USB 2.0、HID over I²C、PCIe Base、NVMe、SATA/AHCI、ONFI、MIPI CSI-2/D-PHY、DDR/HBM（JEDEC）、IEEE 802.3/CMIS/RoCE、CUDA、ADC、UEFI/ACPI/Devicetree、AMBA AXI，以及 Linux DMA/IRQ 文件。每份都列出「章節標題 → 什麼情況要查」。
   - **視覺化面板**：選任何介面，下方會出現「📖 這個介面除錯時要查的規格章節」。廠商專有的連結（例如 HDD 伺服）會直接說明沒有公開標準。
@@ -370,8 +407,11 @@ python -m http.server 8080
 | `lang` | `zh` / `en` | 介面語言（也可按右上角按鈕） |
 | `tip` | `node.ssd.ctrl` | 開頁就把滑鼠提示釘在某個方塊上 |
 | `boot` | `x86` `arm:dtb` `mcu:vtor` | 開機流程平台（可加 `:故障`），搭配 `settle=1` 直接跑到故障點 |
-| `kb` | `linux` `os` `gpu` `embedded` `design` `debug` `quant` `cprog` `concur` `arch` `bus` `power` `security` `netvirt` `control` `behavior` `spec` `company` | 知識庫預先篩選並展開題卡 |
+| `kb` | `linux` `os` `gpu` `embedded` `design` `debug` `quant` `cprog` `concur` `arch` `bus` `power` `security` `netvirt` `control` `visual` `behavior` `spec` `company` | 知識庫預先篩選並展開題卡 |
 | `spec` | `1` | 視覺化面板下方的「規格章節對照」預設展開 |
+| `card` | `0` | 知識庫直接打開第 N 題（配合 `kb=`） |
+| `practice` | `1` | 知識庫預設開啟自測模式 |
+| `kbq` | `dma` | 知識庫預先搜尋 |
 | `tier` | `mcu` `touch` `hdd` `ssd` `edge` `ai` | 產品層級（舊連結 `storage` 會自動轉成 `ssd` / `hdd`） |
 | `iface` | `ain` `scan` `vcm` `onfi` `c2h` `csi` `canlink` `optical`… | 預設開啟的介面視覺化 |
 | `os` | `linux` | OS 堆疊 |
@@ -407,7 +447,9 @@ CoreFlow-Lab/
 │   ├── staffLab.js
 │   ├── bootFlow.js             開機流程（x86 UEFI / ARM / Cortex-M）
 │   ├── specRefs.js             規格章節對照（介面 / 故障 / 知識庫共用）
-│   └── interviewBank.js        面試知識庫（132 張題卡、試算機、死結 / 記憶體順序 / PID 小工具）
+│   ├── kbDiagrams.js           架構圖解（MCU、GPU、SoC、記憶體階層、I/O 堆疊、NVMe、開機鏈、中斷，內嵌 SVG）
+│   ├── interviewBank.js        面試知識庫（140 題：分類欄 + 清單 + 閱讀區、自測模式、試算機、小工具）
+│   └── toolbar.js              固定工具列、下拉選單、專注模式、Ctrl+K 命令面板
 └── docs/screenshots/
 ```
 

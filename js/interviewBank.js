@@ -21,6 +21,7 @@
   const T = (p) => (Array.isArray(p) ? tr(p[0], p[1]) : p);
 
   const CATS = {
+    visual: L('Architecture diagrams', '架構圖解'),
     linux: L('Linux kernel', 'Linux kernel'),
     os: L('OS fundamentals', '作業系統核心觀念'),
     gpu: L('GPU architecture', 'GPU 架構'),
@@ -1648,8 +1649,6 @@ angle = k * (angle + gyro_rate * dt) + (1.0f - k) * atan2f(acc_y, acc_z);`,
   ];
 
   /* ---------------- UI ---------------- */
-  let filter = 'all', search = '', grid, mockBox;
-  const matches = (c) => (filter === 'all' || c.cat === filter) && (!search || JSON.stringify([c.title, c.points, c.followups, c.steps || [], c.table || []]).toLowerCase().includes(search));
 
   function tryIt(c) {
     const t = c.tryIt;
@@ -1811,9 +1810,9 @@ angle = k * (angle + gyro_rate * dt) + (1.0f - k) * atan2f(acc_y, acc_z);`,
     const start = () => { if (!timer) timer = setInterval(() => { if (!cv.isConnected) { stop(); return; } i++; draw(); }, 1100); };
     const stop = () => { clearInterval(timer); timer = null; };
     cb.addEventListener('change', () => { i = 0; draw(); });
-    d.addEventListener('toggle', () => (d.open ? start() : stop()));
+    if (d.tagName === 'DETAILS') d.addEventListener('toggle', () => (d.open ? start() : stop()));
     draw();
-    if (d.open) start();
+    if (d.tagName !== 'DETAILS' || d.open) start();
   }
 
   /** Memory-ordering litmus test: run SB / MP many times under SC, x86-TSO or a weak (ARM) model. */
@@ -1995,42 +1994,176 @@ angle = k * (angle + gyro_rate * dt) + (1.0f - k) * atan2f(acc_y, acc_z);`,
     draw();
   }
 
-  function renderCards() {
-    grid.replaceChildren();
-    CARDS.filter(matches).forEach((c) => {
-      const d = htmlEl('details', { class: 'kb-card' + (c.steps || c.calc || c.table || c.widget ? ' kb-rich' : '') });
-      const s = htmlEl('summary');
-      const badges = [c.steps ? (c.cat === 'design' ? '🧩' : '🔎') : '', c.calc ? '🧮' : '', c.widget ? '▶' : ''].join('');
-      s.append(htmlEl('span', { class: 'kb-tag' }, T(CATS[c.cat])), document.createTextNode(T(c.title) + (badges ? ' ' + badges : '')));
-      d.append(s);
-      const ul = htmlEl('ul');
-      c.points.forEach((p) => ul.append(htmlEl('li', null, T(p))));
-      d.append(ul);
-      if (c.widget === 'deadlock') renderDeadlock(d);
-      if (c.widget === 'reorder') renderReorder(d);
-      if (c.widget === 'pid') renderPid(d);
-      if (c.table) renderTable(c, d);
-      if (c.steps) renderSteps(c, d);
-      if (c.calc) renderCalc(c, d);
-      if (c.code) d.append(htmlEl('pre', { class: 'kb-code' }, c.code));
+  /* ---------------- UI: category sidebar · question list · reader ---------------- */
+  const GROUPS = [
+    [L('Visual', '圖解'), ['visual']],
+    [L('Fundamentals', '核心基礎'), ['os', 'linux', 'concur', 'arch', 'cprog', 'embedded']],
+    [L('Hardware & interfaces', '介面與硬體'), ['bus', 'spec', 'gpu', 'power', 'control']],
+    [L('Systems & debugging', '系統與除錯'), ['design', 'debug', 'quant', 'netvirt', 'security']],
+    [L('Career', '職涯'), ['behavior', 'company']],
+  ];
+  const KINDS = [['all', L('All types', '全部類型')], ['todo', L('Not mastered', '未掌握')], ['visual', L('Has diagram', '有圖解')], ['calc', L('Calculator', '有試算機')],
+    ['widget', L('Interactive', '互動小工具')], ['steps', L('Follow-up chain', '追問鏈')], ['code', L('Code', '有程式碼')]];
+  const STORE = 'coreflow.kb.mastered';
+  const keyOf = (c) => (Array.isArray(c.title) ? c.title[0] : c.title);
+  const diagramOf = (c) => c.diagram || (CF.kbDiagrams && CF.kbDiagrams.ATTACH[keyOf(c)]) || null;
+  const mastered = new Set((() => { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) { return []; } })());
+  const saveMastered = () => { try { localStorage.setItem(STORE, JSON.stringify([...mastered])); } catch (e) { /* private mode: progress lives for this page only */ } };
+
+  let filter = 'all', search = '', kind = 'all', current = -1, practice = false;
+  let root, layout, sideEl, listEl, readerEl, countEl, catSel, mockBox, progressEl;
+
+  const matches = (c) => (filter === 'all' || c.cat === filter)
+    && (!search || JSON.stringify([c.title, c.points, c.followups, c.steps || [], c.table || []]).toLowerCase().includes(search))
+    && (kind === 'all' || (kind === 'todo' && !mastered.has(keyOf(c))) || (kind === 'visual' && diagramOf(c)) || (kind === 'calc' && c.calc) || (kind === 'widget' && c.widget) || (kind === 'steps' && c.steps) || (kind === 'code' && c.code));
+  const visible = () => CARDS.map((c, i) => i).filter((i) => matches(CARDS[i]));
+  const badgesOf = (c) => [diagramOf(c) ? '🖼' : '', c.steps ? (c.cat === 'design' ? '🧩' : '🔎') : '', c.calc ? '🧮' : '', c.widget ? '▶' : '', c.code ? '⌨' : ''].join('');
+  const catCount = (k) => { const all = CARDS.filter((c) => k === 'all' || c.cat === k); return [all.filter((c) => mastered.has(keyOf(c))).length, all.length]; };
+
+  function renderSide() {
+    sideEl.replaceChildren();
+    const mk = (k, label) => {
+      const [done, total] = catCount(k);
+      const b = htmlEl('button', { type: 'button', class: 'kb-cat', 'aria-pressed': String(filter === k) });
+      b.append(htmlEl('span', null, label), htmlEl('small', null, `${done}/${total}`));
+      const bar = htmlEl('i', { class: 'kb-cat-bar' });
+      bar.style.width = `${total ? (done / total) * 100 : 0}%`;
+      b.append(bar);
+      b.addEventListener('click', () => setFilter(k));
+      return b;
+    };
+    sideEl.append(mk('all', tr('All questions', '全部題目')));
+    GROUPS.forEach(([g, keys]) => {
+      sideEl.append(htmlEl('p', { class: 'kb-group' }, T(g)));
+      keys.filter((k) => CATS[k]).forEach((k) => sideEl.append(mk(k, T(CATS[k]))));
+    });
+    if (catSel) catSel.value = filter;
+    const [d, t] = catCount('all');
+    progressEl.replaceChildren(htmlEl('span', null, `${tr('Mastered', '已掌握')} ${d} / ${t}`));
+    const bar = htmlEl('i');
+    bar.style.width = `${t ? (d / t) * 100 : 0}%`;
+    const track = htmlEl('b');
+    track.append(bar);
+    progressEl.append(track);
+  }
+
+  function renderList() {
+    listEl.replaceChildren();
+    const ids = visible();
+    countEl.textContent = tr(`${ids.length} questions`, `${ids.length} 題`);
+    ids.forEach((i) => {
+      const c = CARDS[i];
+      const row = htmlEl('button', { type: 'button', class: 'kb-row' + (mastered.has(keyOf(c)) ? ' done' : ''), 'aria-current': String(i === current), 'data-i': i });
+      row.append(htmlEl('span', { class: 'kb-row-check', 'aria-hidden': 'true' }, mastered.has(keyOf(c)) ? '✓' : ''));
+      const body = htmlEl('span', { class: 'kb-row-body' });
+      if (filter === 'all' || search) body.append(htmlEl('span', { class: 'kb-tag' }, T(CATS[c.cat])));
+      body.append(htmlEl('span', { class: 'kb-row-title' }, T(c.title)));
+      row.append(body, htmlEl('span', { class: 'kb-row-badges' }, badgesOf(c)));
+      row.addEventListener('click', () => open(i));
+      listEl.append(row);
+    });
+    if (!ids.length) listEl.append(htmlEl('p', { class: 'hint' }, tr('No question matches.', '沒有符合的題目。')));
+  }
+
+  /** Card content (points, diagram, widget, table, steps, calculator, code, follow-ups) into `box`. */
+  function renderBody(c, box) {
+    const dg = diagramOf(c);
+    if (dg && CF.kbDiagrams) {
+      const fig = htmlEl('figure', { class: 'kb-diagram' });
+      const svg = CF.kbDiagrams.build(dg);
+      if (svg) { fig.append(svg); box.append(fig); }
+    }
+    const ul = htmlEl('ul', { class: 'kb-points' });
+    c.points.forEach((p) => ul.append(htmlEl('li', null, T(p))));
+    box.append(ul);
+    if (c.widget === 'deadlock') renderDeadlock(box);
+    if (c.widget === 'reorder') renderReorder(box);
+    if (c.widget === 'pid') renderPid(box);
+    if (c.table) renderTable(c, box);
+    if (c.steps) renderSteps(c, box);
+    if (c.calc) renderCalc(c, box);
+    if (c.code) box.append(htmlEl('pre', { class: 'kb-code' }, c.code));
+  }
+
+  function open(i, opts = {}) {
+    if (i < 0 || i >= CARDS.length) return;
+    current = i;
+    const c = CARDS[i];
+    readerEl.replaceChildren();
+    const head = htmlEl('div', { class: 'kb-reader-head' });
+    const back = htmlEl('button', { type: 'button', class: 'btn ghost kb-back' }, tr('← List', '← 題目清單'));
+    back.addEventListener('click', () => { layout.classList.remove('kb-reading'); const row = listEl.querySelector(`[data-i="${i}"]`); if (row) row.focus(); });
+    const titleBox = htmlEl('div', { class: 'kb-reader-title' });
+    titleBox.append(htmlEl('span', { class: 'kb-tag' }, T(CATS[c.cat])), htmlEl('h3', null, T(c.title)));
+    head.append(back, titleBox);
+    const ids = visible();
+    const pos = ids.indexOf(i);
+    const act = htmlEl('div', { class: 'kb-reader-actions' });
+    const isDone = mastered.has(keyOf(c));
+    const bDone = htmlEl('button', { type: 'button', class: 'btn' + (isDone ? ' on' : ''), 'aria-pressed': String(isDone) }, isDone ? tr('✓ Mastered', '✓ 已掌握') : tr('Mark as mastered', '標記為已掌握'));
+    bDone.addEventListener('click', () => { const k = keyOf(c); if (mastered.has(k)) mastered.delete(k); else mastered.add(k); saveMastered(); renderSide(); renderList(); open(i, { keepScroll: true }); });
+    const bPrac = htmlEl('button', { type: 'button', class: 'btn ghost', 'aria-pressed': String(practice) }, practice ? tr('🙈 Self-test: on', '🙈 自測模式：開') : tr('🙈 Self-test', '🙈 自測模式'));
+    bPrac.addEventListener('click', () => { practice = !practice; open(i, { keepScroll: true }); });
+    const bLink = htmlEl('button', { type: 'button', class: 'btn ghost' }, tr('🔗 Copy link', '🔗 複製題目連結'));
+    bLink.addEventListener('click', () => {
+      const u = new URL(location.href);
+      ['tier', 'iface', 'fault', 'settle', 'only', 'focus', 'tip', 'spec'].forEach((p) => u.searchParams.delete(p));
+      u.searchParams.set('kb', c.cat); u.searchParams.set('card', String(i));
+      const done = () => { bLink.textContent = tr('✓ Copied', '✓ 已複製'); setTimeout(() => { bLink.textContent = tr('🔗 Copy link', '🔗 複製題目連結'); }, 1500); };
+      try { navigator.clipboard.writeText(u.toString()).then(done, () => window.prompt(tr('Copy this link:', '複製這個連結：'), u.toString())); } catch (e) { window.prompt(tr('Copy this link:', '複製這個連結：'), u.toString()); }
+    });
+    const bPrev = htmlEl('button', { type: 'button', class: 'btn ghost', disabled: pos <= 0 }, tr('◀ Prev', '◀ 上一題'));
+    bPrev.addEventListener('click', () => open(ids[pos - 1]));
+    const bNext = htmlEl('button', { type: 'button', class: 'btn ghost', disabled: pos < 0 || pos >= ids.length - 1 }, tr('Next ▶', '下一題 ▶'));
+    bNext.addEventListener('click', () => open(ids[pos + 1]));
+    act.append(bDone, bPrac, bLink, bPrev, htmlEl('span', { class: 'hint' }, pos >= 0 ? `${pos + 1} / ${ids.length}` : ''), bNext);
+    readerEl.append(head, act);
+
+    const answer = htmlEl('div', { class: 'kb-answer' });
+    renderBody(c, answer);
+    if (practice) {
+      const q = htmlEl('div', { class: 'kb-selftest' });
+      q.append(htmlEl('b', null, tr('🎤 Answer out loud first, then reveal:', '🎤 先口頭回答，再打開答案：')), htmlEl('p', null, T(c.title)));
+      (c.followups || []).forEach((f) => q.append(htmlEl('p', { class: 'kb-follow-q' }, '❓ ' + T(f))));
+      const reveal = htmlEl('button', { type: 'button', class: 'btn' }, tr('Show answer', '顯示答案'));
+      reveal.addEventListener('click', () => { answer.hidden = false; reveal.remove(); });
+      q.append(reveal);
+      answer.hidden = true;
+      readerEl.append(q, answer);
+    } else {
+      readerEl.append(answer);
       if (c.followups && c.followups.length) {
         const fq = htmlEl('div', { class: 'kb-follow' });
         fq.append(htmlEl('span', { class: 'fixes-label' }, tr('Follow-up questions', '延伸追問')));
         c.followups.forEach((f) => fq.append(htmlEl('p', null, '❓ ' + T(f))));
-        d.append(fq);
+        readerEl.append(fq);
       }
-      if (c.tryIt) d.append(htmlEl('button', { type: 'button', class: 'btn', onclick: () => tryIt(c) }, tr('▶ Try it in the simulator', '▶ 在模擬器裡試試看')));
-      grid.append(d);
-    });
-    if (!grid.children.length) grid.append(htmlEl('p', { class: 'hint' }, tr('No card matches.', '沒有符合的題目。')));
+    }
+    if (c.tryIt) readerEl.append(htmlEl('button', { type: 'button', class: 'btn kb-try', onclick: () => tryIt(c) }, tr('▶ Try it in the simulator', '▶ 在模擬器裡試試看')));
+    listEl.querySelectorAll('.kb-row').forEach((r) => r.setAttribute('aria-current', String(+r.dataset.i === i)));
+    const row = listEl.querySelector(`[data-i="${i}"]`);
+    if (row) { const lr = listEl.getBoundingClientRect(), rr = row.getBoundingClientRect(); if (rr.top < lr.top || rr.bottom > lr.bottom) listEl.scrollTop += rr.top - lr.top - 40; }
+    layout.classList.add('kb-reading');
+    if (!opts.keepScroll) readerEl.scrollTop = 0;
+    if (opts.reveal && window.matchMedia('(max-width: 900px)').matches) readerEl.scrollIntoView({ block: 'start' });
+  }
+
+  function setFilter(k, openFirst = true) {
+    filter = k;
+    renderSide();
+    renderList();
+    const ids = visible();
+    if (openFirst && ids.length && !ids.includes(current) && !window.matchMedia('(max-width: 900px)').matches) open(ids[0]);
+    if (window.matchMedia('(max-width: 900px)').matches) layout.classList.remove('kb-reading');
   }
 
   function mock() {
-    const pool = CARDS.filter(matches);
-    if (!pool.length) return;
-    const c = pool[Math.floor(Math.random() * pool.length)];
+    const ids = visible();
+    if (!ids.length) return;
+    const i = ids[Math.floor(Math.random() * ids.length)];
+    const c = CARDS[i];
     const qs = [...(c.followups || []).map((f) => [f, null]), ...(c.steps || []).map(([q, a]) => [q, a])];
-    const [q, a] = qs[Math.floor(Math.random() * qs.length)];
+    const [q, a] = qs.length ? qs[Math.floor(Math.random() * qs.length)] : [c.title, null];
     mockBox.replaceChildren();
     mockBox.hidden = false;
     mockBox.append(htmlEl('b', null, '🎤 ' + T(q)), htmlEl('span', { class: 'hint' }, `${T(CATS[c.cat])} · ${T(c.title)}`));
@@ -2040,41 +2173,82 @@ angle = k * (angle + gyro_rate * dt) + (1.0f - k) * atan2f(acc_y, acc_z);`,
     if (a) ul.append(htmlEl('li', null, T(a)));
     c.points.forEach((p) => ul.append(htmlEl('li', null, T(p))));
     reveal.append(ul);
-    mockBox.append(reveal);
+    const go = htmlEl('button', { type: 'button', class: 'btn ghost' }, tr('Open this question', '打開這題'));
+    go.addEventListener('click', () => open(i, { reveal: true }));
+    const close = htmlEl('button', { type: 'button', class: 'btn ghost' }, tr('Close', '關閉'));
+    close.addEventListener('click', () => { mockBox.hidden = true; });
+    const row = htmlEl('div', { class: 'kb-step-btns' });
+    row.append(go, close);
+    mockBox.append(reveal, row);
   }
 
   function init() {
-    const root = document.getElementById('kbPanel');
+    root = document.getElementById('kbPanel');
     if (!root) return;
     const head = htmlEl('div', { class: 'panel-head' });
     head.append(htmlEl('h2', null, tr('Interview Knowledge Base', '面試知識庫')));
-    const tools = htmlEl('div', { class: 'kb-tools' });
-    const chips = htmlEl('div', { class: 'seg', role: 'group', 'aria-label': 'category' });
-    const mk = (k, label) => {
-      const b = htmlEl('button', { type: 'button', 'aria-pressed': String(filter === k), onclick: () => { filter = k; chips.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderCards(); } }, label);
-      return b;
-    };
-    chips.append(mk('all', tr('All', '全部')));
-    Object.entries(CATS).forEach(([k, v]) => chips.append(mk(k, T(v))));
-    const sIn = htmlEl('input', { type: 'search', class: 'kb-search', placeholder: tr('Search (e.g. RCU, DMA, warp)', '搜尋（例如 RCU、DMA、warp）'), 'aria-label': 'search' });
-    sIn.addEventListener('input', () => { search = sIn.value.trim().toLowerCase(); renderCards(); });
-    tools.append(chips, sIn, htmlEl('button', { type: 'button', class: 'btn challenge-btn', onclick: mock }, tr('🎲 Mock question', '🎲 隨機模擬題')));
-    head.append(tools);
+    progressEl = htmlEl('div', { class: 'kb-progress' });
+    head.append(progressEl);
     root.append(head);
+
+    const tools = htmlEl('div', { class: 'kb-tools' });
+    catSel = htmlEl('select', { class: 'kb-cat-select', 'aria-label': tr('Category', '分類') });
+    catSel.append(htmlEl('option', { value: 'all' }, tr('All questions', '全部題目')));
+    GROUPS.forEach(([g, keys]) => {
+      const og = htmlEl('optgroup', { label: T(g) });
+      keys.filter((k) => CATS[k]).forEach((k) => og.append(htmlEl('option', { value: k }, T(CATS[k]))));
+      catSel.append(og);
+    });
+    catSel.addEventListener('change', () => setFilter(catSel.value));
+    const sIn = htmlEl('input', { type: 'search', class: 'kb-search', placeholder: tr('Search questions (e.g. RCU, DMA, warp)', '搜尋題目（例如 RCU、DMA、warp）'), 'aria-label': tr('Search questions', '搜尋題目') });
+    sIn.addEventListener('input', () => { search = sIn.value.trim().toLowerCase(); renderList(); });
+    const kSel = htmlEl('select', { 'aria-label': tr('Question type', '題型') });
+    KINDS.forEach(([k, lab]) => kSel.append(htmlEl('option', { value: k }, T(lab))));
+    kSel.addEventListener('change', () => { kind = kSel.value; renderList(); });
+    tools.append(catSel, sIn, kSel, htmlEl('button', { type: 'button', class: 'btn challenge-btn', onclick: mock }, tr('🎲 Mock question', '🎲 隨機模擬題')));
+    root.append(tools);
     mockBox = htmlEl('div', { class: 'kb-mock', hidden: true });
-    grid = htmlEl('div', { class: 'kb-grid' });
-    root.append(htmlEl('p', { class: 'hint' }, tr('General guidance distilled from public material: not any company\'s internal question list.', '依公開資料整理的通用準備方向，不是任何公司的內部題庫。')), mockBox, grid);
-    // ?kb=<category> pre-filters and opens the first cards (demos / screenshots)
-    const kq = new URLSearchParams(location.search).get('kb');
-    if (kq && (kq === 'all' || CATS[kq])) {
-      filter = kq;
-      chips.querySelectorAll('button').forEach((x, i) => x.setAttribute('aria-pressed', String(i === 0 ? kq === 'all' : Object.keys(CATS)[i - 1] === kq)));
-    }
-    renderCards();
-    if (kq) [...grid.querySelectorAll('details')].slice(0, 3).forEach((d) => { d.open = true; });
+    root.append(htmlEl('p', { class: 'hint' }, tr('General guidance distilled from public material: not any company\'s internal question list. 🖼 diagram · 🔎 follow-up chain · 🧩 worked design · 🧮 calculator · ▶ interactive · ⌨ code', '依公開資料整理的通用準備方向，不是任何公司的內部題庫。🖼 圖解 · 🔎 追問鏈 · 🧩 設計示範 · 🧮 試算機 · ▶ 互動 · ⌨ 程式碼')), mockBox);
+
+    layout = htmlEl('div', { class: 'kb-layout' });
+    sideEl = htmlEl('nav', { class: 'kb-side', 'aria-label': tr('Categories', '分類') });
+    const listWrap = htmlEl('div', { class: 'kb-listwrap' });
+    countEl = htmlEl('p', { class: 'kb-count hint' });
+    listEl = htmlEl('div', { class: 'kb-list', role: 'list' });
+    listWrap.append(countEl, listEl);
+    readerEl = htmlEl('article', { class: 'kb-reader', 'aria-live': 'polite' });
+    readerEl.append(htmlEl('p', { class: 'hint kb-empty' }, tr('Pick a question on the left.', '從左邊選一題開始。')));
+    layout.append(sideEl, listWrap, readerEl);
+    root.append(layout);
+
+    // j / k move through the list while focus is inside the knowledge base (not while typing)
+    root.addEventListener('keydown', (e) => {
+      if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const ids = visible(), pos = ids.indexOf(current);
+      if (e.key === 'j' && pos < ids.length - 1) { open(ids[pos + 1]); e.preventDefault(); }
+      if (e.key === 'k' && pos > 0) { open(ids[pos - 1]); e.preventDefault(); }
+    });
+
+    // deep links: ?kb=<category>  ?card=<index>  ?kbq=<search>  ?practice=1
+    const q = new URLSearchParams(location.search);
+    const kq = q.get('kb');
+    if (kq && (kq === 'all' || CATS[kq])) filter = kq;
+    if (q.get('kbq')) { search = q.get('kbq').toLowerCase(); sIn.value = q.get('kbq'); }
+    if (q.get('practice')) practice = true;
+    renderSide();
+    renderList();
+    const ci = parseInt(q.get('card'), 10);
+    const ids = visible();
+    if (isFinite(ci) && CARDS[ci]) open(ci);
+    else if (ids.length && (kq || !window.matchMedia('(max-width: 900px)').matches)) open(ids[0]);
+    if (kq && window.matchMedia('(max-width: 900px)').matches && !isFinite(ci)) layout.classList.remove('kb-reading');
   }
 
+  /** Public API used by the toolbar / command palette. */
+  function openCard(i) { const c = CARDS[i]; if (!c) return; if (filter !== 'all' && filter !== c.cat) setFilter(c.cat, false); open(i, { reveal: true }); root.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+
   if (CF.specRefs && CF.specRefs.cards) CARDS.push(...CF.specRefs.cards);   // js/specRefs.js
-  CF.interviewBank = { CARDS, CATS };
+  if (CF.kbDiagrams && CF.kbDiagrams.cards) CARDS.unshift(...CF.kbDiagrams.cards);   // js/kbDiagrams.js
+  CF.interviewBank = { CARDS, CATS, GROUPS, openCard, setFilter: (k) => setFilter(k), mock: () => mock() };
   CF.ready(init);
 })();
