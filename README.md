@@ -2,7 +2,7 @@
 
 > 給 **Embedded Software / 韌體 / 驅動程式工程師** 的互動式系統架構模擬器與面試準備工具。
 > 從微瓦級 MCU 到百萬瓦級 AI 叢集，共 **6 個產品層級**，每層都有會動的方塊圖、協定時序視覺化、Windows ⇄ Linux 驅動堆疊對照，以及「先弄壞再修好」的故障注入題。
-> 另外附 **166 題面試知識庫**（含 17 張架構圖解、試算機、互動小工具）、**規格章節對照**、方塊圖上每個元件的**懸停資訊卡**，以及每個層級**從感測器一路到 GUI 的端到端資料路徑**（含「資料被複製幾次、怎麼優化」）。
+> 另外附 **166 題面試知識庫**（含 17 張架構圖解、試算機、互動小工具）、**規格章節對照**、方塊圖上每個元件的**懸停資訊卡**，以及每個層級**從感測器一路到 GUI 的端到端資料路徑**（含「資料被複製幾次、怎麼優化」），還有可以點選的**液冷 AI 機櫃產品拆解動畫**（含供應鏈）。
 > 純 HTML5 + CSS3 + Vanilla JavaScript（Canvas / SVG），**零相依套件、免建置**，可直接放到 Apache 或 GitHub Pages，手機也能用。
 
 **🌐 線上版本：** https://a3659718.github.io/CoreFlow-Lab/?lang=zh（右上角或「檢視」選單可切換 EN / 中文）
@@ -17,6 +17,7 @@
 - [三分鐘上手](#三分鐘上手)
 - [畫面導覽](#畫面導覽)
 - [面試知識庫](#面試知識庫)
+- [產品拆解：液冷 AI 伺服器機櫃](#產品拆解液冷-ai-伺服器機櫃)
 - [端到端資料路徑：從感測器到 GUI](#端到端資料路徑從感測器到-gui)
 - [方塊圖懸停資訊卡](#方塊圖懸停資訊卡)
 - [架構圖解](#架構圖解)
@@ -112,6 +113,52 @@
 | PID 小工具與定點數 | 底層系統設計逐步解答 |
 |---|---|
 | ![PID](docs/screenshots/35-kb-control-pid.png) | ![設計](docs/screenshots/26-kb-system-design.png) |
+
+---
+
+## 產品拆解：液冷 AI 伺服器機櫃
+
+一個可以點選的動畫拆解圖，從機櫃一路放大到晶片封裝，另外附液冷與供電兩條路徑。
+
+| 視圖 | 內容 |
+|---|---|
+| 🗄 **機櫃** | 運算托盤 ×18、NVLink 交換托盤 ×9、電源架、管理交換器；背面的供 / 回液歧管與快接頭、54 V 匯流排、NVLink 銅纜背板、漏液偵測；旁邊的 CDU、機房冷卻水、Scale-out 交換器與光模組、機房供電 |
+| 🧩 **運算托盤** | 2 片超級晶片板（CPU + 2 GPU）、水冷板與管路（串聯）、VRM、IBC（54→12 V）、網卡、DPU、E1.S SSD、BMC、風扇、後端快接頭 / NVLink / 電源接頭 |
+| 🔬 **GPU 封裝** | 俯視圖（2 顆晶粒 + 8 個 HBM 在 CoWoS 中介層上）＋ 剖面圖（水冷板 → TIM → 晶粒 / HBM → 微凸塊 → 中介層 → ABF 基板 → BGA → 電路板 → VRM） |
+| 💧 **液冷迴路** | 水冷板 → 歧管 → CDU（泵浦、熱交換器、過濾、感測器）→ 機房冷卻水 → 冷卻水塔 / 乾式冷卻器 / 冰水主機；背門熱交換器與 CRAH 處理風冷部分 |
+| ⚡ **供電路徑** | 市電 → 變壓器 → UPS → PDU → 電源架 → 匯流排 → IBC → VRM → GPU（約 0.8 V），加上 BBU 與去耦電容 |
+
+**動畫**：液冷（冷藍 / 熱紅）、氣流、電力、資料四種流動都會動，可以分別開關或暫停。
+
+**點任何元件**（圖上或右側清單）會顯示：
+- **用途**：這個元件做什麼。
+- **📏 關鍵數字**：教學用的典型值。
+- **🔧 怎麼壞 · 怎麼查**：常見故障與除錯方法。
+- **🏭 供應鏈**：公開報導中常見的供應商例子，不是完整名單，也不代表推薦。
+
+**有試算機的元件**：
+- **CDU**：算冷卻液流量，例如 120 kW、溫差 10 °C 約需 172 L/min。
+- **電源架 / UPS**：算端到端效率、轉換損失與 54 V 匯流排電流。
+
+**🎯 辨識練習**：題目會說「請點出：CDU」，你在圖上點，答錯時會閃示正確位置，並記錄得分。
+
+**其他操作**：
+- 雙擊元件可以放大到下一層。
+- 「🔍 搜尋」或 Ctrl+K 可以直接用元件名稱或供應商名稱找元件，例如輸入「Stäubli」會找到快接頭。
+
+**網址參數**：`?px=rack|tray|gpu|cooling|power` 開指定視圖，`&part=cdu` 直接選取元件。
+
+| 機櫃（選取 CDU） | 運算托盤（選取 GPU） |
+|---|---|
+| ![機櫃](docs/screenshots/59-teardown-rack.png) | ![托盤](docs/screenshots/60-teardown-tray.png) |
+
+| GPU 封裝（選取 HBM） | 液冷迴路（選取熱交換器） |
+|---|---|
+| ![GPU 封裝](docs/screenshots/61-teardown-gpu.png) | ![液冷](docs/screenshots/62-teardown-cooling.png) |
+
+| 供電路徑（選取電源架與效率試算） |
+|---|
+| ![供電](docs/screenshots/63-teardown-power.png) |
 
 ---
 
@@ -401,7 +448,7 @@ flowchart LR
   VE -->|"registerViz(kind)"| Core
 ```
 
-**載入順序**：`i18n.js` → `products.js` → `app.js` → `vizEmbedded.js` → `glossary.js` → 各模組 → `specRefs.js` → `kbDiagrams.js` → `interviewBank.js` → `toolbar.js` → `hoverCards.js` → `dataPath.js`。
+**載入順序**：`i18n.js` → `products.js` → `app.js` → `vizEmbedded.js` → `glossary.js` → 各模組 → `specRefs.js` → `kbDiagrams.js` → `interviewBank.js` → `toolbar.js` → `hoverCards.js` → `dataPath.js` → `productData.js` → `productExplorer.js`。
 
 **初始化方式**：核心在 `DOMContentLoaded` 後啟動，各模組透過 `CoreFlow.ready()` 初始化。
 
@@ -429,6 +476,8 @@ CoreFlow-Lab/
 │   ├── interviewBank.js        面試知識庫（166 題、試算機、小工具）
 │   ├── toolbar.js              固定工具列、選單、專注模式、命令面板、新手導覽
 │   ├── hoverCards.js           方塊圖懸停資訊卡（關鍵數字、除錯、相關故障、規格）
+│   ├── productData.js          產品拆解元件資料（51 個元件：用途、數字、故障、供應鏈、試算機）
+│   ├── productExplorer.js      產品拆解動畫（機櫃 / 托盤 / GPU 封裝 / 液冷 / 供電，辨識練習）
 │   └── dataPath.js             端到端資料路徑（感測器 → DMA → 驅動 → 使用者空間 → GUI）＋複製帳本與優化
 └── docs/screenshots/
 ```
@@ -446,6 +495,7 @@ CoreFlow-Lab/
 | `fault` | `adcSettling,eepromPage` | 開頁就注入故障（逗號分隔） |
 | `spec` | `1` | 規格章節對照預設展開 |
 | `path` | `4` | 端到端資料路徑直接跳到第 N 步 |
+| `px` / `part` | `cooling` / `cdu` | 產品拆解的視圖與預選元件 |
 | `focus` | `faultPanel` | 開頁捲到指定區塊 |
 | `kb` | `visual` `os` `linux` `concur` `arch` `cprog` `embedded` `bus` `spec` `gpu` `power` `control` `design` `debug` `quant` `netvirt` `security` `behavior` `company` | 知識庫分類 |
 | `card` | `0` | 知識庫直接打開第 N 題 |
@@ -511,6 +561,7 @@ python -m http.server 8080
 
 | 版本 | 重點 |
 |---|---|
+| v2.3 | 產品拆解：液冷 AI 伺服器機櫃 5 個動畫視圖（機櫃、運算托盤、GPU 封裝、液冷迴路、供電路徑），51 個可點選元件附用途、數字、故障除錯與供應鏈，CDU 流量 / 供電效率試算機，辨識練習 |
 | v2.2 | 複製帳本：每個層級「常見 vs 優化後」的 CPU 複製 / DMA 次數、DRAM 流量、優化技巧（Linux / Windows API 與代價）與成本試算機；零拷貝比較圖與「read() + send() 複製幾次」題目 |
 | v2.1 | 端到端資料路徑（6 個層級，從感測器 / 裝置經 DMA、驅動、使用者空間到 GUI，Linux / Windows API 對照、方塊圖同步亮起）；作業系統與計算機架構補 16 題（ISR 規則、I/O 方式、行程狀態、記憶體配置、排程 / 銀行家 / 分頁置換試算機、編譯連結載入、ISA、ABI、平行處理、五級管線）與 3 張新圖 |
 | v2.0 | 5 張新架構圖（PCIe、DMA、Linux 驅動模型、Windows 驅動堆疊、RTOS）、方塊圖懸停資訊卡（83 個元件的關鍵數字、除錯、相關故障、規格，可釘住） |

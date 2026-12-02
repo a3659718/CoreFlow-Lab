@@ -23,7 +23,7 @@
   const SECTIONS = [
     ['diagramPanel', '🧩', L('Diagram', '方塊圖')], ['controlPanel', '🎛', L('Metrics', '參數指標')], ['vizPanel', '📈', L('Visualizer', '視覺化')],
     ['osPanel', '🪟', L('OS stack', 'OS 堆疊')], ['faultPanel', '⚡', L('Fault lab', '故障實驗')], ['logPanel', '📜', L('Log', '事件')],
-    ['bootPanel', '🔌', L('Boot', '開機')], ['kbPanel', '📚', L('Interview KB', '面試題庫')], ['coherencyPanel', '🧠', L('Coherency', '一致性')],
+    ['explorerPanel', '🏭', L('Teardown', '產品拆解')], ['bootPanel', '🔌', L('Boot', '開機')], ['kbPanel', '📚', L('Interview KB', '面試題庫')], ['coherencyPanel', '🧠', L('Coherency', '一致性')],
     ['dvfsPanel', '🌡', 'DVFS'], ['sandboxPanel', '🏗', L('Sandbox', '沙盒')]];
 
   const tierName = (id) => { const z = I18N.product && I18N.product(id); return (z && z.name) || CF.PRODUCTS[id].name; };
@@ -94,6 +94,7 @@
     { label: tr('🔬 Logic analyzer', '🔬 邏輯分析儀'), action: () => CF.logicAnalyzer && CF.logicAnalyzer.toggle(true) },
     { label: tr('🏁 Whiteboard challenge', '🏁 白板挑戰模式'), action: () => { const b = $('#challengeBtn'); if (b) b.click(); } },
     { label: tr('🧪 Staff-level lab', '🧪 Staff 級實驗室'), action: () => { if (CF.staffLab) CF.staffLab.setMode('staff'); goTo('faultPanel'); } },
+    { label: tr('🏭 Product teardown: AI rack', '🏭 產品拆解：AI 機櫃'), action: () => goTo('explorerPanel') },
     { label: tr('🔌 Boot flow', '🔌 開機流程'), action: () => goTo('bootPanel') },
     { label: tr('🧠 Cache coherency lab', '🧠 快取一致性實驗'), action: () => goTo('coherencyPanel') },
     { label: tr('🌡 Thermal / DVFS', '🌡 溫度 / DVFS'), action: () => goTo('dvfsPanel') },
@@ -157,6 +158,10 @@
     labItems().forEach((it) => add(tr('Lab', '實驗室'), it.label, it.action));
     viewItems().forEach((it) => add(tr('Action', '動作'), it.label, it.action));
     add(tr('Action', '動作'), tr('🎲 Random mock interview question', '🎲 隨機模擬面試題'), () => { goTo('kbPanel'); if (CF.interviewBank) CF.interviewBank.mock(); });
+    if (window.CoreFlowProducts && CF.productExplorer) {
+      const PC = window.CoreFlowProducts.C;
+      Object.values(PC).forEach((d) => add(tr('Teardown part', '拆解元件'), `🏭 ${T(d.name)}`, () => { goTo('explorerPanel'); CF.productExplorer.find(d.id); }, (d.sup || []).join(' ')));
+    }
     if (CF.interviewBank) {
       const { CARDS, CATS } = CF.interviewBank;
       CARDS.forEach((c, i) => add(T(CATS[c.cat]), T(c.title), () => CF.interviewBank.openCard(i), JSON.stringify(c.title) + ' ' + c.cat));
