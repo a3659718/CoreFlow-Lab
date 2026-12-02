@@ -502,6 +502,26 @@ a.btn { text-decoration: none; color: var(--text); display: inline-flex; align-i
 .kb-follow .kb-qa-a p, .kb-qa-a p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--text); }
 .kb-qa-code { margin: 6px 0 0; padding: 8px 10px; background: #070c18; border: 1px solid #1a2540; border-radius: 6px; font: 11.5px/1.5 var(--mono); overflow-x: auto; white-space: pre; }
 .boot-sec .kb-qa { margin-top: 4px; }
+/* v2.10: deep-dive drills */
+.kb-drill { margin: 8px 0; display: grid; gap: 8px; }
+.kb-drill-meter { display: flex; align-items: center; gap: 5px; }
+.kb-drill-meter i { width: 26px; height: 6px; border-radius: 3px; background: #1e2a44; }
+.kb-drill-meter i.now { background: #7a5a13; box-shadow: 0 0 0 1px var(--amber); }
+.kb-drill-meter i.on { background: var(--amber); }
+.kb-drill-meter span { margin-left: 6px; font-size: 11.5px; color: var(--muted, #8fa3c0); }
+.kb-drill-flow { display: grid; gap: 8px; }
+.kb-drill-lv { border: 1px solid #2a3550; border-left: 3px solid var(--amber); border-radius: 8px; padding: 8px 12px; background: #0d1422; }
+.kb-drill-lv.done { border-left-color: #22d3ee; }
+.kb-drill-q { margin: 0; font-weight: 600; color: #fcd34d; font-size: 13px; line-height: 1.5; }
+.kb-drill-a { margin-top: 6px; display: grid; gap: 4px; }
+.kb-drill-a p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--text); }
+.kb-drill-a .kb-drill-key { color: #86efac; }
+.kb-drill-a .kb-drill-trap { color: #fca5a5; }
+.kb-drill-think { margin: 4px 0 0; }
+.kb-drill-wrap { border: 1px dashed #22d3ee; border-radius: 8px; padding: 8px 12px; background: #081a22; }
+.kb-drill-wrap b { color: #67e8f9; font-size: 12.5px; }
+.kb-drill-wrap p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.6; }
+.px-actions .px-drill { text-align: left; white-space: normal; }
 .kb-mock { background: #1a1408; border: 1px solid #7a5a13; border-radius: 8px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 4px; }
 .kb-mock b { color: var(--amber); font-size: 13px; }
 .kb-mock ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; }

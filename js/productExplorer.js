@@ -869,6 +869,11 @@
     const act = htmlEl('div', { class: 'px-actions' });
     if (d.zoom && d.zoom !== view) { const b = htmlEl('button', { type: 'button', class: 'btn' }, tr('🔍 Look inside', '🔍 放大看內部')); b.addEventListener('click', () => setView(d.zoom)); act.append(b); }
     if (d.link) { const b = htmlEl('button', { type: 'button', class: 'btn ghost' }, tr('▶ Open in the simulator', '▶ 在模擬器中打開')); b.addEventListener('click', () => { CF.selectProduct(d.link.tier); if (d.link.iface) CF.selectIface(d.link.iface); const v = document.getElementById('vizPanel'); if (v) v.scrollIntoView({ behavior: 'smooth' }); }); act.append(b); }
+    (CF.drills || []).filter((x) => x.part === selected && CF.interviewBank).forEach((x) => {
+      const b = htmlEl('button', { type: 'button', class: 'btn ghost px-drill' }, `🔥 ${tr('Interview drill', '深挖追問')}：${T(x.title)}`);
+      b.addEventListener('click', () => CF.interviewBank.openDrill(x.id));
+      act.append(b);
+    });
     if (act.children.length) detailEl.append(act);
     detailEl.append(htmlEl('p', { class: 'hint px-disclaimer' }, tr('Numbers are typical teaching values. Supplier names are examples from public reports, not a complete list or an endorsement.', '數字為教學用典型值。供應商名稱是公開報導中的例子，不是完整名單，也不代表推薦。')));
   }

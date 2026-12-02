@@ -22,6 +22,7 @@
 
   const CATS = {
     visual: L('Architecture diagrams', '架構圖解'),
+    drill: L('Deep-dive drills: why / what if', '深挖追問鏈：為什麼 / 如果改成'),
     linux: L('Linux kernel', 'Linux kernel'),
     os: L('OS fundamentals', '作業系統核心觀念'),
     gpu: L('GPU architecture', 'GPU 架構'),
@@ -2110,6 +2111,55 @@ void add4(float *d, const float *a, const float *b, int n)
     d.append(box);
   }
 
+  /** Deep-dive drill: the interviewer asks, you think, then reveal; five levels deep. */
+  function renderDrill(c, d) {
+    const D = c.drill, N = D.layers.length;
+    const box = htmlEl('div', { class: 'kb-drill' });
+    const meter = htmlEl('div', { class: 'kb-drill-meter', 'aria-hidden': 'true' });
+    const flow = htmlEl('div', { class: 'kb-drill-flow' });
+    const btns = htmlEl('div', { class: 'kb-step-btns' });
+    const go = htmlEl('button', { type: 'button', class: 'btn' });
+    const all = htmlEl('button', { type: 'button', class: 'btn ghost' }, tr('Show all levels', '全部展開'));
+    const reset = htmlEl('button', { type: 'button', class: 'btn ghost' }, tr('Start over', '重來'));
+    btns.append(go, all, reset);
+    box.append(htmlEl('span', { class: 'fixes-label' }, tr('Senior interviewer drill · answer each level out loud before revealing', '資深面試官追問 · 每一層先口頭回答，再看解答')), meter, flow, btns);
+    // levels asked so far; whether the last one is answered (?lv=N opens N levels, answered)
+    const lv0 = Math.min(N, parseInt(new URLSearchParams(location.search).get('lv'), 10) || 0);
+    let level = lv0 || 1, revealed = lv0 > 0;
+    const paint = () => {
+      meter.replaceChildren();
+      for (let i = 1; i <= N; i++) meter.append(htmlEl('i', { class: i < level || (i === level && revealed) ? 'on' : i === level ? 'now' : '' }));
+      meter.append(htmlEl('span', null, tr(`Level ${level} / ${N}`, `第 ${level} / ${N} 層`)));
+      flow.replaceChildren();
+      D.layers.slice(0, level).forEach((x, i) => {
+        const shown = i < level - 1 || revealed;
+        const lv = htmlEl('div', { class: 'kb-drill-lv' + (shown ? ' done' : '') });
+        lv.append(htmlEl('p', { class: 'kb-drill-q' }, `🎤 ${tr('Interviewer', '面試官')} · L${i + 1}　${T(x.q)}`));
+        if (shown) {
+          const a = htmlEl('div', { class: 'kb-drill-a' });
+          a.append(htmlEl('p', null, '💡 ' + T(x.a)));
+          if (x.key) a.append(htmlEl('p', { class: 'kb-drill-key' }, `✅ ${tr('Scoring point', '得分點')}：${T(x.key)}`));
+          if (x.trap) a.append(htmlEl('p', { class: 'kb-drill-trap' }, `⚠️ ${tr('Weak answer', '扣分答法')}：${T(x.trap)}`));
+          lv.append(a);
+        } else lv.append(htmlEl('p', { class: 'hint kb-drill-think' }, tr('🤔 Think it through and say your answer out loud…', '🤔 先想一想，把你的答案講出來…')));
+        flow.append(lv);
+      });
+      const done = level === N && revealed;
+      if (done && D.wrap) {
+        const w = htmlEl('div', { class: 'kb-drill-wrap' });
+        w.append(htmlEl('b', null, tr('🏁 30-second summary to close with', '🏁 收尾用的 30 秒總結')), htmlEl('p', null, T(D.wrap)));
+        flow.append(w);
+      }
+      go.textContent = !revealed ? tr('💭 Reveal the answer', '💭 我想好了，看解答') : done ? tr('✓ All 5 levels done', '✓ 5 層都完成') : tr('🎤 Interviewer digs deeper ▸', '🎤 面試官繼續追問 ▸');
+      go.disabled = done;
+    };
+    go.addEventListener('click', () => { if (!revealed) revealed = true; else if (level < N) { level++; revealed = false; } paint(); });
+    all.addEventListener('click', () => { level = N; revealed = true; paint(); });
+    reset.addEventListener('click', () => { level = 1; revealed = false; paint(); });
+    paint();
+    d.append(box);
+  }
+
   function renderTable(c, d) {
     const t = htmlEl('table', { class: 'kb-table' });
     c.table.forEach((row, i) => {
@@ -2398,13 +2448,14 @@ void add4(float *d, const float *a, const float *b, int n)
   /* ---------------- UI: category sidebar · question list · reader ---------------- */
   const GROUPS = [
     [L('Visual', '圖解'), ['visual']],
+    [L('Senior-level drills', '資深面試深挖'), ['drill']],
     [L('Fundamentals', '核心基礎'), ['os', 'linux', 'concur', 'arch', 'cprog', 'embedded']],
     [L('Hardware & interfaces', '介面與硬體'), ['bus', 'spec', 'gpu', 'power', 'control', 'sensing']],
     [L('Systems & debugging', '系統與除錯'), ['design', 'debug', 'quant', 'netvirt', 'security']],
     [L('Career', '職涯'), ['behavior', 'company']],
   ];
   const KINDS = [['all', L('All types', '全部類型')], ['todo', L('Not mastered', '未掌握')], ['visual', L('Has diagram', '有圖解')], ['calc', L('Calculator', '有試算機')],
-    ['widget', L('Interactive', '互動小工具')], ['steps', L('Follow-up chain', '追問鏈')], ['code', L('Code', '有程式碼')]];
+    ['widget', L('Interactive', '互動小工具')], ['steps', L('Follow-up chain', '追問鏈')], ['drill', L('Deep-dive drill (5 levels)', '深挖追問（5 層）')], ['code', L('Code', '有程式碼')]];
   const STORE = 'coreflow.kb.mastered';
   const keyOf = (c) => (Array.isArray(c.title) ? c.title[0] : c.title);
   const diagramOf = (c) => c.diagram || (CF.kbDiagrams && CF.kbDiagrams.ATTACH[keyOf(c)]) || null;
@@ -2415,10 +2466,10 @@ void add4(float *d, const float *a, const float *b, int n)
   let root, layout, sideEl, listEl, readerEl, countEl, catSel, mockBox, progressEl;
 
   const matches = (c) => (filter === 'all' || c.cat === filter)
-    && (!search || (JSON.stringify([c.title, c.points, c.followups, c.steps || [], c.table || []]) + (CF.answers ? (c.followups || []).map(CF.answers.text).join(' ') : '')).toLowerCase().includes(search))
-    && (kind === 'all' || (kind === 'todo' && !mastered.has(keyOf(c))) || (kind === 'visual' && diagramOf(c)) || (kind === 'calc' && c.calc) || (kind === 'widget' && c.widget) || (kind === 'steps' && c.steps) || (kind === 'code' && c.code));
+    && (!search || (JSON.stringify([c.title, c.points, c.followups, c.steps || [], c.table || [], c.drill || []]) + (CF.answers ? (c.followups || []).map(CF.answers.text).join(' ') : '')).toLowerCase().includes(search))
+    && (kind === 'all' || (kind === 'todo' && !mastered.has(keyOf(c))) || (kind === 'visual' && diagramOf(c)) || (kind === 'calc' && c.calc) || (kind === 'widget' && c.widget) || (kind === 'steps' && c.steps) || (kind === 'drill' && c.drill) || (kind === 'code' && c.code));
   const visible = () => CARDS.map((c, i) => i).filter((i) => matches(CARDS[i]));
-  const badgesOf = (c) => [diagramOf(c) ? '🖼' : '', c.steps ? (c.cat === 'design' ? '🧩' : '🔎') : '', c.calc ? '🧮' : '', c.widget ? '▶' : '', c.code ? '⌨' : ''].join('');
+  const badgesOf = (c) => [c.drill ? '🔥' : '', diagramOf(c) ? '🖼' : '', c.steps ? (c.cat === 'design' ? '🧩' : '🔎') : '', c.calc ? '🧮' : '', c.widget ? '▶' : '', c.code ? '⌨' : ''].join('');
   const catCount = (k) => { const all = CARDS.filter((c) => k === 'all' || c.cat === k); return [all.filter((c) => mastered.has(keyOf(c))).length, all.length]; };
 
   function renderSide() {
@@ -2484,6 +2535,7 @@ void add4(float *d, const float *a, const float *b, int n)
     if (c.widget === 'pid') renderPid(box);
     if (c.table) renderTable(c, box);
     if (c.steps) renderSteps(c, box);
+    if (c.drill) renderDrill(c, box);
     if (c.calc) renderCalc(c, box);
     if (c.code) box.append(htmlEl('pre', { class: 'kb-code' }, c.code));
   }
@@ -2524,7 +2576,7 @@ void add4(float *d, const float *a, const float *b, int n)
 
     const answer = htmlEl('div', { class: 'kb-answer' });
     renderBody(c, answer);
-    if (practice) {
+    if (practice && !c.drill) {
       const q = htmlEl('div', { class: 'kb-selftest' });
       q.append(htmlEl('b', null, tr('🎤 Answer out loud first, then reveal:', '🎤 先口頭回答，再打開答案：')), htmlEl('p', null, T(c.title)));
       (c.followups || []).forEach((f) => q.append(htmlEl('p', { class: 'kb-follow-q' }, '❓ ' + T(f))));
@@ -2564,7 +2616,7 @@ void add4(float *d, const float *a, const float *b, int n)
     const i = ids[Math.floor(Math.random() * ids.length)];
     const c = CARDS[i];
     const ans = (f) => { const a = CF.answers && CF.answers.get(f); return a ? [a.en, a.zh] : null; };
-    const qs = [...(c.followups || []).map((f) => [f, ans(f)]), ...(c.steps || []).map(([q, a]) => [q, a])];
+    const qs = [...(c.followups || []).map((f) => [f, ans(f)]), ...(c.steps || []).map(([q, a]) => [q, a]), ...(c.drill ? c.drill.layers.map((l) => [l.q, l.a]) : [])];
     const [q, a] = qs.length ? qs[Math.floor(Math.random() * qs.length)] : [c.title, null];
     mockBox.replaceChildren();
     mockBox.hidden = false;
@@ -2610,7 +2662,7 @@ void add4(float *d, const float *a, const float *b, int n)
     tools.append(catSel, sIn, kSel, htmlEl('button', { type: 'button', class: 'btn challenge-btn', onclick: mock }, tr('🎲 Mock question', '🎲 隨機模擬題')));
     root.append(tools);
     mockBox = htmlEl('div', { class: 'kb-mock', hidden: true });
-    root.append(htmlEl('p', { class: 'hint' }, tr('General guidance distilled from public material: not any company\'s internal question list. 🖼 diagram · 🔎 follow-up chain · 🧩 worked design · 🧮 calculator · ▶ interactive · ⌨ code', '依公開資料整理的通用準備方向，不是任何公司的內部題庫。🖼 圖解 · 🔎 追問鏈 · 🧩 設計示範 · 🧮 試算機 · ▶ 互動 · ⌨ 程式碼')), mockBox);
+    root.append(htmlEl('p', { class: 'hint' }, tr('General guidance distilled from public material: not any company\'s internal question list. 🔥 5-level deep-dive drill · 🖼 diagram · 🔎 follow-up chain · 🧩 worked design · 🧮 calculator · ▶ interactive · ⌨ code', '依公開資料整理的通用準備方向，不是任何公司的內部題庫。🔥 5 層深挖追問 · 🖼 圖解 · 🔎 追問鏈 · 🧩 設計示範 · 🧮 試算機 · ▶ 互動 · ⌨ 程式碼')), mockBox);
 
     layout = htmlEl('div', { class: 'kb-layout' });
     sideEl = htmlEl('nav', { class: 'kb-side', 'aria-label': tr('Categories', '分類') });
@@ -2631,7 +2683,7 @@ void add4(float *d, const float *a, const float *b, int n)
       if (e.key === 'k' && pos > 0) { open(ids[pos - 1]); e.preventDefault(); }
     });
 
-    // deep links: ?kb=<category>  ?card=<index>  ?kbq=<search>  ?practice=1
+    // deep links: ?kb=<category>  ?card=<index>  ?kbq=<search>  ?practice=1  ?drill=<id>&lv=<1-5>
     const q = new URLSearchParams(location.search);
     const kq = q.get('kb');
     if (kq && (kq === 'all' || CATS[kq])) filter = kq;
@@ -2641,7 +2693,9 @@ void add4(float *d, const float *a, const float *b, int n)
     renderList();
     const ci = parseInt(q.get('card'), 10);
     const ids = visible();
-    if (isFinite(ci) && CARDS[ci]) open(ci);
+    const di = q.get('drill') ? CARDS.findIndex((c) => c.drill && c.drill.id === q.get('drill')) : -1;
+    if (di >= 0) { if (kq !== 'all') filter = 'drill'; renderSide(); renderList(); open(di); }
+    else if (isFinite(ci) && CARDS[ci]) open(ci);
     else if (ids.length && (kq || !window.matchMedia('(max-width: 900px)').matches)) open(ids[0]);
     if (kq && window.matchMedia('(max-width: 900px)').matches && !isFinite(ci)) layout.classList.remove('kb-reading');
   }
@@ -2649,8 +2703,11 @@ void add4(float *d, const float *a, const float *b, int n)
   /** Public API used by the toolbar / command palette. */
   function openCard(i) { const c = CARDS[i]; if (!c) return; if (filter !== 'all' && filter !== c.cat) setFilter(c.cat, false); open(i, { reveal: true }); root.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
+  if (CF.drills) CARDS.push(...CF.drills.map((d) => xcard({ cat: 'drill', title: d.title, points: [d.why], drill: d, tryIt: d.px ? { px: d.px, part: d.part } : undefined })));   // js/drills.js
+  /** Open the drill with this id (used by the product teardown). */
+  function openDrill(id) { const i = CARDS.findIndex((c) => c.drill && c.drill.id === id); if (i >= 0) openCard(i); }
   if (CF.specRefs && CF.specRefs.cards) CARDS.push(...CF.specRefs.cards);   // js/specRefs.js
   if (CF.kbDiagrams && CF.kbDiagrams.cards) CARDS.unshift(...CF.kbDiagrams.cards);   // js/kbDiagrams.js
-  CF.interviewBank = { CARDS, CATS, GROUPS, openCard, setFilter: (k) => setFilter(k), mock: () => mock() };
+  CF.interviewBank = { CARDS, CATS, GROUPS, openCard, openDrill, setFilter: (k) => setFilter(k), mock: () => mock() };
   CF.ready(init);
 })();

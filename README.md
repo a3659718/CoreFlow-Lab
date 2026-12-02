@@ -88,6 +88,10 @@
 
 **版面**：左邊是分類欄，每類都有進度條；中間是題目清單；右邊是閱讀區。
 - **✓ 已掌握**：標記學過的題，進度只存在這台裝置的瀏覽器。
+- **🔥 深挖追問鏈（40 題 × 5 層）**：模擬資深面試官一路追問「為什麼？」「如果改成…呢？」，例如「為什麼 VRM 要放在 GPU 旁邊？」→「銅不是很導電嗎？」→「那直接把 48 V 送進封裝呢？」→「給個數字，兩級和單級效率差多少？」→「極限在哪、業界往哪走？」。每層先口頭回答，再按「我想好了，看解答」，會顯示參考解答、✅ 得分點、⚠️ 扣分答法，5 層都完成後給一段 30 秒收尾總結。題目若有前提不完全對（例如 48 V 不可能直接加在 0.8 V 的晶片上），解答會直接指出，這正是面試官想聽的。涵蓋供電、液冷、HBM、NVLink、all-reduce、roofline、FP8/FP4、CPO、PCIe retimer、NVMe QD、SSD 寫入放大與 PLP、HDD、LDPC、車用 NPU、GMSL、車用乙太網路、1550 nm 光達、PTP、隔離、SAR vs Σ-Δ ADC、觸控雜訊、context switch、cache line、huge page、中斷 vs polling、DMA 一致性、ISR 與 mutex、DRAM training、硬體信任根、watchdog、fsync。29 題連到產品拆解的對應元件，元件面板也有「🔥 深挖追問」按鈕可以跳回來。網址 `?drill=vrm-near&lv=3` 直接打開某題並展開前 3 層。
+
+![深挖追問鏈：為什麼 VRM 要放在 GPU 旁邊（展開到第 3 層）](docs/screenshots/90-kb-drill.png)
+
 - **💡 延伸追問都有解答**：全部 190 個延伸追問，加上開機流程的 23 題面試題，共 **213 題都附中英參考解答**。估算題寫出計算過程，手寫題附程式碼（29 題），行為面試題用 STAR 範例。點題目展開，或按「全部展開」；網址加 `&qa=1` 會預設全部展開。搜尋也會找解答內容。
 - **🙈 自測模式**：先只看題目和延伸追問，口頭回答後再按「顯示答案」，延伸追問的解答也一起出現。
 - **🎲 隨機模擬題**：從目前篩選範圍裡抽一個面試官追問，「顯示回答大綱」第一條就是這題的參考解答。
@@ -560,7 +564,7 @@ flowchart LR
   VE -->|"registerViz(kind)"| Core
 ```
 
-**載入順序**：`i18n.js` → `products.js` → `app.js` → `vizEmbedded.js` → `glossary.js` → 各模組（`answers.js` 在 `bootFlow.js` 之前）→ `specRefs.js` → `kbDiagrams.js` → `interviewBank.js` → `toolbar.js` → `hoverCards.js` → `dataPath.js` → `productData.js` → `productData2.js` → `productData3.js` → `explode3d.js` → `productExplorer.js`。
+**載入順序**：`i18n.js` → `products.js` → `app.js` → `vizEmbedded.js` → `glossary.js` → 各模組（`answers.js` 在 `bootFlow.js` 之前）→ `specRefs.js` → `kbDiagrams.js` → `drills.js` → `interviewBank.js` → `toolbar.js` → `hoverCards.js` → `dataPath.js` → `productData.js` → `productData2.js` → `productData3.js` → `explode3d.js` → `productExplorer.js`。
 
 **初始化方式**：核心在 `DOMContentLoaded` 後啟動，各模組透過 `CoreFlow.ready()` 初始化。
 
@@ -582,6 +586,7 @@ CoreFlow-Lab/
 │   ├── challengeMode.js        白板挑戰模式
 │   ├── sandbox.js              架構沙盒
 │   ├── staffLab.js             Staff-Level 實驗室
+│   ├── drills.js               40 題 × 5 層「為什麼 / 如果改成」深挖追問（中英，含得分點與扣分答法）
 │   ├── answers.js              213 題延伸追問與開機面試題的中英參考解答（以英文題目為 key）
 │   ├── bootFlow.js             開機流程
 │   ├── specRefs.js             規格章節對照
@@ -615,9 +620,10 @@ CoreFlow-Lab/
 | `px3d` | `1` | 產品拆解直接開 3D 爆炸圖 |
 | `px` / `part` | `cooling` / `cdu` | 產品拆解的視圖與預選元件 |
 | `focus` | `faultPanel` | 開頁捲到指定區塊 |
-| `kb` | `visual` `os` `linux` `concur` `arch` `cprog` `embedded` `bus` `spec` `gpu` `power` `control` `design` `debug` `quant` `netvirt` `security` `sensing` `behavior` `company` | 知識庫分類 |
+| `kb` | `visual` `drill` `os` `linux` `concur` `arch` `cprog` `embedded` `bus` `spec` `gpu` `power` `control` `design` `debug` `quant` `netvirt` `security` `sensing` `behavior` `company` | 知識庫分類 |
 | `card` | `0` | 知識庫直接打開第 N 題 |
 | `qa` | `1` | 知識庫題目的延伸追問解答預設全部展開 |
+| `drill` | `vrm-near` | 直接打開某一題深挖追問（`lv=1`～`5` 預先展開前幾層） |
 | `kbq` / `practice` | `dma` / `1` | 知識庫預先搜尋 / 開啟自測模式 |
 | `boot` | `x86` `arm:dtb` `mcu:vtor` | 開機流程平台（可加 `:故障`） |
 | `staff` | `pi` `rb` `sg` | Staff-Level 實驗室（`fix=1` 套用修正、`rogue=off` 無 IOMMU） |
@@ -680,6 +686,7 @@ python -m http.server 8080
 
 | 版本 | 重點 |
 |---|---|
+| v2.10 | **深挖追問鏈**：新增 `js/drills.js`，40 題 × 5 層資深面試官追問（為什麼 → 如果改成 → 給數字 → 極限與取捨 → 業界方向），每層附參考解答、得分點、扣分答法與 30 秒總結；逐層揭曉的練習介面、題型篩選「深挖追問（5 層）」、隨機模擬題與搜尋都包含；29 題與產品拆解元件雙向連結；`?drill=` 深層連結 |
 | v2.9 | **全部視圖都有 3D、所有題目都有解答**：MCU 擷取板 3D（元件從 PCB 浮起、隔離帶兩側）；液冷迴路 3D（機櫃與 CDU 玻璃外殼拉開、水冷板散開、泵浦與冷卻水塔風扇會轉、冷熱管線）與供電路徑 3D（變壓器 → UPS → 母線槽 → 機櫃電源架 / BBU / 匯流排 → 托盤上的 IBC、VRM、GPU、去耦電容）；新增 `js/answers.js`：190 個知識庫延伸追問 + 23 題開機流程面試題，共 213 題中英參考解答（估算附算式、29 題附程式碼），可展開 / 全部展開、自測模式與隨機模擬題都會顯示、搜尋會找解答；修正記憶體階層圖「每層慢約 10 倍」的說法（DRAM → NVMe 約 1000 倍） |
 | v2.8 | **自駕車 3D 與修正**：「🚕 車輛配置」與「🔀 系統資料流」新增 3D 爆炸圖（底盤、後車廂電子、半透明車殼往上往前拉開、車頂感測罩與會轉的光達、周邊感測器往外拉）；玻璃類零件改成每面半透明、可以點到下面的元件；修正辨識練習在回饋期間連點會重複計分、「告訴我」連點會跳題；知識庫「在產品拆解中打開」在練習進行中會被當成作答；3D 檢視每次切換都多掛一組全域滑鼠監聽；拆解圖只顯示這張圖有的流動圖層（液冷 / 氣流 / 電力 / 資料）；桌機版 OS 驅動堆疊跨三列，協定視覺化下方不再空出約 1300 px，整頁縮短約 1300 px；手機 3D 檢視高度 350 px、模型放大 |
 | v2.7 | **矽光與自駕**：AI 機櫃新增「💡 CPO 矽光」視圖（2D + 3D：交換 ASIC、8 顆光學引擎、PIC / EIC、微環調變器、外部雷射光源、光纖重排，對照可插拔 OSFP 與 CMIS）；新產品「🚕 自駕車感測（Waymo 類）」：車輛配置、光達拆解（2D + 3D，光學頭會轉，附 FMCW 對照）、系統資料流（gPTP 時間同步、備援接手）；CPO 功耗、飛行時間、點雲頻寬三個試算機；知識庫新增「光達、矽光與自駕」7 題，題目可一鍵打開對應的產品拆解；元件總數 180 |
