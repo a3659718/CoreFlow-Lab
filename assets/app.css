@@ -862,3 +862,16 @@ path.px-flow { fill: none; }
   .px-list { max-height: 240px; }
 }
 @media (max-width: 900px) { .px-stage { order: 1; } .px-detail { order: 2; } .px-side { order: 3; } }
+
+/* v2.4: product selector + spinning platters */
+.px-products { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; margin-bottom: 2px; scrollbar-width: thin; }
+.px-prod { flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line-2); background: #0f1930; color: var(--muted); font: 600 12px var(--sans); cursor: pointer; white-space: nowrap; }
+.px-prod:hover { color: var(--text); border-color: #3a4f7a; }
+.px-prod[aria-pressed="true"] { color: #04121a; background: var(--cyan); border-color: var(--cyan); }
+.px-prod-new[aria-pressed="false"] { border-color: #6b2450; color: var(--pink); }
+.px-views[hidden] { display: none; }
+.px-spin { transform-box: fill-box; transform-origin: center; animation: pxspin 3s linear infinite; }
+@keyframes pxspin { to { transform: rotate(360deg); } }
+.px-svg.px-paused .px-spin { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .px-spin { animation: none; } }
+.px-deco { pointer-events: none; }

@@ -2,7 +2,7 @@
 
 > 給 **Embedded Software / 韌體 / 驅動程式工程師** 的互動式系統架構模擬器與面試準備工具。
 > 從微瓦級 MCU 到百萬瓦級 AI 叢集，共 **6 個產品層級**，每層都有會動的方塊圖、協定時序視覺化、Windows ⇄ Linux 驅動堆疊對照，以及「先弄壞再修好」的故障注入題。
-> 另外附 **166 題面試知識庫**（含 17 張架構圖解、試算機、互動小工具）、**規格章節對照**、方塊圖上每個元件的**懸停資訊卡**，以及每個層級**從感測器一路到 GUI 的端到端資料路徑**（含「資料被複製幾次、怎麼優化」），還有可以點選的**液冷 AI 機櫃產品拆解動畫**（含供應鏈）。
+> 另外附 **166 題面試知識庫**（含 17 張架構圖解、試算機、互動小工具）、**規格章節對照**、方塊圖上每個元件的**懸停資訊卡**，以及每個層級**從感測器一路到 GUI 的端到端資料路徑**（含「資料被複製幾次、怎麼優化」），還有可以點選的**產品拆解動畫**：六個層級各一個產品（MCU 模組、觸控面板、硬碟、SSD、車用 AI 盒、液冷 AI 機櫃），再加上**智慧眼鏡**，全部附供應鏈。
 > 純 HTML5 + CSS3 + Vanilla JavaScript（Canvas / SVG），**零相依套件、免建置**，可直接放到 Apache 或 GitHub Pages，手機也能用。
 
 **🌐 線上版本：** https://a3659718.github.io/CoreFlow-Lab/?lang=zh（右上角或「檢視」選單可切換 EN / 中文）
@@ -17,7 +17,7 @@
 - [三分鐘上手](#三分鐘上手)
 - [畫面導覽](#畫面導覽)
 - [面試知識庫](#面試知識庫)
-- [產品拆解：液冷 AI 伺服器機櫃](#產品拆解液冷-ai-伺服器機櫃)
+- [產品拆解：7 個產品](#產品拆解7-個產品)
 - [端到端資料路徑：從感測器到 GUI](#端到端資料路徑從感測器到-gui)
 - [方塊圖懸停資訊卡](#方塊圖懸停資訊卡)
 - [架構圖解](#架構圖解)
@@ -116,9 +116,21 @@
 
 ---
 
-## 產品拆解：液冷 AI 伺服器機櫃
+## 產品拆解：7 個產品
 
-一個可以點選的動畫拆解圖，從機櫃一路放大到晶片封裝，另外附液冷與供電兩條路徑。
+面板上方有一排產品按鈕。切換上方模擬器的層級時，拆解圖也會跟著切到同一個產品；選了智慧眼鏡則會停留在眼鏡。共 133 個可點選元件。
+
+| 產品 | 視圖 | 看得到什麼 |
+|---|---|---|
+| **Lv.1 MCU 模組** | 🔌 電路板 | 工業擷取板：端子台 → 突波保護 → AFE → Vref / 16-bit ADC → 數位隔離器 + 隔離電源 → Cortex-M33 → USB HS PHY → USB-C；另有 TMP117、EEPROM、晶體、SWD、24 V 電源。隔離帶左右分成現場側與主機側 |
+| **Lv.2 觸控面板** | 📱 爆炸圖 | 保護玻璃 / OCA / 觸控感測層 / 偏光片 / 顯示面板 / 背光逐層拆開，加上軟板上的觸控 IC、TDDI、板對板連接器與主機 SoC |
+| **Lv.3 硬碟** | 💽 硬碟內部 | 開蓋俯視：**碟片會轉**、主軸、致動臂、磁頭、VCM、起降坡道、前置放大器、過濾器、氦氣密封；右邊是邏輯板（SoC、DRAM、SPI flash、馬達控制、RV 感測器、SATA / SAS） |
+| **Lv.4 SSD** | 💾 電路板 + NAND | M.2 2280 板（金手指、控制器、DRAM、PMIC、PLP 電容、4 顆 NAND、散熱片）＋ 3D NAND 晶粒剖面 ＋ 封裝內 8 層晶粒堆疊與打線 |
+| **Lv.5 邊緣 AI 盒** | 🚗 運算盒 | 車用運算盒開蓋：4 路鏡頭 → FAKRA → GMSL / FPD-Link 解串器 → AI SoC + 4 顆 LPDDR5、UFS、功能安全 MCU、CAN-FD、車用乙太網路、PMIC、12 / 48 V 輸入保護、散熱鰭片 |
+| **Lv.6 AI 機櫃** | 5 個視圖 | 見下表 |
+| **👓 智慧眼鏡** | 👓 結構配置 · 🔀 系統資料流 | 類 Ray-Ban Meta 的相機 AI 眼鏡：相機、隱私燈、5 顆麥克風、配戴偵測、鏡腳內的電池 / 揚聲器 / SoC / 記憶體 / Wi-Fi + 藍牙 / PMIC / IMU、觸控板、拍攝鍵、鉸鏈軟板、充電盒，以及手機 App 與雲端 AI 的資料流。依公開拆解資訊簡化，不是官方設計 |
+
+Lv.6 液冷 AI 伺服器機櫃的 5 個視圖，從機櫃一路放大到晶片封裝，另外附液冷與供電兩條路徑：
 
 | 視圖 | 內容 |
 |---|---|
@@ -128,7 +140,7 @@
 | 💧 **液冷迴路** | 水冷板 → 歧管 → CDU（泵浦、熱交換器、過濾、感測器）→ 機房冷卻水 → 冷卻水塔 / 乾式冷卻器 / 冰水主機；背門熱交換器與 CRAH 處理風冷部分 |
 | ⚡ **供電路徑** | 市電 → 變壓器 → UPS → PDU → 電源架 → 匯流排 → IBC → VRM → GPU（約 0.8 V），加上 BBU 與去耦電容 |
 
-**動畫**：液冷（冷藍 / 熱紅）、氣流、電力、資料四種流動都會動，可以分別開關或暫停。
+**動畫**：液冷（冷藍 / 熱紅）、氣流、電力、資料四種流動都會動，硬碟碟片會旋轉，都可以分別開關或暫停。
 
 **點任何元件**（圖上或右側清單）會顯示：
 - **用途**：這個元件做什麼。
@@ -139,6 +151,9 @@
 **有試算機的元件**：
 - **CDU**：算冷卻液流量，例如 120 kW、溫差 10 °C 約需 172 L/min。
 - **電源架 / UPS**：算端到端效率、轉換損失與 54 V 匯流排電流。
+- **眼鏡電池**：輸入電池容量、待機 / 使用中 / 錄影電流與使用比例，算平均電流、續航時數和只錄影能錄幾分鐘（預設值約 4 小時、18 分鐘）。
+
+**▶ 在模擬器中打開**：很多元件（例如 ADC、觸控 IC、磁頭、NAND、解串器）可以一鍵跳到模擬器對應的層級與介面。
 
 **🎯 辨識練習**：題目會說「請點出：CDU」，你在圖上點，答錯時會閃示正確位置，並記錄得分。
 
@@ -146,7 +161,7 @@
 - 雙擊元件可以放大到下一層。
 - 「🔍 搜尋」或 Ctrl+K 可以直接用元件名稱或供應商名稱找元件，例如輸入「Stäubli」會找到快接頭。
 
-**網址參數**：`?px=rack|tray|gpu|cooling|power` 開指定視圖，`&part=cdu` 直接選取元件。
+**網址參數**：`?pxp=mcu|touch|hdd|ssd|edge|ai|glasses` 開指定產品；`?px=` 開指定視圖（`mcu`、`touch`、`hdd`、`ssd`、`edge`、`rack`、`tray`、`gpu`、`cooling`、`power`、`glasses`、`glassesflow`）；`&part=g_battery` 直接選取元件。
 
 | 機櫃（選取 CDU） | 運算托盤（選取 GPU） |
 |---|---|
@@ -159,6 +174,22 @@
 | 供電路徑（選取電源架與效率試算） |
 |---|
 | ![供電](docs/screenshots/63-teardown-power.png) |
+
+| Lv.1 MCU 模組（選取 ADC） | Lv.2 觸控面板（選取觸控 IC） |
+|---|---|
+| ![MCU](docs/screenshots/64-teardown-mcu.png) | ![觸控](docs/screenshots/65-teardown-touch.png) |
+
+| Lv.3 硬碟（選取磁頭） | Lv.4 SSD（選取 NAND） |
+|---|---|
+| ![硬碟](docs/screenshots/66-teardown-hdd.png) | ![SSD](docs/screenshots/67-teardown-ssd.png) |
+
+| Lv.5 邊緣 AI 盒（選取 SoC） | 智慧眼鏡：結構配置（選取電池與續航試算） |
+|---|---|
+| ![邊緣](docs/screenshots/68-teardown-edge.png) | ![眼鏡](docs/screenshots/69-teardown-glasses.png) |
+
+| 智慧眼鏡：系統資料流（選取 SoC） |
+|---|
+| ![眼鏡資料流](docs/screenshots/70-teardown-glasses-flow.png) |
 
 ---
 
@@ -448,7 +479,7 @@ flowchart LR
   VE -->|"registerViz(kind)"| Core
 ```
 
-**載入順序**：`i18n.js` → `products.js` → `app.js` → `vizEmbedded.js` → `glossary.js` → 各模組 → `specRefs.js` → `kbDiagrams.js` → `interviewBank.js` → `toolbar.js` → `hoverCards.js` → `dataPath.js` → `productData.js` → `productExplorer.js`。
+**載入順序**：`i18n.js` → `products.js` → `app.js` → `vizEmbedded.js` → `glossary.js` → 各模組 → `specRefs.js` → `kbDiagrams.js` → `interviewBank.js` → `toolbar.js` → `hoverCards.js` → `dataPath.js` → `productData.js` → `productData2.js` → `productExplorer.js`。
 
 **初始化方式**：核心在 `DOMContentLoaded` 後啟動，各模組透過 `CoreFlow.ready()` 初始化。
 
@@ -477,7 +508,8 @@ CoreFlow-Lab/
 │   ├── toolbar.js              固定工具列、選單、專注模式、命令面板、新手導覽
 │   ├── hoverCards.js           方塊圖懸停資訊卡（關鍵數字、除錯、相關故障、規格）
 │   ├── productData.js          產品拆解元件資料（51 個元件：用途、數字、故障、供應鏈、試算機）
-│   ├── productExplorer.js      產品拆解動畫（機櫃 / 托盤 / GPU 封裝 / 液冷 / 供電，辨識練習）
+│   ├── productData2.js         產品拆解元件資料（MCU、觸控、硬碟、SSD、邊緣 AI、智慧眼鏡共 82 個元件，電池續航試算）
+│   ├── productExplorer.js      產品拆解動畫（7 個產品、12 個視圖、產品選擇器、辨識練習）
 │   └── dataPath.js             端到端資料路徑（感測器 → DMA → 驅動 → 使用者空間 → GUI）＋複製帳本與優化
 └── docs/screenshots/
 ```
@@ -495,6 +527,7 @@ CoreFlow-Lab/
 | `fault` | `adcSettling,eepromPage` | 開頁就注入故障（逗號分隔） |
 | `spec` | `1` | 規格章節對照預設展開 |
 | `path` | `4` | 端到端資料路徑直接跳到第 N 步 |
+| `pxp` | `glasses` | 產品拆解要開的產品 |
 | `px` / `part` | `cooling` / `cdu` | 產品拆解的視圖與預選元件 |
 | `focus` | `faultPanel` | 開頁捲到指定區塊 |
 | `kb` | `visual` `os` `linux` `concur` `arch` `cprog` `embedded` `bus` `spec` `gpu` `power` `control` `design` `debug` `quant` `netvirt` `security` `behavior` `company` | 知識庫分類 |
@@ -561,6 +594,7 @@ python -m http.server 8080
 
 | 版本 | 重點 |
 |---|---|
+| v2.4 | 產品拆解擴充到 7 個產品：Lv.1 MCU 擷取板、Lv.2 觸控面板爆炸圖、Lv.3 硬碟（碟片會轉）、Lv.4 SSD（含 3D NAND 與晶粒堆疊）、Lv.5 車用 AI 運算盒，加上智慧眼鏡（結構配置 + 系統資料流 + 電池續航試算）；產品選擇器、跟模擬器層級同步、`?pxp=` 參數，元件總數 133 |
 | v2.3 | 產品拆解：液冷 AI 伺服器機櫃 5 個動畫視圖（機櫃、運算托盤、GPU 封裝、液冷迴路、供電路徑），51 個可點選元件附用途、數字、故障除錯與供應鏈，CDU 流量 / 供電效率試算機，辨識練習 |
 | v2.2 | 複製帳本：每個層級「常見 vs 優化後」的 CPU 複製 / DMA 次數、DRAM 流量、優化技巧（Linux / Windows API 與代價）與成本試算機；零拷貝比較圖與「read() + send() 複製幾次」題目 |
 | v2.1 | 端到端資料路徑（6 個層級，從感測器 / 裝置經 DMA、驅動、使用者空間到 GUI，Linux / Windows API 對照、方塊圖同步亮起）；作業系統與計算機架構補 16 題（ISR 規則、I/O 方式、行程狀態、記憶體配置、排程 / 銀行家 / 分頁置換試算機、編譯連結載入、ISA、ABI、平行處理、五級管線）與 3 張新圖 |
