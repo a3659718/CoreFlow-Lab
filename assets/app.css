@@ -925,3 +925,11 @@ path.px-flow { fill: none; }
   .px-detail.px-sheet-open .px-sheet-close { display: block; position: sticky; top: 0; float: right; margin: -8px -4px 0 8px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line-2); background: #0f1930; color: var(--text); font-size: 15px; cursor: pointer; z-index: 1; }
 }
 @keyframes pxsheet { from { transform: translateY(40%); opacity: .4; } to { transform: none; opacity: 1; } }
+
+/* v2.6: spinning platters in the 3D HDD */
+.s3-spin { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, transparent 0 14%, rgba(96, 165, 250, .25) 14.5% 15.5%, transparent 16% 30%, rgba(96, 165, 250, .2) 30.5% 31.5%, transparent 32% 46%, rgba(96, 165, 250, .2) 46.5% 47.5%, transparent 48%),
+    linear-gradient(90deg, transparent 49%, rgba(147, 197, 253, .7) 49% 51%, transparent 51%) center top / 100% 50% no-repeat;
+  animation: pxspin 2.4s linear infinite; }
+.s3-view.s3-paused .s3-spin { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .s3-spin { animation: none; } }

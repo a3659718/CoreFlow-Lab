@@ -27,7 +27,7 @@
 
   /* ---------------- models ---------------- */
   const MODELS = {
-    touch: { gap: 64, fit: 560, note: L('Bottom → top: backlight · display · polarizer · touch sensor · OCA · cover glass. The FPC with the touch IC and TDDI hangs off the side.', '由下到上：背光 · 顯示面板 · 偏光片 · 觸控感測層 · 光學膠 · 保護玻璃。側邊是載有觸控 IC 與 TDDI 的軟板。'),
+    touch: { gap: 64, fit: 800, note: L('Bottom → top: backlight · display · polarizer · touch sensor · OCA · cover glass. The FPC with the touch IC and TDDI hangs off the side.', '由下到上：背光 · 顯示面板 · 偏光片 · 觸控感測層 · 光學膠 · 保護玻璃。側邊是載有觸控 IC 與 TDDI 的軟板。'),
       boxes: () => [
         B('t_backlight', 0, 0, 320, 200, 8, 0, 0, 'amber', { label: L('backlight', '背光') }),
         B('t_display', 0, 0, 320, 200, 6, 8, 1, 'blue', { label: L('display', '顯示面板'), deco: 'lines' }),
@@ -39,7 +39,7 @@
         B('t_ic', 200, 18, 44, 34, 5, 19, 3.6, 'cyan', { label: 'IC' }),
         B('t_ddic', 256, 18, 44, 34, 5, 19, 3.6, 'cyan', { label: 'TDDI' }),
         B('t_conn', 240, 66, 70, 18, 6, 19, 3.6, 'gray')] },
-    gpu: { gap: 56, fit: 640, note: L('Bottom → top: board + VRM · BGA balls · ABF substrate · interposer + micro-bumps · 2 dies + 8 HBM · TIM · cold plate.', '由下到上：電路板 + VRM · BGA 錫球 · ABF 基板 · 中介層 + 微凸塊 · 2 顆晶粒 + 8 顆 HBM · TIM · 水冷板。'),
+    gpu: { gap: 56, fit: 760, note: L('Bottom → top: board + VRM · BGA balls · ABF substrate · interposer + micro-bumps · 2 dies + 8 HBM · TIM · cold plate.', '由下到上：電路板 + VRM · BGA 錫球 · ABF 基板 · 中介層 + 微凸塊 · 2 顆晶粒 + 8 顆 HBM · TIM · 水冷板。'),
       boxes: () => {
         const b = [
           B('board', 0, 0, 400, 280, 8, 0, 0, 'pink', { label: L('board', '電路板') }),
@@ -103,9 +103,81 @@
         B('g_touch', 232, 40, 6, 170, 22, 52, 0.9, 'pink', { dir: [1, 0, 0] }),
         B('g_button', 215, -90, 20, 14, 6, 80, 1.9, 'pink'),
         B('g_case', 0, 270, 220, 90, 40, -20, -0.5, 'amber', { label: L('charging case', '充電盒') })] },
+    hdd: { gap: 50, fit: 760, max: 0.66, note: L('Bottom → top: logic board (SoC, DRAM, flash, motor controller, RV sensors, SATA) · base casting · spindle, VCM, ramp, filter · 4 platters, each with its own arm and head · helium-sealed cover. The platters spin.', '由下到上：邏輯板（SoC、DRAM、快閃、馬達控制、RV 感測器、SATA）· 底座鑄件 · 主軸、VCM、坡道、過濾器 · 4 片碟片，每片都有自己的手臂與磁頭 · 氦氣密封上蓋。碟片會轉。'),
+      boxes: () => {
+        const b = [
+          B('h_pcb', 0, 0, 280, 400, 3, 0, 0, 'pink', { label: 'PCBA' }),
+          B('h_soc', -60, 30, 60, 60, 5, 3, 0.5, 'cyan', { label: 'SoC' }),
+          B('h_dram', 20, 20, 44, 30, 4, 3, 0.5, 'violet', { label: 'DRAM' }),
+          B('h_flash', 20, 64, 44, 16, 3, 3, 0.5, 'violet'),
+          B('h_motordrv', -60, 110, 60, 40, 5, 3, 0.5, 'amber', { label: L('motor', '馬達') }),
+          B('h_rv', 40, 120, 30, 24, 4, 3, 0.5, 'pink'),
+          B('h_sata', 0, 188, 160, 20, 12, 3, 0.5, 'gray', { label: 'SATA' }),
+          B('h_seal', 0, 0, 300, 420, 20, 12, 1.4, 'steel', { label: L('base casting', '底座鑄件') }),
+          B('h_spindle', 0, -60, 40, 40, 34, 32, 2.1, 'steel'),
+          B('h_vcm', 120, 170, 70, 50, 16, 32, 2.1, 'red', { label: 'VCM' }),
+          B('h_ramp', 112, -118, 28, 16, 26, 32, 2.1, 'gray'),
+          B('h_filter', -118, 168, 30, 40, 26, 32, 2.1, 'gray'),
+          B('h_hsa', 110, 130, 30, 30, 36, 32, 2.6, 'steel'),
+          B('h_preamp', 84, 150, 22, 14, 4, 70, 5.6, 'pink'),
+          B('h_seal', 0, 0, 300, 420, 4, 82, 10, 'steel', { label: L('helium-sealed cover', '氦氣密封上蓋'), glass: true, dir: [0, -0.85, 0.55] })];
+        // arm from the pivot (110, 130) to the head over the platter (10, -60)
+        const ang = Math.atan2(-60 - 130, 10 - 110) * 180 / Math.PI;
+        for (let k = 0; k < 4; k++) {
+          b.push(B('h_platter', 0, -60, 270, 270, 3, 38 + k * 9, 2.6 + k * 0.8, 'blue', { round: true, deco: 'platter', label: k === 3 ? L('platters', '碟片') : null }));
+          b.push(B('h_hsa', 60, 35, 214, 14, 3, 43 + k * 9, 2.95 + k * 0.8, 'steel', { rot: ang }));
+          b.push(B('h_head', 12, -56, 14, 12, 4, 42 + k * 9, 2.95 + k * 0.8, 'amber'));
+        }
+        return b; } },
+    edge: { gap: 64, fit: 700, max: 0.8, note: L('Bottom → top: sealed housing · SoC + 4 LPDDR5, UFS, safety MCU, CAN-FD, PMIC, deserializers, Ethernet switch · thermal pad · heatsink lid with fins. Camera connectors pull out to the left, the vehicle connector to the right.', '由下到上：密封外殼 · SoC + 4 顆 LPDDR5、UFS、安全 MCU、CAN-FD、PMIC、解串器、乙太交換器 · 導熱墊 · 帶鰭片的散熱上蓋。鏡頭接頭往左拉出，車輛連接器往右拉出。'),
+      boxes: () => {
+        const b = [
+          B('e_case', 0, 0, 440, 320, 22, 0, 0, 'steel', { label: L('sealed housing', '密封外殼') }),
+          B('e_soc', 0, -10, 90, 90, 7, 22, 1, 'cyan', { label: 'AI SoC' }),
+          B('e_ufs', 125, -95, 44, 32, 4, 22, 1, 'violet', { label: 'UFS' }),
+          B('e_safety', 125, -20, 66, 44, 5, 22, 1, 'cyan', { label: 'MCU' }),
+          B('e_can', 125, 38, 66, 24, 4, 22, 1, 'green'),
+          B('e_powerin', 125, 100, 70, 30, 8, 22, 1, 'amber'),
+          B('e_pmic', 0, 92, 90, 30, 5, 22, 1, 'amber', { label: 'PMIC' }),
+          B('e_deser', -140, -80, 56, 40, 5, 22, 1, 'blue'),
+          B('e_deser', -140, -25, 56, 40, 5, 22, 1, 'blue'),
+          B('e_eth', -140, 40, 56, 40, 5, 22, 1, 'green'),
+          B('e_cooling', 0, -10, 110, 110, 2, 29, 2.2, 'pink'),
+          B('e_cooling', 0, 0, 440, 320, 10, 31, 6.5, 'blue', { label: null, dir: [0, -0.85, 0.55] }),
+          B('e_cooling', 0, 0, 400, 280, 26, 41, 6.5, 'blue', { label: L('heatsink lid', '散熱上蓋'), deco: 'fins', dir: [0, -0.85, 0.55] }),
+          B('e_conn', 214, 50, 16, 150, 18, 4, 0.7, 'gray', { dir: [1, 0, 0] })];
+        [[-48, -38], [-48, 18], [48, -38], [48, 18]].forEach(([x, y]) => b.push(B('e_ddr', x + (x < 0 ? -15 : 15), y, 26, 44, 4, 22, 1, 'violet')));
+        for (let k = 0; k < 4; k++) b.push(B('e_camconn', -214, -110 + k * 36, 16, 22, 16, 4, 0.7, 'gray', { dir: [-1, 0, 0] }));
+        return b; } },
+    tray: { gap: 40, fit: 620, max: 0.9, note: L('Bottom → top: tray chassis with front NICs, E1.S SSDs, DPU, BMC and fans · 2 superchip boards · CPU, GPUs, memory, VRMs · cold plates · coolant tubing. Rear connectors (quick disconnects, NVLink, 54 V busbar) pull out to the right.', '由下到上：托盤底盤，前端是網卡、E1.S SSD、DPU、BMC 與風扇 · 2 片超級晶片板 · CPU、GPU、記憶體、VRM · 水冷板 · 冷卻液管路。後端的快接頭、NVLink 與 54 V 匯流排往右拉出。'),
+      boxes: () => {
+        const b = [B('traychassis', 0, 0, 460, 290, 10, 0, 0, 'steel', { label: null })];
+        for (let k = 0; k < 4; k++) b.push(B('nic', -205, -118 + k * 26, 34, 20, 10, 10, 0.6, 'green'));
+        for (let k = 0; k < 3; k++) b.push(B('e1s', -205, -6 + k * 22, 34, 16, 8, 10, 0.6, 'violet'));
+        b.push(B('dpu', -205, 76, 34, 30, 8, 10, 0.6, 'green'), B('bmc', -205, 115, 34, 22, 6, 10, 0.6, 'gray'));
+        for (let k = 0; k < 4; k++) b.push(B('fans', -164, -105 + k * 70, 18, 44, 30, 10, 0.6, 'gray'));
+        b.push(B('ibc', 160, 0, 40, 30, 10, 10, 1.2, 'amber', { label: 'IBC' }));
+        [-68, 68].forEach((by) => {
+          b.push(B('board', 30, by, 270, 112, 4, 10, 1, 'pink'));
+          b.push(B('cpu', -70, by, 40, 40, 6, 14, 1.7, 'cyan', { label: 'CPU' }));
+          b.push(B('mem', -70, by - 38, 52, 10, 4, 14, 1.7, 'violet'), B('mem', -70, by + 38, 52, 10, 4, 14, 1.7, 'violet'));
+          b.push(B('retimer', -30, by + 40, 16, 12, 3, 14, 1.7, 'green'));
+          [10, 85].forEach((gx) => {
+            b.push(B('gpu', gx, by - 6, 60, 60, 8, 14, 1.7, 'amber', { label: 'GPU' }));
+            b.push(B('vrm', gx, by + 38, 60, 12, 6, 14, 1.7, 'red'));
+            b.push(B('coldplate', gx, by - 6, 66, 66, 10, 24, 2.7, 'blue', { deco: 'fins' }));
+          });
+          b.push(B('coldplate', -70, by, 46, 46, 10, 22, 2.7, 'blue', { deco: 'fins' }));
+          b.push(B('tubing', 70, by - 16, 300, 6, 6, 36, 3.5, 'blue'));
+          b.push(B('tubing', 70, by + 4, 300, 6, 6, 36, 3.5, 'red'));
+          b.push(B('qd', 224, by - 16, 12, 12, 12, 10, 0.7, 'blue', { dir: [1, 0, 0] }), B('qd', 224, by + 4, 12, 12, 12, 10, 0.7, 'red', { dir: [1, 0, 0] }));
+          b.push(B('nvlinkconn', 224, by + (by < 0 ? -38 : 38), 12, 30, 16, 10, 0.7, 'violet', { dir: [1, 0, 0] }));
+        });
+        b.push(B('busbar', 226, 0, 10, 50, 30, 10, 0.7, 'amber', { dir: [1, 0, 0] }));
+        return b; } },
   };
   /** Which 2D view gets which 3D model. */
-  const FOR_VIEW = { touch: 'touch', gpu: 'gpu', ssd: 'ssd', rack: 'rack', glasses: 'glasses', glassesflow: 'glasses' };
+  const FOR_VIEW = { touch: 'touch', gpu: 'gpu', ssd: 'ssd', rack: 'rack', tray: 'tray', hdd: 'hdd', edge: 'edge', glasses: 'glasses', glassesflow: 'glasses' };
 
   /* ---------------- rendering ---------------- */
   const state = { rx: 58, rz: -32, explode: 0.65, cur: 0, model: null, world: null, view: null, onPick: null, boxes: [] };
@@ -131,12 +203,16 @@
     Object.assign(el.style, { left: `${b.x - b.w / 2}px`, top: `${b.y - b.h / 2}px`, width: `${b.w}px`, height: `${b.h}px` });
     const top = TONE[b.tone], fill = FILL[b.tone], side = SIDE[b.tone];
     const bd = `1px solid ${top}`;
-    face('s3-bottom', { inset: '0', background: side, border: bd }, el);
+    const round = b.round ? { borderRadius: '50%' } : {};
+    face('s3-bottom', { inset: '0', background: side, border: bd, ...round }, el);
+    if (!b.round) {
     face('s3-side', { left: '0', top: `${b.h}px`, width: `${b.w}px`, height: `${b.t}px`, transformOrigin: 'top', transform: 'rotateX(90deg)', background: side, border: bd }, el);
     face('s3-side', { left: '0', top: `${-b.t}px`, width: `${b.w}px`, height: `${b.t}px`, transformOrigin: 'bottom', transform: 'rotateX(-90deg)', background: side, border: bd }, el);
     face('s3-side', { left: `${b.w}px`, top: '0', width: `${b.t}px`, height: `${b.h}px`, transformOrigin: 'left', transform: 'rotateY(-90deg)', background: side, border: bd }, el);
     face('s3-side', { left: `${-b.t}px`, top: '0', width: `${b.t}px`, height: `${b.h}px`, transformOrigin: 'right', transform: 'rotateY(90deg)', background: side, border: bd }, el);
-    const tf = face(`s3-top${b.glass ? ' s3-glass' : ''}`, { inset: '0', transform: `translateZ(${b.t}px)`, background: fill, border: bd }, el);
+    }
+    const tf = face(`s3-top${b.glass ? ' s3-glass' : ''}`, { inset: '0', transform: `translateZ(${b.t}px)`, background: fill, border: bd, ...round }, el);
+    if (b.deco === 'platter') { const sp = document.createElement('i'); sp.className = 's3-spin'; tf.append(sp); }
     if (b.deco === 'grid') tf.classList.add('s3-grid');
     if (b.deco === 'lines') tf.classList.add('s3-lines');
     if (b.deco === 'dots') tf.classList.add('s3-dots');
@@ -144,7 +220,7 @@
     if (b.deco === 'gpus') for (let k = 0; k < 4; k++) { const g = document.createElement('i'); g.className = 's3-chip'; g.style.left = `${120 + k * 40}px`; tf.append(g); }
     if (b.deco === 'lenses') {
       // the lenses live on the front face (the one facing +y)
-      const front = el.children[1];
+      const front = el.querySelector('.s3-side');
       ['8%', '54%'].forEach((l) => { const g = document.createElement('i'); g.className = 's3-lens'; g.style.left = l; front.append(g); });
     }
     if (b.label && b.w >= 40 && b.h >= 26) { const s = document.createElement('span'); s.className = 's3-label'; s.textContent = T(b.label); tf.append(s); }
@@ -158,18 +234,18 @@
     state.boxes.forEach(([b, el]) => {
       const [dx, dy, dz] = b.dir || [0, 0, 1];
       const k = b.lvl * g * state.cur;
-      el.style.transform = `translate3d(${dx * k}px, ${dy * k}px, ${b.z0 + dz * k}px)`;
+      el.style.transform = `translate3d(${dx * k}px, ${dy * k}px, ${b.z0 + dz * k}px)${b.rot ? ` rotateZ(${b.rot}deg)` : ''}`;
     });
     orient();
   }
   function orient() {
     if (!state.world) return;
     const w = state.view.clientWidth || 600;
-    const s = Math.min(state.model.max || 1, Math.max(0.3, (w - 20) / (state.model.fit * 1.2)));
+    const s = Math.min(state.model.max || 1, Math.max(0.2, (w - 20) / (state.model.fit * (w < 560 ? 1.7 : 1.2))));
     // keep the exploded stack vertically centred: shift by the middle height
     const g = state.model.gap;
     let lo = Infinity, hi = -Infinity;
-    state.boxes.forEach(([b]) => { const z = b.z0 + (b.dir ? 0 : b.lvl * g * state.cur); lo = Math.min(lo, z); hi = Math.max(hi, z + b.t); });
+    state.boxes.forEach(([b]) => { const z = b.z0 + (b.dir ? b.dir[2] * b.lvl * g * state.cur : b.lvl * g * state.cur); lo = Math.min(lo, z); hi = Math.max(hi, z + b.t); });
     const mid = isFinite(lo) ? (lo + hi) / 2 : 0;
     state.world.style.marginTop = `${mid * Math.sin(state.rx * Math.PI / 180) * s * 0.9}px`;
     state.world.style.transform = `scale(${s}) rotateX(${state.rx}deg) rotateZ(${state.rz}deg)`;
