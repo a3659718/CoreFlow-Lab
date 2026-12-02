@@ -162,7 +162,10 @@
   });
 
   /* ---------------- tooltip engine ---------------- */
-  let tip, current = null;
+  // Plain tips follow the mouse. Rich cards (diagram blocks / buses, enriched by
+  // js/hoverCards.js) stay put so the mouse can move into them and use the buttons;
+  // clicking a block pins its card until the next click elsewhere.
+  let tip, current = null, pinned = false, rich = false, hideTimer = 0;
   function lookup(el) {
     if (el.dataset.tipText) return ['', el.dataset.tipText];
     const g = G[el.dataset.tip];
@@ -173,53 +176,82 @@
     const r = tip.getBoundingClientRect();
     let left = x + 14, top = y + 16;
     if (left + r.width > window.innerWidth - 8) left = x - r.width - 14;
-    if (top + r.height > window.innerHeight - 8) top = y - r.height - 12;
+    if (top + r.height > window.innerHeight - 8) top = Math.max(8, window.innerHeight - r.height - 8);
     tip.style.left = `${Math.max(8, left)}px`;
     tip.style.top = `${Math.max(8, top)}px`;
   }
   function show(el, x, y) {
     const v = lookup(el);
     if (!v) return;
+    clearTimeout(hideTimer);
     current = el;
+    pinned = false;
     tip.replaceChildren();
     if (v[0]) { const b = document.createElement('b'); b.textContent = v[0]; tip.append(b); }
     const p = document.createElement('span'); p.textContent = v[1]; tip.append(p);
+    const api = window.CoreFlowGlossary;
+    rich = !!(api && api.enrich && api.enrich(el, el.dataset.tip, tip));
+    tip.classList.toggle('rich', rich);
+    tip.classList.remove('pinned');
     tip.hidden = false;
     place(x, y);
   }
-  function hide() { current = null; if (tip) tip.hidden = true; }
+  function hide() { clearTimeout(hideTimer); current = null; pinned = false; if (tip) { tip.hidden = true; tip.classList.remove('pinned'); } }
+  const hideSoon = () => { clearTimeout(hideTimer); hideTimer = setTimeout(() => { if (!pinned) hide(); }, rich ? 260 : 0); };
 
   function init() {
     tip = document.getElementById('tooltip');
     if (!tip) return;
     document.addEventListener('pointerover', (e) => {
       if (e.pointerType === 'touch') return;          // touch is handled on pointerdown below
+      if (tip.contains(e.target)) { clearTimeout(hideTimer); return; }
       const el = e.target.closest && e.target.closest('[data-tip],[data-tip-text]');
+      if (pinned) return;
       if (el && el !== current) show(el, e.clientX, e.clientY);
-      else if (!el && current) hide();
+      else if (el) clearTimeout(hideTimer);
+      else if (current) hideSoon();
     });
     // touch: a tap shows the explanation and keeps it until the next tap elsewhere or a scroll
     document.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
-      if (tip.contains(e.target)) { hide(); return; }
+      if (tip.contains(e.target)) return;             // let buttons inside the card work
       const el = e.target.closest && e.target.closest('[data-tip],[data-tip-text]');
       if (el && el !== current) show(el, e.clientX, e.clientY);
       else if (current) hide();
     });
-    document.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' && current && !tip.hidden) place(e.clientX, e.clientY); });
-    document.addEventListener('pointerout', (e) => { if (e.pointerType !== 'touch' && current && !current.contains(e.relatedTarget)) hide(); });
+    // click on a diagram block pins its card; a click anywhere else unpins
+    document.addEventListener('click', (e) => {
+      if (tip.contains(e.target)) return;
+      const el = e.target.closest && e.target.closest('[data-tip^="node."]');
+      if (el) {
+        if (current !== el) show(el, e.clientX, e.clientY);
+        pinned = true;
+        tip.classList.add('pinned');
+        return;
+      }
+      if (pinned) hide();
+    });
+    document.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' && current && !tip.hidden && !rich && !pinned) place(e.clientX, e.clientY); });
+    document.addEventListener('pointerout', (e) => {
+      if (e.pointerType === 'touch' || !current || pinned) return;
+      if (current.contains(e.relatedTarget) || tip.contains(e.relatedTarget)) return;
+      hideSoon();
+    });
+    tip.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && !pinned) hideSoon(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) hide(); });
     document.addEventListener('focusin', (e) => {
+      if (tip.contains(e.target)) return;
       const el = e.target.closest && e.target.closest('[data-tip]');
       if (el) { const r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.bottom); }
     });
-    document.addEventListener('focusout', hide);
-    window.addEventListener('scroll', hide, { passive: true });
+    document.addEventListener('focusout', (e) => { if (!pinned && !tip.contains(e.relatedTarget)) hideSoon(); });
+    window.addEventListener('scroll', () => { if (!pinned) hide(); }, { passive: true });
     // ?tip=<key> pins a tooltip on that element (demos / screenshots)
     const pin = new URLSearchParams(location.search).get('tip');
     if (pin) {
       setTimeout(() => {
         const el = document.querySelector(`[data-tip="${CSS.escape(pin)}"]`);
-        if (el) { const r = el.getBoundingClientRect(); show(el, r.left + r.width * 0.6, r.top + r.height * 0.6); }
+        if (el) { const r = el.getBoundingClientRect(); show(el, r.left + r.width * 0.6, r.top + r.height * 0.6); pinned = true; tip.classList.add('pinned'); }
       }, 300);
     }
   }

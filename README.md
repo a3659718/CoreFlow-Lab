@@ -2,7 +2,7 @@
 
 > 給 **Embedded Software / 韌體 / 驅動程式工程師** 的互動式系統架構模擬器與面試準備工具。
 > 從微瓦級 MCU 到百萬瓦級 AI 叢集，共 **6 個產品層級**，每層都有會動的方塊圖、協定時序視覺化、Windows ⇄ Linux 驅動堆疊對照，以及「先弄壞再修好」的故障注入題。
-> 另外附 **140 題面試知識庫**（含 8 張架構圖解、試算機、互動小工具）與 **規格章節對照**。
+> 另外附 **145 題面試知識庫**（含 13 張架構圖解、試算機、互動小工具）、**規格章節對照**，以及方塊圖上每個元件的**懸停資訊卡**。
 > 純 HTML5 + CSS3 + Vanilla JavaScript（Canvas / SVG），**零相依套件、免建置**，可直接放到 Apache 或 GitHub Pages，手機也能用。
 
 **🌐 線上版本：** https://a3659718.github.io/CoreFlow-Lab/?lang=zh（右上角或「檢視」選單可切換 EN / 中文）
@@ -17,6 +17,7 @@
 - [三分鐘上手](#三分鐘上手)
 - [畫面導覽](#畫面導覽)
 - [面試知識庫](#面試知識庫)
+- [方塊圖懸停資訊卡](#方塊圖懸停資訊卡)
 - [架構圖解](#架構圖解)
 - [規格章節對照](#規格章節對照)
 - [6 個產品層級](#6-個產品層級)
@@ -46,7 +47,7 @@
 | 方式 | 用途 |
 |---|---|
 | **固定工具列**（頁面頂端） | 區塊捷徑（捲動時自動標出目前位置）、層級 / 介面 / 實驗室 / 故障 / 檢視 下拉選單、系統狀態燈 |
-| **🔍 命令面板**（`Ctrl+K`、`⌘K` 或 `/`） | 一個搜尋框找全部：區塊、層級、介面、25 個故障（自動切換層級並注入）、140 題面試題、各種動作；輸入 `?` 看快捷鍵 |
+| **🔍 命令面板**（`Ctrl+K`、`⌘K` 或 `/`） | 一個搜尋框找全部：區塊、層級、介面、25 個故障（自動切換層級並注入）、145 題面試題、各種動作；輸入 `?` 看快捷鍵 |
 | **🎯 專注模式**（檢視選單） | 只顯示目前區塊，適合閱讀或分享畫面 |
 | **🔗 複製連結**（檢視選單 / 題目） | 把目前層級、介面、語言或某一題做成連結分享 |
 
@@ -63,14 +64,14 @@
 
 | 區塊 | 內容 |
 |---|---|
-| **系統方塊圖** | SVG 方塊圖，封包沿著每條匯流排流動；故障時線路變紅、封包卡住堆積。滑鼠停在方塊上（手機點一下）有中英說明，約 110 個名詞 |
+| **系統方塊圖** | SVG 方塊圖，封包沿著每條匯流排流動；故障時線路變紅、封包卡住堆積。滑鼠停在方塊或匯流排上（手機點一下）會出現**懸停資訊卡**，見下方說明 |
 | **參數與即時指標** | 時脈、封包速率、佇列深度等全部用**數值輸入框**（不用滑桿，方便精準重現）；吞吐、平均 / p99 延遲、中斷率、CPU 負載、佇列佔用、背壓，以及各層特有指標（ENOB、WAF、ζ、BER、TEC…） |
 | **協定與時序視覺化** | I2C/SPI 波形、SAR ADC、觸控 ΔC 熱圖、HDD 伺服 PID、LDPC、NVMe TLP、NAND FTL、ONFI、DMA 描述符環、CSI-2、dma-buf、CAN FD、GPU SM / roofline、GPUDirect + PAM4；下方附**規格章節對照** |
 | **OS 驅動堆疊** | 每層、每個介面的 Windows ⇄ Linux 驅動堆疊（使用者態 → 核心 → IRQ → 韌體 / ACPI / Device Tree → 裝置）與程式碼範例 |
 | **故障注入實驗室** | 25 題故障；每張卡標出要查的規格章節；可切換到 Staff-Level 實驗室 |
 | **事件紀錄** | 每次注入、修正、警告的說明 |
 | **開機流程** | x86 UEFI、ARM 嵌入式、Cortex-M 三種平台，逐段說明「做什麼、常見故障、怎麼除錯、面試題」，可注入開機故障 |
-| **面試知識庫** | 140 題、19 類，見下一節 |
+| **面試知識庫** | 145 題、19 類，見下方說明 |
 | **快取一致性 / DVFS / 架構沙盒** | DMA 與 CPU cache 不一致實驗、功耗與熱降頻模型、自組系統算頻寬與功耗 |
 
 | 方塊圖 + 工具列 | 規格章節對照（視覺化面板 + 故障卡） |
@@ -93,7 +94,7 @@
 
 | 分組 | 分類（題數） | 重點 |
 |---|---|---|
-| 圖解 | 架構圖解（8） | MCU、GPU、SoC、記憶體階層、I/O 堆疊、NVMe 流程、開機鏈、中斷路徑 |
+| 圖解 | 架構圖解（13） | MCU、GPU、SoC、PCIe、DMA、Linux 驅動模型、Windows 驅動堆疊、RTOS、記憶體階層、I/O 堆疊、NVMe 流程、開機鏈、中斷路徑 |
 | 核心基礎 | 作業系統核心觀念（11）、Linux kernel（10）、並行與記憶體模型（8）、計算機架構（8）、C 語言手寫題（8）、嵌入式 C / RTOS（6） | 行程/執行緒、死結、同步、分頁、排程；中斷上下文、鎖、DMA API；spinlock、CAS/ABA、記憶體順序；管線、快取、TLB；memmove、位元操作、UB 陷阱 |
 | 介面與硬體 | 匯流排協定實務（7）、規格章節速查（21）、GPU 架構（5）、電源管理（5）、控制與訊號處理（6） | I2C/SPI/UART/CAN/USB/PCIe；19 份規格；SIMT、合併存取、佔用率；休眠恢復、runtime PM；PID、Q 格式、FIR/IIR、ADC |
 | 系統與除錯 | 底層系統設計（4）、除錯深度題（5）、量化與架構取捨（8）、網路與虛擬化（5）、安全（6） | 逐步示範解答 + 試算機；面試官追問鏈；Little's law、Amdahl、功耗；NAPI、virtio/SR-IOV；安全開機、TEE、旁通道 |
@@ -113,12 +114,34 @@
 
 ---
 
+## 方塊圖懸停資訊卡
+
+方塊圖上共 83 個方塊與匯流排（6 個層級），滑鼠停上去（手機點一下）會出現一張資訊卡。
+
+**卡片內容**：
+- **說明**：這個元件是什麼、做什麼。
+- **📏 關鍵數字**：例如「Cortex-M33 @160 MHz · 中斷延遲 12 週期 · SRAM 640 KB」「TLC：tR 約 50 µs · tPROG 約 600 µs」。
+- **🔧 常見問題 · 除錯**：例如「HardFault：讀 CFSR / HFSR / MMFAR / BFAR 與堆疊中的 PC」。
+- **⚡ 實驗室相關故障**：用顏色標出目前狀態，紅色表示發生中、綠色表示已修復。
+- **📖 要查的規格**：只有匯流排有，例如 PCIe → PCI Express Base Spec 的對應章節。
+- **按鈕**：「📈 放大看這條匯流排」「📐 架構圖解」。
+
+**操作方式**：
+- 卡片不會跟著滑鼠跑，滑鼠可以移進卡片按按鈕。
+- 點方塊會把卡片釘住，點其他地方或按 `Esc` 關閉。
+- 數字是教學用的典型值，不是規格上限。
+
+![懸停資訊卡](docs/screenshots/47-hover-card.png)
+
+---
+
 ## 架構圖解
 
-8 張手繪 SVG 大圖。來源有三處：
+13 張手繪 SVG 大圖，中英雙語。來源有四處：
 - 知識庫的「架構圖解」分類。
-- 方塊圖右上角的 **📐 架構圖解**：會依目前層級開對應的圖，MCU → MCU 圖、AI 叢集 → GPU 圖、SSD → NVMe 流程，以此類推。
-- 自動附在 11 張相關題目上，例如 GPU SIMT、RTOS、中斷上下文、記憶體階層、安全開機。
+- 方塊圖右上角的 **📐 架構圖解**：依目前層級開對應的圖，MCU → MCU 圖、AI 叢集 → GPU 圖、SSD → NVMe 流程，以此類推。
+- 懸停資訊卡上的 📐 按鈕：例如 MCU、DMA、PCIe 交換器、GPU。
+- 自動附在 20 張相關題目上，例如 GPU SIMT、RTOS、中斷、DMA API、Linux device model、PCIe TLP、記憶體階層、安全開機。
 
 | 圖 | 內容 |
 |---|---|
@@ -130,6 +153,11 @@
 | **NVMe 命令流程** | ① 寫 SQE ② 門鈴 ③ 擷取 ④ DMA ⑤ CQE ⑥ MSI-X ⑦ CQ head 門鈴 |
 | **開機鏈** | x86 / UEFI、ARM 嵌入式、Cortex-M 三條並排 |
 | **中斷完整路徑** | 裝置 → 中斷控制器 → 例外進入 → top half → bottom half → 喚醒行程，每段延遲 |
+| **PCIe** | Root Complex → 交換器 → 端點（BDF）、交易 / 資料鏈結 / 實體三層，以及線上一個 TLP 的欄位 |
+| **DMA 描述符環** | ① map / sync ② 填描述符 ③ wmb + 門鈴 ④ 擷取 ⑤ DMA ⑥ 狀態 + MSI-X ⑦ sync_for_cpu；OWN 位元、IOMMU、streaming vs coherent |
+| **Linux 驅動模型** | 使用者空間（/dev、/sys、udev）→ 子系統 → struct device / bus_type.match() / struct device_driver → probe() 做什麼 |
+| **Windows 驅動堆疊** | 應用 → I/O Manager（IRP）→ filter → FDO（KMDF）→ PDO → HAL；PnP / Power Manager、IRQL 規則、WinDbg 除錯 |
+| **RTOS 任務狀態** | Running / Ready / Blocked / Suspended 與轉換條件、排程規則、優先權反轉與堆疊溢位 |
 
 | MCU 方塊圖 | GPU 架構 |
 |---|---|
@@ -138,6 +166,18 @@
 | 邊緣 AI SoC | NVMe 命令流程 |
 |---|---|
 | ![SoC](docs/screenshots/42-kb-soc-diagram.png) | ![NVMe](docs/screenshots/43-kb-nvme-flow.png) |
+
+| PCIe 拓樸與分層 | DMA 描述符環 |
+|---|---|
+| ![PCIe](docs/screenshots/48-kb-pcie-diagram.png) | ![DMA](docs/screenshots/49-kb-dma-diagram.png) |
+
+| Linux 驅動模型 | Windows 驅動堆疊 |
+|---|---|
+| ![Linux](docs/screenshots/50-kb-linux-driver-model.png) | ![Windows](docs/screenshots/51-kb-windows-driver-stack.png) |
+
+| RTOS 任務狀態 |
+|---|
+| ![RTOS](docs/screenshots/52-kb-rtos-states.png) |
 
 ---
 
@@ -292,7 +332,7 @@ flowchart LR
   VE -->|"registerViz(kind)"| Core
 ```
 
-**載入順序**：`i18n.js` → `products.js` → `app.js` → `vizEmbedded.js` → `glossary.js` → 各模組 → `specRefs.js` → `kbDiagrams.js` → `interviewBank.js` → `toolbar.js`。
+**載入順序**：`i18n.js` → `products.js` → `app.js` → `vizEmbedded.js` → `glossary.js` → 各模組 → `specRefs.js` → `kbDiagrams.js` → `interviewBank.js` → `toolbar.js` → `hoverCards.js`。
 
 **初始化方式**：核心在 `DOMContentLoaded` 後啟動，各模組透過 `CoreFlow.ready()` 初始化。
 
@@ -316,9 +356,10 @@ CoreFlow-Lab/
 │   ├── staffLab.js             Staff-Level 實驗室
 │   ├── bootFlow.js             開機流程
 │   ├── specRefs.js             規格章節對照
-│   ├── kbDiagrams.js           8 張架構圖解（內嵌 SVG）
-│   ├── interviewBank.js        面試知識庫（140 題、試算機、小工具）
-│   └── toolbar.js              固定工具列、選單、專注模式、命令面板、新手導覽
+│   ├── kbDiagrams.js           13 張架構圖解（內嵌 SVG）
+│   ├── interviewBank.js        面試知識庫（145 題、試算機、小工具）
+│   ├── toolbar.js              固定工具列、選單、專注模式、命令面板、新手導覽
+│   └── hoverCards.js           方塊圖懸停資訊卡（關鍵數字、除錯、相關故障、規格）
 └── docs/screenshots/
 ```
 
@@ -399,6 +440,7 @@ python -m http.server 8080
 
 | 版本 | 重點 |
 |---|---|
+| v2.0 | 5 張新架構圖（PCIe、DMA、Linux 驅動模型、Windows 驅動堆疊、RTOS）、方塊圖懸停資訊卡（83 個元件的關鍵數字、除錯、相關故障、規格，可釘住） |
 | v1.9 | 新手導覽、手機版標題列精簡與單行工具列（☰ 區塊選單）、回到頂端按鈕、方塊圖「📐 架構圖解」捷徑、README 整合 |
 | v1.8 | 固定工具列 + 下拉選單 + 專注模式、Ctrl+K 命令面板、知識庫三欄改版（進度、自測、題目連結）、8 張架構圖解 |
 | v1.7 | 規格章節對照（19 份規格）、手機版畫布可滑動、觸控提示、邏輯分析儀觸控修正 |

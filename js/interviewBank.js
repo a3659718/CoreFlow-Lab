@@ -2068,11 +2068,13 @@ angle = k * (angle + gyro_rate * dt) + (1.0f - k) * atan2f(acc_y, acc_z);`,
   /** Card content (points, diagram, widget, table, steps, calculator, code, follow-ups) into `box`. */
   function renderBody(c, box) {
     const dg = diagramOf(c);
-    if (dg && CF.kbDiagrams) {
+    (Array.isArray(dg) ? dg : dg ? [dg] : []).forEach((k) => {
+      const svg = CF.kbDiagrams && CF.kbDiagrams.build(k);
+      if (!svg) return;
       const fig = htmlEl('figure', { class: 'kb-diagram' });
-      const svg = CF.kbDiagrams.build(dg);
-      if (svg) { fig.append(svg); box.append(fig); }
-    }
+      fig.append(svg);
+      box.append(fig);
+    });
     const ul = htmlEl('ul', { class: 'kb-points' });
     c.points.forEach((p) => ul.append(htmlEl('li', null, T(p))));
     box.append(ul);

@@ -698,3 +698,21 @@ body.focus-mode .dashboard > section.focus-target { grid-column: 1 / -1; }
   .panel { padding: 10px; }
   .panel-head h2 { font-size: 13px; }
 }
+
+/* =====================================================================
+ * v2.0: rich hover cards on the block diagram
+ * ===================================================================== */
+.tooltip.rich { max-width: 400px; pointer-events: auto; padding: 10px 12px; }
+.tooltip.rich.pinned { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan), 0 12px 30px rgba(0, 0, 0, .6); }
+.tip-sec { margin-top: 7px; padding-top: 6px; border-top: 1px solid #1c2a46; display: grid; gap: 2px; }
+.tip-sec > i { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+.tip-sec > span { font-size: 12px; }
+.tip-spec > span { color: #c4b5fd; font-size: 11.5px; }
+.tip-faults { display: flex; flex-wrap: wrap; gap: 4px; }
+.tip-fault { display: inline-block !important; margin: 0 !important; font-size: 11px !important; font-weight: 600; color: var(--amber) !important; border: 1px solid #6b5313; border-radius: 999px; padding: 1px 8px; }
+.tip-fault.active { color: var(--red) !important; border-color: #7a2730; background: #2a0f14; }
+.tip-fault.resolved { color: var(--green) !important; border-color: #1f5a46; }
+.tip-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tip-actions .btn { font-size: 11.5px; padding: 4px 8px; }
+.tip-hint { margin: 6px 0 0; font-size: 10.5px; color: var(--dim); }
+@media (max-width: 640px) { .tooltip.rich { max-width: calc(100vw - 16px); max-height: 70vh; overflow: auto; } }

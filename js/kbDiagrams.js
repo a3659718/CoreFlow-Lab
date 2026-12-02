@@ -273,7 +273,148 @@
     return s;
   }
 
-  const BUILDERS = { mcu, gpu, soc, hier, iostack, nvme, boot, irq };
+  /* ---------------- PCIe: topology + layers + TLP ---------------- */
+  function pcie() {
+    const W = 780, H = 380, s = root(W, H, 'PCIe topology and layers');
+    box(s, 14, 16, 340, 64, L('CPU + Root Complex', 'CPU + Root Complex'), [L('config space access (ECAM) · IOMMU · memory controller', '設定空間存取（ECAM）· IOMMU · 記憶體控制器')], 'cyan');
+    box(s, 94, 118, 180, 54, L('PCIe switch', 'PCIe 交換器'), [L('1 upstream ↑ · N downstream ↓', '1 個上游埠 ↑ · N 個下游埠 ↓')], 'violet', { fs: 12 });
+    arrow(s, 184, 80, 184, 118, 'violet', { both: true, label: 'x16', dx: 18, dy: 4, anchor: 'start' });
+    const eps = [['NVMe SSD', '01:00.0 · x4'], ['GPU', '02:00.0 · x16'], ['NIC', '03:00.0 · x8']];
+    eps.forEach(([t, sub], i) => {
+      const x = 14 + i * 114;
+      box(s, x, 214, 104, 58, t, sub, 'amber', { fs: 12, sfs: 10 });
+      arrow(s, 184, 172, x + 52, 214, 'amber', { both: true });
+    });
+    text(s, 14, 294, L('Each function = Bus:Device.Function (BDF) with its own', '每個 function 以 Bus:Device.Function（BDF）定址，各有'), { fs: 10.5 });
+    text(s, 14, 310, L('config space (4 KB): BARs, Command/Status, MSI-X, AER …', '設定空間（4 KB）：BAR、Command/Status、MSI-X、AER…'), { fs: 10.5 });
+    text(s, 14, 334, L('lspci -tv · lspci -vvv (LnkCap / LnkSta) · setpci', 'lspci -tv · lspci -vvv（LnkCap / LnkSta）· setpci'), { fs: 10.5, fill: '#a5f3fc' });
+    const layers = [['cyan', L('Transaction layer', '交易層（Transaction）'), L('TLPs: MRd / MWr / Cpl / Msg · ordering · credits', 'TLP：MRd / MWr / Cpl / Msg · 順序規則 · credit')],
+      ['blue', L('Data link layer', '資料鏈結層（Data Link）'), L('sequence no. + LCRC · ACK / NAK replay · flow-control DLLPs', '序號 + LCRC · ACK / NAK 重送 · 流量控制 DLLP')],
+      ['gray', L('Physical layer', '實體層（Physical）'), L('128b/130b · lanes · LTSSM link training · equalization', '128b/130b 編碼 · lane · LTSSM 連結訓練 · 等化')]];
+    layers.forEach(([tone, t, sub], i) => {
+      const y = 16 + i * 74;
+      box(s, 398, y, 368, 62, t, sub, tone, { fs: 12.5 });
+      if (i) arrow(s, 582, y - 12, 582, y, tone, { both: true });
+    });
+    text(s, 386, 120, 'TX ↓  RX ↑', { rot: -90, anchor: 'middle', fs: 10.5, fill: '#9fb0cc', fw: 700 });
+    const segs = [['STP', 40, 'gray'], ['Seq', 38, 'blue'], ['Header 12–16 B', 104, 'cyan'], ['Data 0–4096 B', 98, 'cyan'], ['ECRC', 44, 'cyan'], ['LCRC', 44, 'blue']];
+    const tot = 368;
+    let x = 398;
+    text(s, 398, 254, L('One TLP on the wire (Gen3+)', '線上的一個 TLP（Gen3 以上）'), { fs: 11, fill: '#e6edf8', fw: 700 });
+    segs.forEach(([t, w, tone]) => {
+      const ww = (w / tot) * 368;
+      el(s, 'rect', { x, y: 262, width: ww - 2, height: 30, rx: 3, fill: FILL[tone], stroke: TONE[tone] });
+      text(s, x + ww / 2 - 1, 281, t, { anchor: 'middle', fs: 9.5, fill: '#e6edf8', fw: 600 });
+      x += ww;
+    });
+    text(s, 398, 312, L('cyan = transaction layer · blue = data link · gray = physical', '青 = 交易層 · 藍 = 資料鏈結層 · 灰 = 實體層'), { fs: 10 });
+    text(s, 398, 334, L('Posted MWr needs no reply; MRd waits for CplD (completion timeout!)', 'Posted MWr 不需回覆；MRd 要等 CplD（會有 completion timeout！）'), { fs: 10.5, fill: '#fde68a' });
+    note(s, W, H, L('BDF / widths are examples', 'BDF / 寬度為範例'));
+    return s;
+  }
+
+  /* ---------------- streaming DMA with a descriptor ring ---------------- */
+  function dma() {
+    const W = 780, H = 390, s = root(W, H, 'DMA descriptor ring');
+    box(s, 14, 50, 196, 120, L('CPU · driver', 'CPU · 驅動'), [L('① dma_map / sync_for_device', '① dma_map / sync_for_device'), L('   (clean cache for TX)', '   （TX 先 clean 快取）'), L('⑦ sync_for_cpu (invalidate)', '⑦ sync_for_cpu（invalidate）'), L('   then read the data', '   再讀資料')], 'cyan', { sfs: 10 });
+    box(s, 236, 50, 270, 230, L('Host DRAM', '主機 DRAM'), null, 'violet');
+    text(s, 248, 92, L('descriptor ring (② driver fills)', '描述符環（② 驅動填寫）'), { fs: 10.5, fill: '#ddd6fe', fw: 700 });
+    for (let k = 0; k < 8; k++) {
+      const own = k >= 2 && k < 6;
+      el(s, 'rect', { x: 248 + k * 31, y: 100, width: 27, height: 40, rx: 3, fill: own ? '#2a2109' : '#0f1930', stroke: own ? TONE.amber : '#2a3a5e' });
+      text(s, 261.5 + k * 31, 118, `d${k}`, { anchor: 'middle', fs: 9.5, fill: '#e6edf8' });
+      text(s, 261.5 + k * 31, 132, own ? 'DEV' : 'CPU', { anchor: 'middle', fs: 8.5, fill: own ? TONE.amber : '#9fb0cc' });
+    }
+    text(s, 248, 158, L('each: addr · len · flags · OWN bit', '每格：位址 · 長度 · 旗標 · OWN 位元'), { fs: 10 });
+    text(s, 248, 196, L('data buffers', '資料緩衝'), { fs: 10.5, fill: '#ddd6fe', fw: 700 });
+    for (let k = 0; k < 4; k++) {
+      el(s, 'rect', { x: 248 + k * 62, y: 204, width: 56, height: 30, rx: 3, fill: '#0c2620', stroke: TONE.green });
+      text(s, 276 + k * 62, 223, `buf ${k}`, { anchor: 'middle', fs: 10, fill: '#bbf7d0' });
+    }
+    text(s, 248, 262, L('cache-line aligned, not shared with other data', '對齊 cache line，不和其他資料共用'), { fs: 10 });
+    el(s, 'rect', { x: 534, y: 50, width: 44, height: 230, rx: 6, fill: FILL.red, stroke: TONE.red });
+    text(s, 556, 165, L('IOMMU: IOVA → PA', 'IOMMU：IOVA → PA'), { rot: -90, anchor: 'middle', fs: 11, fill: '#fecaca', fw: 700 });
+    box(s, 662, 50, 104, 230, L('Device', '裝置'), [L('DMA engine', 'DMA 引擎'), L('reads descriptors', '讀描述符'), L('moves data', '搬資料'), L('writes status', '寫回狀態')], 'amber', { sfs: 10 });
+    arrow(s, 210, 32, 662, 32, 'cyan', { label: L('③ wmb() + doorbell (MMIO write)', '③ wmb() + 門鈴（MMIO 寫入）'), dy: -5 });
+    el(s, 'line', { x1: 112, y1: 32, x2: 112, y2: 50, stroke: TONE.cyan, 'stroke-width': 1.6 });
+    el(s, 'line', { x1: 112, y1: 32, x2: 210, y2: 32, stroke: TONE.cyan, 'stroke-width': 1.6 });
+    arrow(s, 210, 110, 236, 110, 'cyan', { label: '②', dy: -6 });
+    arrow(s, 662, 120, 506, 120, 'amber', { label: L('④ fetch', '④ 擷取'), dx: 36, dy: -6 });
+    arrow(s, 662, 219, 506, 219, 'green', { both: true, label: L('⑤ data', '⑤ 資料'), dx: 36, dy: -6 });
+    el(s, 'path', { d: 'M 714 280 L 714 306 L 112 306 L 112 178', fill: 'none', stroke: TONE.red, 'stroke-width': 1.6, 'stroke-dasharray': '5 4' });
+    el(s, 'path', { d: 'M 112 172 l -4 8 l 8 0 z', fill: TONE.red });
+    text(s, 410, 300, L('⑥ clear OWN / write status, then MSI-X interrupt (or polling)', '⑥ 清 OWN / 寫狀態，再送 MSI-X 中斷（或輪詢）'), { anchor: 'middle', fs: 10.5, fill: TONE.red, fw: 600 });
+    box(s, 14, 324, 370, 54, L('Streaming DMA', 'Streaming DMA'), L('dma_map_single + dma_sync_*: cached buffers, bulk data', 'dma_map_single + dma_sync_*：可快取緩衝、大量資料'), 'green', { fs: 11.5 });
+    box(s, 396, 324, 370, 54, L('Coherent DMA', 'Coherent DMA'), L('dma_alloc_coherent: uncached / snooped, rings & descriptors', 'dma_alloc_coherent：不快取 / 硬體 snoop，放環與描述符'), 'violet', { fs: 11.5 });
+    return s;
+  }
+
+  /* ---------------- Linux device model ---------------- */
+  function linuxdrv() {
+    const W = 780, H = 400, s = root(W, H, 'Linux driver model');
+    el(s, 'rect', { x: 14, y: 14, width: 752, height: 70, rx: 8, fill: FILL.green, stroke: TONE.green });
+    text(s, 24, 32, L('User space', '使用者空間'), { fs: 11, fill: TONE.green, fw: 700 });
+    [['/dev/xyz', L('open · read · ioctl · mmap', 'open · read · ioctl · mmap')], ['/sys/bus · /sys/class', L('attributes, driver binding', '屬性、驅動綁定')], ['udev / modprobe', L('uevent → load module (modalias)', 'uevent → 載入模組（modalias）')]]
+      .forEach(([t, sub], i) => box(s, 24 + i * 248, 38, 236, 40, t, sub, 'gray', { fs: 11, sfs: 9.5 }));
+    box(s, 14, 98, 752, 46, L('Subsystems / classes', '子系統 / 類別'), L('input · net · block · tty · misc · IIO · V4L2 · ALSA · hwmon … (the driver registers here; user space sees it here)', 'input · net · block · tty · misc · IIO · V4L2 · ALSA · hwmon…（驅動在這裡註冊，使用者空間從這裡看到它）'), 'blue', { fs: 11.5, sfs: 10 });
+    box(s, 14, 162, 230, 110, 'struct device', [L('created by the bus from:', '由匯流排依來源建立：'), L('Device Tree (compatible)', 'Device Tree（compatible）'), L('ACPI (_HID) · PCI scan', 'ACPI（_HID）· PCI 掃描'), L('USB / I²C enumeration', 'USB / I²C 列舉')], 'cyan', { sfs: 10 });
+    box(s, 536, 162, 230, 110, 'struct device_driver', [L('module_init →', 'module_init →'), 'platform/pci/i2c_register_driver', L('ID tables: of_match_table,', 'ID 表：of_match_table、'), L('pci_device_id, i2c_device_id', 'pci_device_id、i2c_device_id')], 'amber', { sfs: 10 });
+    box(s, 280, 178, 220, 78, 'bus_type → match()', ['platform · pci · i2c · usb · spi', L('compares device IDs with', '比對裝置 ID 與'), L('each driver’s ID table', '每個驅動的 ID 表')], 'violet', { fs: 12, sfs: 10 });
+    arrow(s, 244, 217, 280, 217, 'cyan');
+    arrow(s, 536, 217, 500, 217, 'amber');
+    arrow(s, 390, 256, 390, 290, 'green', { label: L('match → probe(dev)', '匹配 → probe(dev)'), dx: 70, dy: 4 });
+    box(s, 160, 290, 460, 92, 'probe(dev)', [L('devm_ioremap_resource · devm_request_irq · clocks / regulators / resets', 'devm_ioremap_resource · devm_request_irq · 時脈 / 電源 / 重置'), L('allocate private data (dev_set_drvdata), init the hardware', '配置私有資料（dev_set_drvdata）、初始化硬體'), L('register with a subsystem → a node appears in /dev or /sys/class', '向子系統註冊 → /dev 或 /sys/class 出現節點'), L('return -EPROBE_DEFER if a dependency is not ready yet', '依賴還沒就緒就回傳 -EPROBE_DEFER')], 'green', { fs: 12, sfs: 10 });
+    text(s, 640, 312, L('remove() undoes probe', 'remove() 還原 probe'), { fs: 10 });
+    text(s, 640, 328, L('dev_pm_ops: suspend /', 'dev_pm_ops：suspend /'), { fs: 10 });
+    text(s, 640, 342, L('resume / runtime PM', 'resume / runtime PM'), { fs: 10 });
+    return s;
+  }
+
+  /* ---------------- Windows driver stack (WDM / KMDF) ---------------- */
+  function wdm() {
+    const W = 780, H = 400, s = root(W, H, 'Windows driver stack');
+    const stack = [['green', L('Application', '應用程式'), 'CreateFile · ReadFile · DeviceIoControl'], ['cyan', 'I/O Manager', L('builds an IRP (IRP_MJ_READ, IOCTL …)', '建立 IRP（IRP_MJ_READ、IOCTL…）')],
+      ['gray', L('Upper filter (optional)', '上層 filter（可選）'), L('e.g. encryption, logging', '例如加密、記錄')], ['amber', L('Function driver = FDO (KMDF)', 'Function driver = FDO（KMDF）'), L('EvtIoRead / EvtIoDeviceControl, DMA, ISR + DPC', 'EvtIoRead / EvtIoDeviceControl、DMA、ISR + DPC')],
+      ['gray', L('Lower filter (optional)', '下層 filter（可選）'), null], ['violet', L('Bus driver = PDO (pci.sys, usbhub3 …)', 'Bus driver = PDO（pci.sys、usbhub3…）'), L('enumerates children, owns config space', '列舉子裝置、掌管設定空間')], ['pink', 'HAL / hardware', L('interrupts, DMA adapters, MMIO', '中斷、DMA adapter、MMIO')]];
+    stack.forEach(([tone, t, sub], i) => {
+      const y = 14 + i * 53;
+      box(s, 220, y, 340, 44, t, sub, tone, { fs: 11.5, sfs: 9.5 });
+      if (i) arrow(s, 390, y - 9, 390, y, tone);
+    });
+    arrow(s, 584, 360, 584, 30, 'green');
+    text(s, 594, 120, L('IRP completes', 'IRP 完成後'), { fs: 10, fill: TONE.green });
+    text(s, 594, 134, L('upward', '往上回傳'), { fs: 10, fill: TONE.green });
+    text(s, 594, 148, '(IoCompleteRequest)', { fs: 9.5, fill: TONE.green });
+    box(s, 14, 120, 190, 104, 'PnP Manager', [L('enumerate (bus driver)', '列舉（bus driver）'), L('INF match: hardware ID', 'INF 比對：hardware ID'), 'EvtDriverDeviceAdd', 'EvtDevicePrepareHardware'], 'blue', { sfs: 10 });
+    box(s, 14, 236, 190, 90, 'Power Manager', [L('S-states (system)', 'S-state（系統）'), L('D0 / D3 (device)', 'D0 / D3（裝置）'), 'EvtDeviceD0Entry / D0Exit'], 'blue', { sfs: 10 });
+    box(s, 630, 220, 136, 150, 'IRQL', ['DIRQL: ISR', 'DISPATCH: DPC,', L('  spinlocks, no paging', '  spinlock、不能 paging'), L('PASSIVE: threads,', 'PASSIVE：執行緒、'), L('  can wait / page', '  可等待 / 分頁')], 'red', { fs: 12, sfs: 10 });
+    box(s, 14, 14, 190, 92, L('Debugging', '除錯'), ['WinDbg !devstack · !irp', '!analyze -v · !wdfkd', 'Driver Verifier'], 'gray', { sfs: 10 });
+    return s;
+  }
+
+  /* ---------------- RTOS task states ---------------- */
+  function rtos() {
+    const W = 780, H = 340, s = root(W, H, 'RTOS task states');
+    const st = [[320, 24, L('Running', '執行中（Running）'), 'green'], [60, 150, L('Ready', '就緒（Ready）'), 'cyan'], [580, 150, L('Blocked', '阻塞（Blocked）'), 'amber'], [320, 262, L('Suspended', '暫停（Suspended）'), 'gray']];
+    st.forEach(([x, y, lab, tone]) => box(s, x, y, 140, 52, lab, null, tone, { fs: 13, center: true }));
+    arrow(s, 200, 160, 320, 70, 'cyan', { label: L('dispatch: highest priority', '分派：最高優先權'), dx: -40, dy: -6, fs: 10 });
+    arrow(s, 320, 60, 200, 176, 'green', { label: L('preempted / yield', '被搶占 / yield'), dx: 44, dy: 22, fs: 10 });
+    arrow(s, 460, 60, 580, 162, 'amber', { label: L('wait: queue / semaphore / delay', '等待：queue / semaphore / delay'), dx: 74, dy: -6, fs: 10 });
+    arrow(s, 580, 190, 200, 190, 'amber', { label: L('event arrives / timeout', '事件到達 / 逾時'), dx: 60, dy: 16, fs: 10 });
+    arrow(s, 390, 76, 390, 262, 'gray', { label: 'vTaskSuspend()', dx: -56, dy: 44, fs: 10 });
+    arrow(s, 320, 282, 160, 202, 'gray', { label: 'vTaskResume()', dx: -50, dy: 24, fs: 10 });
+    arrow(s, 600, 202, 460, 280, 'gray', { label: L('suspend', '暫停'), dx: 30, dy: 16, fs: 10 });
+    text(s, 14, 26, L('Scheduler rules', '排程規則'), { fs: 11.5, fill: '#e6edf8', fw: 700 });
+    [L('· highest-priority ready task runs', '· 最高優先權的就緒任務執行'), L('· same priority: round-robin per tick', '· 同優先權：每個 tick 輪流'), L('· ISR gives a semaphore → FromISR', '· ISR 給 semaphore → 用 FromISR'), '  + portYIELD_FROM_ISR()']
+      .forEach((t, i) => text(s, 14, 44 + i * 15, t, { fs: 10 }));
+    text(s, 560, 26, L('Watch for', '注意'), { fs: 11.5, fill: '#e6edf8', fw: 700 });
+    [L('· priority inversion → mutex + PI', '· 優先權反轉 → 有 PI 的 mutex'), L('· stack overflow → high-water mark', '· 堆疊溢位 → 看 high-water mark'), L('· low priorities starving', '· 低優先權任務被餓死')]
+      .forEach((t, i) => text(s, 560, 44 + i * 15, t, { fs: 10 }));
+    note(s, W, H, L('FreeRTOS naming; Zephyr / ThreadX use the same ideas', 'FreeRTOS 命名；Zephyr / ThreadX 概念相同'));
+    return s;
+  }
+
+  const BUILDERS = { mcu, gpu, soc, hier, iostack, nvme, boot, irq, pcie, dma, linuxdrv, wdm, rtos };
 
   /** Knowledge-base cards that are mainly a diagram ("Architecture diagrams" category). */
   const cards = [
@@ -312,13 +453,41 @@
       points: [L('Latency adds up across the path: controller, entry, top half, bottom half, scheduler.', '延遲沿路徑累加：控制器、進入例外、top half、bottom half、排程器。'),
         L('Split work: acknowledge and capture in the top half, process in a threaded IRQ or workqueue.', '工作要拆開：在 top half 確認與擷取，在 threaded IRQ 或 workqueue 處理。')],
       followups: [L('Measure interrupt latency on your board. What do you toggle, and what do you trigger the scope on?', '量測你板子上的中斷延遲：你切換什麼訊號、示波器觸發在哪？')], tryIt: { tier: 'touch', iface: 'int', fault: 'touchIntStorm' } },
+    { cat: 'visual', diagram: 'pcie', title: L('PCIe: topology, layers and the TLP', 'PCIe：拓樸、分層與 TLP'),
+      points: [L('A tree: the root complex owns config space, switches fan out, and every function is addressed by Bus:Device.Function.', '樹狀結構：Root Complex 掌管設定空間，交換器負責分支，每個 function 以 Bus:Device.Function 定址。'),
+        L('Each layer adds its own wrapping: transaction (header, ECRC), data link (sequence, LCRC, ACK/NAK), physical (framing, encoding).', '每一層加上自己的封裝：交易層（header、ECRC）、資料鏈結層（序號、LCRC、ACK/NAK）、實體層（framing、編碼）。'),
+        L('Debugging maps to layers: width / speed = physical, replays and correctable AER = data link, completion timeouts = transaction.', '除錯也對應分層：寬度 / 速度問題在實體層，重送與可修正 AER 在資料鏈結層，completion 逾時在交易層。')],
+      followups: [L('lspci shows LnkSta x1 on an x4 slot. Which layer, and what do you check?', 'lspci 在 x4 插槽顯示 LnkSta x1，是哪一層的問題？你檢查什麼？')], tryIt: { tier: 'ssd', iface: 'pcie', fault: 'pcieDowntrain' } },
+    { cat: 'visual', diagram: 'dma', title: L('DMA with a descriptor ring, step by step', 'DMA 描述符環逐步流程'),
+      points: [L('Ownership is the whole protocol: the OWN bit says who may touch a descriptor, and a barrier makes sure the device sees the descriptor before the doorbell.', '整個協定的核心是「所有權」：OWN 位元決定誰能動描述符，屏障確保裝置先看到描述符、再看到門鈴。'),
+        L('Streaming mappings need explicit cache maintenance on non-coherent SoCs; coherent memory is for small, long-lived control structures.', '不具一致性的 SoC 上，streaming 映射要明確做快取維護；coherent 記憶體用於小而常駐的控制結構。'),
+        L('With an IOMMU the device only sees IOVAs, so a buggy or malicious device cannot write arbitrary memory.', '有 IOMMU 時裝置只看得到 IOVA，有 bug 或惡意的裝置就不能任意寫記憶體。')],
+      followups: [L('Which of the seven steps breaks if you remove the wmb() before the doorbell?', '如果拿掉門鈴前的 wmb()，七個步驟裡哪一步會壞？')], tryIt: { coh: 'rx' } },
+    { cat: 'visual', diagram: 'linuxdrv', title: L('Linux driver model: bus, device, driver, probe', 'Linux 驅動模型：bus、device、driver、probe'),
+      points: [L('Devices come from firmware (Device Tree, ACPI) or enumeration (PCI, USB); drivers register ID tables; the bus matches them and calls probe().', '裝置來自韌體描述（Device Tree、ACPI）或列舉（PCI、USB）；驅動註冊 ID 表；匯流排做比對並呼叫 probe()。'),
+        L('probe() acquires resources with devm_* (released automatically on failure or unbind) and registers with a subsystem so user space can reach it.', 'probe() 用 devm_* 取得資源（失敗或解除綁定時自動釋放），再向子系統註冊讓使用者空間存取。'),
+        L('"Driver never probes" is almost always a match problem: compatible string, missing ID, or a dependency returning -EPROBE_DEFER.', '「驅動從不 probe」幾乎都是比對問題：compatible 字串、缺少 ID，或依賴回傳 -EPROBE_DEFER。')],
+      followups: [L('How do you find out why a platform driver did not bind? Name the files you look at.', '平台驅動沒有綁定，你怎麼查原因？說出你會看哪些檔案。')], tryIt: { boot: 'arm' } },
+    { cat: 'visual', diagram: 'wdm', title: L('Windows driver stack: IRPs, PnP and IRQL', 'Windows 驅動堆疊：IRP、PnP 與 IRQL'),
+      points: [L('An I/O request becomes an IRP that travels down the device stack (filters → FDO → PDO) and completes back up.', 'I/O 請求變成 IRP，沿著裝置堆疊往下（filter → FDO → PDO），完成後再往上回傳。'),
+        L('KMDF hides most IRP plumbing behind callbacks; the PnP and power managers drive start, stop and D0 / D3 transitions.', 'KMDF 用 callback 隱藏大部分 IRP 細節；PnP 與電源管理員負責啟動、停止與 D0 / D3 切換。'),
+        L('IRQL decides what code may do: no paging or waiting at DISPATCH_LEVEL and above.', 'IRQL 決定程式能做什麼：DISPATCH_LEVEL 以上不能 paging，也不能等待。')],
+      followups: [L('Your DPC touches pageable memory. What happens and how does WinDbg tell you?', '你的 DPC 存取了可分頁記憶體，會發生什麼事？WinDbg 會怎麼告訴你？')] },
+    { cat: 'visual', diagram: 'rtos', title: L('RTOS task states and the scheduler', 'RTOS 任務狀態與排程器'),
+      points: [L('A task is always in exactly one state; on a single core only the highest-priority Ready task runs.', '任務永遠處於某一個狀態；單核上只有最高優先權的就緒任務在執行。'),
+        L('Blocking (queue, semaphore, delay) is what lets lower priorities run, so a task that never blocks starves everything below it.', '阻塞（queue、semaphore、delay）是讓低優先權得以執行的關鍵，從不阻塞的任務會餓死它以下的所有任務。'),
+        L('ISRs never block: they use FromISR APIs and request a context switch on exit.', 'ISR 不能阻塞：要用 FromISR API，並在離開時請求切換。')],
+      followups: [L('Draw what happens when an ISR gives a semaphore that a higher-priority task is waiting on.', '畫出 ISR 給出某個高優先權任務正在等的 semaphore 時，會發生什麼事。')], tryIt: { staff: 'pi' } },
   ];
 
-  /** Existing cards (by English title prefix) that also get a diagram. */
+  /** Existing cards (by English title) that also get a diagram (one key or a list). */
   const ATTACH = {
-    'SIMT, warps and the SM': 'gpu', 'Memory hierarchy & coalescing': 'gpu', 'RTOS: priorities, ISRs, stacks': 'mcu', 'Peripheral buses in one minute': 'mcu',
+    'SIMT, warps and the SM': 'gpu', 'Memory hierarchy & coalescing': 'gpu', 'RTOS: priorities, ISRs, stacks': ['rtos', 'mcu'], 'Peripheral buses in one minute': 'mcu',
     'Interrupt context vs process context': 'irq', 'Interrupts, exceptions and traps': 'irq', 'Memory hierarchy & AMAT': 'hier', 'Numbers every systems engineer should know': 'hier',
     '"NVMe throughput is half of spec"': 'nvme', 'Secure boot and the chain of trust': 'boot', 'System call path': 'iostack',
+    'PCIe: TLPs, flow control, ordering and efficiency': 'pcie', 'Interrupt controllers, MSI-X and affinity': ['irq', 'pcie'], 'Memory allocation & the DMA API': 'dma',
+    '"Random data corruption on DMA buffers"': 'dma', 'Lock-free SPSC ring buffer': 'dma', 'Linux device model & probe()': 'linuxdrv', 'Character devices, ioctl, mmap, poll': 'linuxdrv',
+    'Scheduler, preemption and real-time': 'rtos', 'Kernel launch path & driver': 'wdm',
   };
 
   CF.kbDiagrams = { build: (k) => (BUILDERS[k] ? BUILDERS[k]() : null), keys: Object.keys(BUILDERS), cards, ATTACH };
