@@ -4353,6 +4353,4346 @@
       ]
      }
     ]
+   },
+   {
+    "id": "cowos",
+    "px": "gpu",
+    "part": "interposer",
+    "title": [
+     "Why do big AI GPUs need CoWoS, a silicon interposer, instead of a normal package substrate?",
+     "為什麼大型 AI GPU 一定要用 CoWoS 這種矽中介層，不能用一般的封裝載板？"
+    ],
+    "why": [
+     "It tests whether you can tie wiring density, reticle limits and yield together, and whether you understand why advanced packaging became the supply bottleneck for AI.",
+     "看你能不能把佈線密度、光罩尺寸上限和良率串在一起，並理解為什麼先進封裝會變成 AI 的供貨瓶頸。"
+    ],
+    "wrap": [
+     "Big AI GPUs need CoWoS because HBM and multi-die compute need thousands of short, fine wires: eight 1024-bit stacks at about 40 to 55 µm bump pitch only fan out on silicon with sub-micron lines, not on a 10 µm organic substrate. The reticle limit of about 858 mm² caps a single die, so you split into known-good dies, which wins at wafer yield, but assembly yield compounds, roughly 0.99^10 ≈ 90 percent. Full silicon interposers get costly past about 3 reticles, so the industry uses silicon bridges in RDL, then panels, glass and 3D hybrid bonding. Packaging is now part of system architecture.",
+     "大型 AI GPU 需要 CoWoS，是因為 HBM 和多晶粒運算需要上千條短而細的連線：8 個 1024-bit stack、40 到 55 µm 的 bump pitch，只有次微米線寬的矽拉得出來，10 µm 等級的有機載板做不到。光罩上限約 858 mm² 卡住單顆晶粒大小，所以拆成 known-good die，晶圓良率大勝，但組裝良率會連乘，約 0.99^10 ≈ 90%。整片矽中介層超過約 3 倍光罩就很貴，所以業界改用 RDL 加矽橋，再往面板級、玻璃基板和 3D hybrid bonding 走。封裝現在已經是系統架構的一部分。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why do big AI GPUs need CoWoS, a silicon interposer, instead of a normal package substrate?",
+       "為什麼大型 AI GPU 一定要用 CoWoS 這種矽中介層，不能用一般的封裝載板？"
+      ],
+      "a": [
+       "Because HBM and multi-die compute need thousands of very short, very fine wires between dies. Each HBM3E stack has a 1024-bit data interface plus command and power, so eight stacks mean more than 8000 data signals at microbump pitches around 40 to 55 µm. A silicon interposer can route lines and spaces below 1 µm on several metal layers, while an organic substrate is around 8 to 10 µm or coarser, so only silicon, or silicon bridges, can fan out that many wires in a few millimeters.",
+       "因為 HBM 和多顆運算晶粒之間需要上千條又短又細的連線。每個 HBM3E stack 光資料就是 1024 bit，再加上指令和電源；8 個 stack 就是 8000 多條資料線，microbump pitch 大約 40 到 55 µm。矽中介層可以在好幾層金屬上做到 1 µm 以下的線寬線距，一般有機載板大約 8 到 10 µm 以上，所以只有矽（或矽橋接）能在幾毫米內把這麼多線拉出去。"
+      ],
+      "key": [
+       "The driver is die-to-die wire density for HBM and chiplets, not just size.",
+       "關鍵是 HBM 和 chiplet 之間的佈線密度，不只是尺寸大。"
+      ],
+      "trap": [
+       "Saying CoWoS is just a bigger or better package without mentioning wire count and line pitch.",
+       "只說 CoWoS 是「比較大、比較高級的封裝」，沒講線數和線寬，會被扣分。"
+      ]
+     },
+     {
+      "q": [
+       "Why not just build one giant die with everything on it and skip the interposer?",
+       "那為什麼不乾脆做一顆超大晶片，把東西全放進去，就不用中介層了？"
+      ],
+      "a": [
+       "Two walls stop you. First, the lithography reticle limit is about 26 × 33 mm, roughly 858 mm², and leading GPU dies are already near 800 mm², so you cannot print a bigger monolithic die in one exposure. Second, HBM is DRAM built on a different process and stacked with TSVs, so it cannot be integrated on a logic die anyway. The interposer lets you place two reticle-size compute dies plus eight or more HBM stacks side by side and make them behave almost like one chip.",
+       "有兩道牆擋著。第一，微影的光罩上限大約 26 × 33 mm，約 858 mm²，頂級 GPU 晶粒已經接近 800 mm²，一次曝光印不出更大的單一晶片。第二，HBM 是 DRAM 製程、用 TSV 堆疊出來的，本來就不可能整合到邏輯晶片上。中介層讓你把兩顆光罩極限大小的運算晶粒加上 8 個以上的 HBM stack 並排放，讓它們表現得幾乎像同一顆晶片。"
+      ],
+      "key": [
+       "Name the reticle limit with a number and note that DRAM cannot be merged onto logic.",
+       "講出光罩上限的數字，並指出 DRAM 不能跟邏輯做在一起。"
+      ],
+      "trap": [
+       "Assuming die size is only a cost question and forgetting there is a hard lithography ceiling.",
+       "以為晶片大小只是成本問題，忘了微影有硬性的上限。"
+      ]
+     },
+     {
+      "q": [
+       "Give me a yield argument with numbers. Isn't the interposer just a passive chip, so yield is easy?",
+       "用數字講良率。中介層不就是被動晶片嗎？良率應該很簡單吧？"
+      ],
+      "a": [
+       "Partly wrong: the interposer itself is passive and yields well, but package yield is the product of everything on it. With an illustrative defect density of 0.1 per cm², a single 8 cm² die yields about e^-0.8 ≈ 45 percent, while two 4 cm² dies each yield about e^-0.4 ≈ 67 percent and you only assemble known-good dies, so good silicon per wafer is far higher. But once assembled, if each of 8 HBM stacks and each bonding step is 99 percent, the package is about 0.99^10 ≈ 90 percent, and a failure scraps several thousand dollars of good silicon. Also, a package with two big dies and eight stacks needs roughly 2500 mm² or more, about 3 times the reticle, so the interposer must be stitched across exposures or replaced by bridges.",
+       "這個前提只對一半：中介層本身是被動的、良率不錯，但整個封裝的良率是上面所有東西相乘。用示意的缺陷密度 0.1/cm²，一顆 8 cm² 的大晶片良率約 e^-0.8 ≈ 45%；拆成兩顆 4 cm² 各約 e^-0.4 ≈ 67%，而且只拿 known-good die 去組裝，每片晶圓的好晶片多很多。但一旦組裝，假設 8 個 HBM 和每道接合各 99%，整個封裝約 0.99^10 ≈ 90%，壞一顆就連帶報廢好幾千美元的好晶片。另外，兩顆大晶粒加 8 個 stack 大約需要 2500 mm² 以上，約光罩的 3 倍，中介層必須跨光罩拼接（stitching）或改用矽橋。"
+      ],
+      "key": [
+       "Split-die yield wins at wafer level, but assembly yield compounds and makes each package loss expensive.",
+       "拆晶粒在晶圓端良率大勝，但組裝良率會連乘，每壞一顆封裝都很貴。"
+      ],
+      "trap": [
+       "Treating yield as one number and ignoring known-good-die testing and compounded assembly loss.",
+       "把良率當成一個數字，忽略 known-good-die 測試和組裝良率的連乘效應。"
+      ]
+     },
+     {
+      "q": [
+       "So what are the limits and alternatives? Why not use organic or RDL interposers everywhere?",
+       "那極限和替代方案是什麼？為什麼不全部改用有機或 RDL 中介層？"
+      ],
+      "a": [
+       "Full silicon interposers (CoWoS-S style) get expensive and fragile beyond about 3 reticles: warpage from CTE mismatch with the substrate, stitching complexity and few interposers per 300 mm wafer. RDL or organic interposers (CoWoS-R style) are cheaper and more compliant but stop around 2 µm line and space, which is not dense enough for the HBM PHY region. So the industry compromise is local silicon bridges embedded in an RDL interposer (CoWoS-L, or Intel EMIB on a substrate): fine silicon only where dies meet, cheap coarse routing elsewhere, enabling packages around 4 to 5 reticles or larger. The trade-off is more process steps, bridge alignment, and thermal and mechanical reliability over a very large body.",
+       "整片矽中介層（CoWoS-S 這類）超過約 3 倍光罩就很貴又脆弱：跟載板的 CTE 不匹配造成翹曲、跨光罩拼接很複雜、一片 300 mm 晶圓只切得出幾片。RDL 或有機中介層（CoWoS-R 這類）比較便宜、比較有彈性，但線寬線距大約停在 2 µm，對 HBM PHY 區域密度不夠。所以業界的折衷是在 RDL 中介層裡嵌局部矽橋（CoWoS-L，或 Intel 在載板上的 EMIB）：只有晶粒交界處用細的矽，其他地方用便宜的粗線路，可以做到約 4 到 5 倍光罩甚至更大。代價是製程步驟更多、矽橋對位，以及超大封裝本體的熱與機械可靠度。"
+      ],
+      "key": [
+       "Put silicon density only where it is needed: bridges are the scalable compromise.",
+       "只在需要的地方用矽的密度：矽橋是可擴展的折衷。"
+      ],
+      "trap": [
+       "Claiming organic interposers can simply replace silicon without addressing line pitch at the HBM interface.",
+       "說有機中介層可以直接取代矽，卻沒處理 HBM 介面的線距問題。"
+      ]
+     },
+     {
+      "q": [
+       "As the architect, where is advanced packaging going over the next few generations?",
+       "如果你是架構師，接下來幾代先進封裝會往哪走？"
+      ],
+      "a": [
+       "Packages keep growing because compute and HBM count keep growing, so the wafer itself becomes the limit: a round 300 mm wafer wastes edge area on 80 to 100 mm square packages, which pushes panel-level packaging and glass core substrates for flatness and larger formats. At the same time, 3D stacking with hybrid bonding (SoIC style) moves some die-to-die traffic vertically, and HBM4 puts a logic base die under the stack. Co-packaged optics will also land on the same substrate. As an architect I would partition around known-good chiplets with a standard die-to-die interface such as UCIe, budget packaging capacity and assembly yield as first-class constraints, and co-design power delivery and cooling for a 2 to 3 kW package.",
+       "因為運算晶粒和 HBM 數量一直增加，封裝會越做越大，晶圓本身就變成限制：圓的 300 mm 晶圓做 80 到 100 mm 見方的封裝，邊緣浪費很多，所以會推向面板級封裝（panel-level）和玻璃基板，追求平整度和更大尺寸。同時，用 hybrid bonding 的 3D 堆疊（SoIC 這類）會把部分晶粒間的流量改成垂直走，HBM4 也在 stack 底下放邏輯 base die。共封裝光學（CPO）也會上到同一塊載板。如果我是架構師，會以 known-good chiplet 為單位切分，用 UCIe 這類標準 die-to-die 介面，把封裝產能和組裝良率當成一級限制條件，並為 2 到 3 kW 的封裝一起設計供電和散熱。"
+      ],
+      "key": [
+       "Packaging is now a system architecture decision: chiplet partitioning, capacity, yield, power and cooling together.",
+       "封裝已經是系統架構決策：chiplet 切分、產能、良率、供電和散熱要一起考慮。"
+      ],
+      "trap": [
+       "Saying Moore's law will solve it with a smaller node ignores that the reticle limit does not shrink with the node.",
+       "說「製程微縮就好了」，忽略了光罩上限不會隨製程縮小。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "hybrid-bond",
+    "px": "gpu",
+    "part": "bumps",
+    "title": [
+     "What is the difference between microbumps and hybrid bonding, and why does the industry want hybrid bonding?",
+     "microbump 和 hybrid bonding 差在哪？為什麼業界想改用 hybrid bonding？"
+    ],
+    "why": [
+     "It checks whether you understand interconnect density as a pitch-squared problem and how it drives HBM stack height, bandwidth and 3D integration.",
+     "看你懂不懂互連密度是 pitch 平方的問題，以及它怎麼影響 HBM 堆疊高度、頻寬和 3D 整合。"
+    ],
+    "wrap": [
+     "Microbumps are solder-capped pillars at about 25 to 55 µm pitch with underfill; hybrid bonding joins copper and dielectric directly at under 10 µm, and density scales as 1/pitch², so 36 to 9 µm is 16 times more. Solder stops scaling around 10 to 20 µm. For a 16-high HBM, 16 × 45 µm already uses the 720 µm budget, while bumpless stacking at 480 µm fits and cuts thermal resistance. The cost is particles, CMP flatness, sub-micron alignment and no rework, so I use it for cache-on-logic and tall HBM and keep 2.5D bridges for large tiles.",
+     "Microbump 是頂端有銲錫的銅柱，pitch 約 25 到 55 µm、要填 underfill；hybrid bonding 在 10 µm 以下直接接合銅和介電層，密度隨 1/pitch² 增加，36 縮到 9 µm 就是 16 倍。銲錫大約在 10 到 20 µm 就縮不下去。16 層 HBM 用 bump 是 16 × 45 µm，已經吃光 720 µm 的預算；無凸塊堆疊約 480 µm 塞得下，熱阻也更低。代價是微粒、CMP 平坦度、次微米對位和不能重工，所以我會用在快取疊邏輯和高層數 HBM，大型運算晶粒之間仍用 2.5D 矽橋。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "What is the difference between microbumps and hybrid bonding, and why does the industry want hybrid bonding?",
+       "microbump 和 hybrid bonding 差在哪？為什麼業界想改用 hybrid bonding？"
+      ],
+      "a": [
+       "Microbumps are tiny solder-capped copper pillars, typically about 25 to 55 µm pitch, joined by thermocompression or reflow with underfill between dies. Hybrid bonding has no solder at all: polished copper pads and the surrounding dielectric are bonded directly, first the oxide at room temperature, then copper-to-copper with an anneal, at pitches under 10 µm and down to a few µm. Density scales with one over pitch squared, so going from 36 µm to 9 µm is 16 times more connections per mm², with lower parasitics and energy per bit.",
+       "Microbump 是很小、頂端有銲錫的銅柱，pitch 一般約 25 到 55 µm，用熱壓或回焊接合，晶粒之間再填 underfill。Hybrid bonding 完全沒有銲錫：把拋光過的銅墊和周圍介電層直接接合，先在室溫接合氧化層，再退火讓銅對銅結合，pitch 可以在 10 µm 以下、甚至幾 µm。密度跟 pitch 平方成反比，從 36 µm 縮到 9 µm，每 mm² 的連線數就是 16 倍，寄生更小、每 bit 能耗也更低。"
+      ],
+      "key": [
+       "Hybrid bonding is bumpless direct Cu-dielectric bonding; density goes as 1/pitch².",
+       "Hybrid bonding 是無凸塊、銅和介電層直接接合；密度隨 1/pitch² 增加。"
+      ],
+      "trap": [
+       "Describing hybrid bonding as just smaller bumps misses that the solder and underfill are gone entirely.",
+       "把 hybrid bonding 講成「比較小的 bump」，沒抓到銲錫和 underfill 整個不見了。"
+      ]
+     },
+     {
+      "q": [
+       "Why not just keep shrinking microbumps? That is cheaper and the process is mature.",
+       "為什麼不繼續把 microbump 縮小就好？比較便宜，製程也成熟。"
+      ],
+      "a": [
+       "Solder stops scaling around 10 to 20 µm pitch. The solder volume becomes so small that intermetallic compounds consume most of it, bridging between neighbors rises, electromigration worsens at high current density, and underfill can no longer flow cleanly into gaps of a few microns. Coplanarity across a large die also has to be held to a fraction of the bump height. So microbumps will keep improving incrementally, but the order-of-magnitude jump needs a different mechanism.",
+       "銲錫大概在 10 到 20 µm pitch 就縮不下去了。銲錫量小到大部分被介金屬化合物吃掉，鄰近凸塊容易橋接，高電流密度下電遷移更嚴重，underfill 也很難順利流進幾微米的縫隙。大晶粒上的共平面度也要控制在凸塊高度的一小部分。所以 microbump 還會小幅進步，但要有數量級的跳躍，就得換一種機制。"
+      ],
+      "key": [
+       "Name the physical reasons solder stops scaling, not just cost.",
+       "要講出銲錫縮不下去的物理原因，不只是成本。"
+      ],
+      "trap": [
+       "Assuming any interconnect can shrink indefinitely like transistors did.",
+       "以為任何互連都能像電晶體一樣無限縮小。"
+      ]
+     },
+     {
+      "q": [
+       "Put numbers on HBM: how does bonding choice affect a 16-high stack?",
+       "用 HBM 算給我看：接合方式對 16 層堆疊有什麼影響？"
+      ],
+      "a": [
+       "The JEDEC package height for HBM3 and HBM3E is about 720 µm, relaxed to about 775 µm for HBM4. Illustratively, 16 core dies at 30 µm each plus a 15 µm bump-and-underfill gap per layer is 16 × 45 = 720 µm before the base die and mold, which does not fit. With hybrid bonding the gap is essentially zero, so 16 × 30 = 480 µm leaves room for the base die and lets dies stay a bit thicker for handling and heat spreading. The bond layers also matter thermally: removing 16 underfill layers, each a poor conductor, lowers the vertical thermal resistance from the hot base die to the top of the stack.",
+       "HBM3 和 HBM3E 的 JEDEC 封裝高度約 720 µm，HBM4 放寬到約 775 µm。舉例來說，16 層 core die 每層 30 µm，加上每層 15 µm 的 bump 和 underfill 間隙，就是 16 × 45 = 720 µm，還沒算 base die 和封膠就塞不下。用 hybrid bonding 間隙幾乎是零，16 × 30 = 480 µm，留得下 base die 的空間，晶粒也可以稍微厚一點，好處理也比較好散熱。接合層對散熱也很重要：拿掉 16 層導熱很差的 underfill，從高溫 base die 到堆疊頂端的垂直熱阻就降下來。"
+      ],
+      "key": [
+       "Do the height arithmetic against the JEDEC limit and connect bond layers to thermal resistance.",
+       "對照 JEDEC 高度上限算出堆疊高度，並把接合層連結到熱阻。"
+      ],
+      "trap": [
+       "Talking only about bandwidth and forgetting the stack-height and thermal budget that actually forces the change.",
+       "只講頻寬，忘了真正逼業界換技術的是堆疊高度和散熱預算。"
+      ]
+     },
+     {
+      "q": [
+       "What breaks? Why isn't every product hybrid bonded already?",
+       "那會出什麼問題？為什麼現在不是每個產品都用 hybrid bonding？"
+      ],
+      "a": [
+       "It is unforgiving. A single particle around 1 µm can leave an unbonded void many times its size, so it needs front-end-class cleanrooms and CMP with nanometer-level copper dishing control. Die-to-wafer placement must align to well under 1 µm, and throughput is far lower than mass reflow. There is no rework: a bad die bonded into a stack scraps the stack, and without bumps, probing for known-good dies is harder. Stacking logic on logic also concentrates heat, so the top die can become a thermal choke. Cost per bonded mm² is high, so it is used where density pays, such as cache-on-compute or tall HBM, not for coarse I/O.",
+       "它非常不容錯。一顆約 1 µm 的微粒就能造成好幾倍大的未接合空洞，所以需要前段等級的無塵室，以及能把銅凹陷控制在奈米等級的 CMP。Die-to-wafer 的對位要遠小於 1 µm，產能遠低於大量回焊。而且不能重工：堆疊裡接到一顆壞晶粒，整疊報廢；沒有 bump 也讓 known-good die 的探針測試更困難。邏輯疊邏輯還會把熱集中起來，上層晶粒可能變成散熱瓶頸。每 mm² 接合成本很高，所以只用在密度划算的地方，像快取疊在運算上或高層數 HBM，不會用在粗的 I/O。"
+      ],
+      "key": [
+       "Cleanliness, flatness, alignment, no rework and KGD testing are the real costs.",
+       "潔淨度、平坦度、對位、不能重工和 KGD 測試才是真正的成本。"
+      ],
+      "trap": [
+       "Saying it is just expensive without naming the specific yield mechanisms.",
+       "只說「很貴」，講不出具體是哪些良率機制。"
+      ]
+     },
+     {
+      "q": [
+       "As the architect, how would you use 3D stacking in the next AI accelerator?",
+       "如果你是架構師，下一代 AI 加速器你會怎麼用 3D 堆疊？"
+      ],
+      "a": [
+       "I would use hybrid bonding where bandwidth density and energy per bit dominate: SRAM or cache dies stacked on compute, and the HBM stack itself as it moves to 16 high and beyond, with a custom logic base die that can host some memory-side functions. I would keep 2.5D interposer or bridge links for die-to-die between large compute tiles, and keep the hottest logic nearest the cold plate rather than buried under other dies. The direction is from pitches near 9 µm toward a few µm, wafer-on-wafer for memory, and thermal design that treats every bond layer as part of the heat path.",
+       "我會把 hybrid bonding 用在頻寬密度和每 bit 能耗最關鍵的地方：SRAM 或快取疊在運算晶粒上，以及往 16 層以上走的 HBM 本身，搭配可以放部分記憶體端功能的客製邏輯 base die。大型運算晶粒之間的連線還是用 2.5D 中介層或矽橋，最熱的邏輯要放在最靠近 cold plate 的位置，不要被壓在其他晶粒下面。方向是 pitch 從約 9 µm 往幾 µm 走、記憶體用 wafer-on-wafer，並且把每一層接合都當成散熱路徑的一部分來設計。"
+      ],
+      "key": [
+       "Pick hybrid bonding by bandwidth density and thermals, and mix 2.5D and 3D deliberately.",
+       "依頻寬密度和散熱決定哪裡用 hybrid bonding，刻意混用 2.5D 和 3D。"
+      ],
+      "trap": [
+       "Proposing to stack everything in 3D without addressing where the heat goes.",
+       "提議全部都 3D 堆疊，卻沒處理熱要往哪裡走。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "tim",
+    "px": "gpu",
+    "part": "tim",
+    "title": [
+     "Why does the thermal interface material matter so much on a 1000 W GPU? Isn't it just a thin layer of paste?",
+     "1000 W 的 GPU 為什麼 TIM 這麼重要？不就是一層薄薄的散熱膏嗎？"
+    ],
+    "why": [
+     "It checks whether you think in a series thermal-resistance budget and know which layer dominates at kilowatt power and high heat flux.",
+     "看你會不會用串聯熱阻預算來思考，並知道在千瓦級功耗、高熱通量下是哪一層在主導。"
+    ],
+    "wrap": [
+     "At 1000 W every 0.01 K/W is 10°C, and junction to coolant gets only about 0.06 K/W total. Flow only reduces convection, with cubic pump cost, while TIM and lid conduction stay. A 50 µm grease at k ≈ 5 is about 0.015 K/W or 15°C; liquid metal or solder is a few degrees. Liquid metal brings shorts and corrosion, and warpage causes pump-out you can see as rising ΔT over months. For 2 kW parts I remove layers, go lidless or solder TIM1, budget ΔT per interface and track it in the fleet.",
+     "在 1000 W 下每 0.01 K/W 就是 10°C，而接面到冷卻液總共只有約 0.06 K/W。流量只能降對流熱阻，泵浦成本還是三次方，TIM 和 lid 的傳導熱阻不會變。50 µm、k ≈ 5 的散熱膏約 0.015 K/W，也就是 15°C；液態金屬或銲料只有幾度。液態金屬有短路和腐蝕問題，翹曲會造成 pump-out，幾個月內溫差慢慢變大就是徵兆。到 2 kW，我會減少層數、走 lidless 或銲料 TIM1，每個介面訂 ΔT 預算並在機群追蹤。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why does the thermal interface material matter so much on a 1000 W GPU? Isn't it just a thin layer of paste?",
+       "1000 W 的 GPU 為什麼 TIM 這麼重要？不就是一層薄薄的散熱膏嗎？"
+      ],
+      "a": [
+       "It is thin, but at 1000 W every 0.01 K/W in the stack costs 10°C, and the whole budget from junction to coolant is only a few hundredths of a kelvin per watt. Heat flux averages above 100 W/cm² with hotspots several times higher, and the TIM is the layer that fills microscopic gaps between rough, warped surfaces where air would otherwise be an insulator. A poor or degraded TIM can easily eat a third of the temperature budget, which forces throttling.",
+       "它很薄，但在 1000 W 下，堆疊裡每 0.01 K/W 就是 10°C，而從接面到冷卻液的總預算只有百分之幾 K/W。平均熱通量超過 100 W/cm²，熱點還高好幾倍；TIM 的工作就是填滿粗糙、翹曲表面之間的微小縫隙，不然那裡就是空氣、等於隔熱層。TIM 不好或老化，很容易吃掉三分之一的溫度預算，結果就是降頻。"
+      ],
+      "key": [
+       "Express it as K/W times watts: at 1 kW, hundredths of a K/W are tens of degrees.",
+       "用 K/W 乘以瓦數來講：在 1 kW 下，百分之一 K/W 就是十幾度。"
+      ],
+      "trap": [
+       "Saying a better paste gives a few degrees, as on a desktop CPU, without scaling to kilowatt power.",
+       "用桌機 CPU 的經驗說「好一點的膏差幾度而已」，沒放大到千瓦級來看。"
+      ]
+     },
+     {
+      "q": [
+       "Isn't the cold plate the real bottleneck? Just push more coolant flow.",
+       "真正的瓶頸不是 cold plate 嗎？流量開大一點就好了吧？"
+      ],
+      "a": [
+       "Flow helps only part of the stack. More flow lowers the convective resistance and the coolant temperature rise, but the conduction terms in series, die, TIM1, lid, TIM2 and cold plate base, do not change with flow. Cold plate convection is already around 0.02 K/W in a good design, and doubling flow might cut that by perhaps 20 to 30 percent while pump power rises roughly with the cube of flow. So past a point, reducing interface resistance is cheaper than pumping harder.",
+       "流量只能改善其中一部分。流量加大會降低對流熱阻和冷卻液溫升，但串聯的傳導項，也就是晶片、TIM1、lid、TIM2 和 cold plate 底座，不會因為流量改變。好的 cold plate 對流熱阻大約已經在 0.02 K/W，流量加倍大概只降 20% 到 30%，但泵浦功率大約跟流量的三次方成正比。所以到某個程度後，降低介面熱阻比拚命加流量便宜。"
+      ],
+      "key": [
+       "Separate convective from conductive resistances; flow only attacks the former, with cubic pump cost.",
+       "把對流和傳導熱阻分開；流量只改善前者，而且泵浦成本是三次方。"
+      ],
+      "trap": [
+       "Treating thermal performance as a single knob called flow rate.",
+       "把散熱效能當成只有「流量」一個旋鈕。"
+      ]
+     },
+     {
+      "q": [
+       "Give me the thermal budget with numbers.",
+       "給我一份有數字的熱預算。"
+      ],
+      "a": [
+       "Illustratively, with Tj max near 95°C and coolant inlet near 35°C you have about 60°C for 1000 W, so total junction-to-coolant resistance must be about 0.06 K/W. For a TIM over about 10 cm², R = t/(kA): a grease at k ≈ 5 W/mK and 50 µm bond line gives 50e-6 / (5 × 1e-3) = 0.01 K/W, plus contact resistance, so roughly 0.015 K/W or about 15°C. Liquid metal at k ≈ 20 to 40 W/mK and similar thickness is about 0.002 to 0.004 K/W, roughly 3°C. A solder or indium TIM1 is also a few °C. Saving about 10°C is either a lower leakage power, a higher clock, or a warmer coolant that improves facility efficiency.",
+       "舉例：Tj 上限約 95°C、冷卻液入口約 35°C，1000 W 大約有 60°C 可用，所以接面到冷卻液的總熱阻要約 0.06 K/W。TIM 面積約 10 cm²，R = t/(kA)：k ≈ 5 W/mK 的散熱膏、50 µm 厚，就是 50e-6 / (5 × 1e-3) = 0.01 K/W，加上接觸熱阻約 0.015 K/W，也就是約 15°C。液態金屬 k ≈ 20 到 40 W/mK、厚度相近，約 0.002 到 0.004 K/W，大概 3°C。用銲料或銦做 TIM1 也只有幾度。省下約 10°C，可以換成更低的漏電功耗、更高的時脈，或用更溫的冷卻液提升機房效率。"
+      ],
+      "key": [
+       "Show R = t/(kA), compare materials, and turn the saved degrees into a system benefit.",
+       "寫出 R = t/(kA)、比較材料，再把省下的溫度換成系統效益。"
+      ],
+      "trap": [
+       "Quoting a conductivity number from a datasheet without thickness, area or contact resistance.",
+       "只引規格書上的導熱係數，沒算厚度、面積和接觸熱阻。"
+      ]
+     },
+     {
+      "q": [
+       "Then why not use liquid metal everywhere? What are the failure modes?",
+       "那為什麼不全部用液態金屬？會有哪些失效模式？"
+      ],
+      "a": [
+       "Liquid metal is electrically conductive, so any migration onto nearby capacitors or pads is a short, and gallium attacks aluminum, so surfaces must be nickel-plated and the material contained with seals or dams. Over thermal cycling, large packages warp by tens of µm, which pumps grease or liquid metal out from the center, exactly where the hotspot is; you see this as junction-to-coolant delta creeping up over months. Other failures are voids and dry-out, uneven mounting pressure across a large lid, and tolerance stack between die, lid and cold plate. So TIM choice is a reliability decision as much as a thermal one, and it must be validated with power and temperature cycling.",
+       "液態金屬會導電，只要流到旁邊的電容或焊墊就短路；鎵會腐蝕鋁，所以表面要鍍鎳，還要用密封或擋牆把它圍住。經過溫度循環，大封裝會翹曲幾十 µm，把散熱膏或液態金屬從中央擠出去（pump-out），偏偏中央就是熱點；表現出來就是接面對冷卻液的溫差在幾個月內慢慢變大。其他失效還有空洞和乾涸、大面積 lid 上的鎖附壓力不均，以及晶片、lid、cold plate 之間的公差累積。所以選 TIM 既是散熱決策也是可靠度決策，必須用功率循環和溫度循環驗證。"
+      ],
+      "key": [
+       "Name pump-out from warpage, conductivity/corrosion of liquid metal, and the telemetry signature.",
+       "講出翹曲造成的 pump-out、液態金屬的導電與腐蝕問題，以及從遙測看得到的徵兆。"
+      ],
+      "trap": [
+       "Choosing the highest-conductivity material without considering reliability, shorts or rework.",
+       "只挑導熱係數最高的材料，沒考慮可靠度、短路或重工。"
+      ]
+     },
+     {
+      "q": [
+       "As the architect for a 1.5 to 2 kW part, what would you change in the thermal stack?",
+       "如果你負責 1.5 到 2 kW 的產品，熱堆疊你會怎麼改？"
+      ],
+      "a": [
+       "I would remove layers: go lidless or use a solder TIM1 so the cold plate sits as close to silicon as possible, and use a robust, contained TIM2 with a pre-applied pad or phase-change material for serviceability. Next is better cold plates, microchannel or jet impingement aimed at known hotspots, and eventually two-phase cooling or channels etched into the lid or silicon. I would set an explicit ΔT budget per interface, design mounting for uniform pressure despite warpage, and monitor per-GPU junction-to-coolant delta in the fleet to catch TIM degradation before it causes throttling.",
+       "我會先減少層數：走 lidless 或用銲料 TIM1，讓 cold plate 盡量貼近矽；TIM2 用可靠、有圍封的材料，或預貼的導熱墊、相變材料，方便維修。接著是更好的 cold plate，例如對準已知熱點的微流道或噴射衝擊，再往兩相冷卻、在 lid 或矽裡直接蝕刻流道發展。我會為每個介面訂明確的 ΔT 預算、設計能在翹曲下維持均勻壓力的鎖附方式，並在機群裡監控每顆 GPU 的接面對冷卻液溫差，在 TIM 劣化造成降頻之前就抓出來。"
+      ],
+      "key": [
+       "Fewer layers, per-interface budgets and fleet telemetry for degradation.",
+       "減少層數、每個介面都有預算，並用機群遙測追蹤劣化。"
+      ],
+      "trap": [
+       "Answering only bigger cold plates or more flow, which does not touch the interface resistance.",
+       "只回答「更大的 cold plate、更大流量」，完全沒碰到介面熱阻。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "ibc",
+    "px": "tray",
+    "part": "ibc",
+    "title": [
+     "Why does a server tray convert 54 V to 12 V with an intermediate bus converter before the GPU regulators?",
+     "為什麼伺服器 tray 要先用 IBC 把 54 V 轉成 12 V，再給 GPU 的穩壓器？"
+    ],
+    "why": [
+     "It checks whether you understand distribution current versus conversion ratio, and the efficiency trade-off between fixed-ratio and regulated converters.",
+     "看你懂不懂配電電流和轉換比之間的取捨，以及固定比例和穩壓型轉換器的效率權衡。"
+    ],
+    "wrap": [
+     "The rack runs 54 V so a 6 kW tray draws about 111 A instead of 500 A, cutting I²R from about 125 W to 6 W through 0.5 mΩ. A 60:1 single buck is inefficient, so a fixed-ratio IBC at about 98 percent steps to 12 V and the POL regulates; fixed ratio beats a regulated IBC by about 1.8 points, roughly 110 W per tray and 2 kW per rack. The price is no inherent current limit and pass-through transients, so hot-swap and POL input range must be co-designed. The trend is 48 V to 6 V or vertical delivery, and 800 V DC as racks approach a megawatt.",
+     "機櫃用 54 V，6 kW 的 tray 電流約 111 A 而不是 500 A，經過 0.5 mΩ 的 I²R 從約 125 W 降到 6 W。單級 buck 降 60:1 效率差，所以先用約 98% 的固定比例 IBC 降到 12 V，再由 POL 穩壓；固定比例比穩壓型 IBC 高約 1.8 個百分點，每個 tray 約 110 W、每櫃約 2 kW。代價是本身沒有限流、暫態會直通，所以 hot-swap 和 POL 輸入範圍要一起設計。趨勢是 48 V 轉 6 V 或垂直供電，機櫃接近百萬瓦時改用 800 V DC。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why does a server tray convert 54 V to 12 V with an intermediate bus converter before the GPU regulators?",
+       "為什麼伺服器 tray 要先用 IBC 把 54 V 轉成 12 V，再給 GPU 的穩壓器？"
+      ],
+      "a": [
+       "The rack busbar runs at about 48 to 54 V to keep current low, but the GPU core needs about 0.8 V, and a 60:1 step in one buck converter is inefficient. The IBC does a cheap, very efficient first step to about 12 V near the loads, and then multiphase POL regulators around each GPU do the precise, fast regulation. It splits the problem into a high-efficiency ratio stage and a fast regulation stage.",
+       "機櫃 busbar 用約 48 到 54 V 是為了壓低電流，但 GPU 核心只要約 0.8 V，用一顆 buck 一次降 60:1 效率很差。IBC 在負載附近先做一級便宜又高效率的降壓到約 12 V，再由每顆 GPU 旁邊的多相 POL 穩壓器做精準、快速的調壓。等於把問題拆成高效率的轉換比級和快速的穩壓級。"
+      ],
+      "key": [
+       "Split ratio and regulation: high voltage for distribution, IBC for ratio, POL for regulation.",
+       "把轉換比和穩壓分開：高壓負責配電，IBC 負責轉換比，POL 負責穩壓。"
+      ],
+      "trap": [
+       "Saying 12 V is just the legacy standard, without explaining the duty-cycle and efficiency reason.",
+       "只說「12 V 是傳統標準」，沒解釋 duty cycle 和效率的理由。"
+      ]
+     },
+     {
+      "q": [
+       "Why not regulate in the IBC too? Isn't a regulated 12 V output better than a fixed ratio?",
+       "IBC 為什麼不一起穩壓？穩壓過的 12 V 不是比固定比例更好嗎？"
+      ],
+      "a": [
+       "Not necessarily. A fixed-ratio converter, for example 4:1 or similar, runs as a resonant or switched-capacitor stage at near-zero switching loss and reaches about 97.5 to 98.5 percent with very high power density. A regulated IBC must vary its duty cycle, which costs about 1 to 3 points of efficiency and more board area. Because the downstream POL regulators accept a range such as 10 to 14 V and regulate tightly anyway, regulating twice is mostly wasted effort. The catch is that the intermediate bus now tracks the 54 V bus, so input transients pass straight through.",
+       "不一定。固定比例轉換器，例如 4:1 之類，用諧振或交換電容方式工作，開關損耗接近零，效率約 97.5% 到 98.5%，功率密度也很高。穩壓型 IBC 必須調變 duty cycle，大約多損失 1 到 3 個百分點效率，也佔更多板面積。既然下游 POL 本來就接受例如 10 到 14 V 的範圍並精準穩壓，穩兩次大多是浪費。代價是中間匯流排會跟著 54 V 變化，輸入端的暫態會直接傳過去。"
+      ],
+      "key": [
+       "Fixed ratio wins efficiency and density because the POL already regulates; the cost is pass-through of input variation.",
+       "固定比例在效率和密度上勝出，因為 POL 本來就會穩壓；代價是輸入變動會傳到下游。"
+      ],
+      "trap": [
+       "Assuming regulated is always better without counting the efficiency cost of regulating twice.",
+       "以為穩壓一定比較好，沒算穩兩次的效率成本。"
+      ]
+     },
+     {
+      "q": [
+       "Put numbers on it for a 6 kW tray.",
+       "以一個 6 kW 的 tray 算給我看。"
+      ],
+      "a": [
+       "At 54 V the tray draws 6000 / 54 ≈ 111 A; at 12 V it would be 500 A. Through 0.5 mΩ of connectors and copper that is 111² × 0.0005 ≈ 6 W versus 500² × 0.0005 = 125 W, which is why 12 V is kept only for the last few centimeters. Efficiency: fixed ratio 98 percent times POL 91 percent ≈ 89.2 percent, versus regulated 96 percent times 91 percent ≈ 87.4 percent, a 1.8 point difference, about 110 W per tray. With about 18 compute trays per rack that is around 2 kW per rack, before counting the cooling to remove it.",
+       "54 V 時 tray 電流約 6000 / 54 ≈ 111 A；12 V 就是 500 A。經過 0.5 mΩ 的連接器和銅，損耗是 111² × 0.0005 ≈ 6 W 對 500² × 0.0005 = 125 W，所以 12 V 只用在最後幾公分。效率方面：固定比例 98% 乘 POL 91% ≈ 89.2%，穩壓型 96% 乘 91% ≈ 87.4%，差 1.8 個百分點，每個 tray 約 110 W。一櫃約 18 個運算 tray，就是約 2 kW，還沒算帶走這些熱的散熱成本。"
+      ],
+      "key": [
+       "Compute current and I²R at both voltages, multiply stage efficiencies and scale to the rack.",
+       "兩個電壓下的電流和 I²R 都要算，效率逐級相乘，再放大到整櫃。"
+      ],
+      "trap": [
+       "Giving a single efficiency figure without the distribution-loss comparison or rack scaling.",
+       "只給一個效率數字，沒比較配電損耗，也沒放大到機櫃。"
+      ]
+     },
+     {
+      "q": [
+       "What are the limits and failure modes of the fixed-ratio approach?",
+       "固定比例做法的極限和失效模式是什麼？"
+      ],
+      "a": [
+       "A fixed-ratio stage has no inherent current limiting, so inrush and hot-plug must be handled by a hot-swap controller or eFuse in front, and a short downstream is seen directly by the bus. Bus events, such as a PSU shelf failover sag or a load-step overshoot, appear at the intermediate rail scaled by the ratio, so the POL input range and the IBC ratio must be co-designed. Light-load efficiency of resonant stages can drop, and at full load the IBC is a dense heat source that needs airflow or a cold plate. Also, 54 V stays under the roughly 60 V SELV limit, which constrains how far the bus voltage can be raised for lower current.",
+       "固定比例級本身沒有限流能力，所以湧浪電流和熱插拔必須由前面的 hot-swap 控制器或 eFuse 處理，下游短路會直接反映到匯流排上。匯流排事件，例如 PSU shelf 切換時的電壓下陷或負載跳變的過衝，都會按比例出現在中間電壓上，所以 POL 的輸入範圍和 IBC 的轉換比必須一起設計。諧振級的輕載效率可能下降，滿載時 IBC 又是很集中的熱源，需要風流或 cold plate。另外，54 V 要維持在約 60 V 的 SELV 限制以下，這也限制了匯流排電壓能拉多高來降電流。"
+      ],
+      "key": [
+       "Protection, pass-through transients, thermal density and the SELV ceiling.",
+       "保護、暫態直通、熱密度以及 SELV 上限。"
+      ],
+      "trap": [
+       "Not mentioning protection or the SELV limit, as if the bus voltage could be raised freely.",
+       "沒提保護電路或 SELV 限制，好像匯流排電壓可以隨便拉高。"
+      ]
+     },
+     {
+      "q": [
+       "Where is rack power delivery heading, and what would you choose?",
+       "機櫃供電接下來往哪走？你會怎麼選？"
+      ],
+      "a": [
+       "Two trends. Inside the tray, some designs move to 48 V to about 6 V, an 8:1 ratio, because a POL buck from 6 V has lower switching loss than from 12 V, and others go 48 V directly to the package with transformer-based current multipliers placed under the GPU for vertical delivery. At the facility and rack level, as racks pass 100 to 200 kW and head toward 1 MW, the industry is moving to about 800 V DC distribution with solid-state conversion, because 54 V busbars at that power would need thousands of amps. I would pick fixed-ratio IBCs for efficiency where the POL can absorb variation, plan for 6 V or vertical delivery on the hottest parts, and design the tray so the front-end voltage can change without redesigning the GPU board.",
+       "有兩個趨勢。在 tray 裡，有些設計改成 48 V 轉約 6 V（8:1），因為 POL 從 6 V 降壓的開關損耗比從 12 V 低；有些則是 48 V 直接送到封裝，用變壓器式電流倍增模組放在 GPU 正下方做垂直供電。在機房和機櫃層級，機櫃從 100 到 200 kW 往 1 MW 走，業界正轉向約 800 V DC 配電加固態轉換，因為那種功率下用 54 V busbar 需要好幾千安培。我會在 POL 能吸收電壓變動的地方用固定比例 IBC 拿效率，最熱的元件規劃 6 V 或垂直供電，並讓 tray 設計在前端電壓改變時不用重新設計 GPU 板。"
+      ],
+      "key": [
+       "Fewer, higher-ratio stages closer to the load, and higher facility voltage as racks approach a megawatt.",
+       "更少、更高比例的轉換級更靠近負載，機櫃走向百萬瓦時機房電壓也跟著拉高。"
+      ],
+      "trap": [
+       "Assuming 54 V and 12 V are permanent standards rather than a point on a moving curve.",
+       "以為 54 V 和 12 V 是永久標準，而不是一直在移動的曲線上的一個點。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "rdma",
+    "px": "tray",
+    "part": "nic",
+    "title": [
+     "Why does large-scale AI training use RDMA, and how do you choose between InfiniBand and RoCE?",
+     "為什麼大規模 AI 訓練要用 RDMA？InfiniBand 和 RoCE 要怎麼選？"
+    ],
+    "why": [
+     "It checks whether you understand why synchronized collectives make tail latency and loss so costly, and the real operational pain of lossless Ethernet.",
+     "看你懂不懂同步式 collective 為什麼讓尾端延遲和掉封包代價這麼高，以及無損乙太網路實際維運上的痛點。"
+    ],
+    "wrap": [
+     "Training is synchronous, so the slowest flow sets the step time; RDMA with GPUDirect removes the CPU and copies and keeps latency at microseconds. TCP can reach the bandwidth, but CPU cost and tail jitter hurt. With go-back-N, one drop can stall thousands of GPUs, so RoCE runs lossless with PFC, needing roughly 60 to 100 KB headroom per port at 400G, and brings HOL blocking, storms and deadlock risk. InfiniBand works well out of the box; Ethernet wins on ecosystem. The direction is spraying, selective retransmit and less PFC, as in Ultra Ethernet, plus strong telemetry.",
+     "訓練是同步的，最慢的流量決定每一步的時間；RDMA 加 GPUDirect 把 CPU 和複製拿掉，延遲維持在微秒等級。TCP 頻寬追得上，但 CPU 成本和尾端抖動很傷。用 go-back-N 時，掉一個封包就能卡住幾千顆 GPU，所以 RoCE 要用 PFC 做無損，400G 每個 port 約需 60 到 100 KB headroom，還會帶來 HOL blocking、pause storm 和死結風險。InfiniBand 比較開箱即用，乙太網路贏在生態系。方向是 packet spraying、選擇性重傳、降低對 PFC 的依賴，就像 Ultra Ethernet，再加上完整的遙測。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why does large-scale AI training use RDMA, and how do you choose between InfiniBand and RoCE?",
+       "為什麼大規模 AI 訓練要用 RDMA？InfiniBand 和 RoCE 要怎麼選？"
+      ],
+      "a": [
+       "Training alternates compute with collectives such as all-reduce, and every GPU waits for the slowest one, so the network must deliver high bandwidth with low and predictable latency. RDMA lets the NIC read and write remote memory directly, including GPU memory via GPUDirect RDMA, bypassing the kernel and extra copies, so a 400 or 800 Gb/s link is driven by hardware with a few microseconds of latency and almost no CPU. InfiniBand provides this natively; RoCEv2 carries the same verbs over routable Ethernet.",
+       "訓練是運算和 all-reduce 這類 collective 交替進行，每顆 GPU 都要等最慢的那顆，所以網路必須高頻寬、低延遲又可預測。RDMA 讓網卡直接讀寫遠端記憶體，透過 GPUDirect RDMA 甚至可以直接存取 GPU 記憶體，繞過 kernel 和多餘的複製，400 或 800 Gb/s 的連線由硬體驅動，延遲只有幾微秒，幾乎不吃 CPU。InfiniBand 原生就支援；RoCEv2 則是在可路由的乙太網路上跑同一套 verbs。"
+      ],
+      "key": [
+       "Synchronous collectives make the slowest flow set the pace; RDMA removes CPU and copies from the data path.",
+       "同步 collective 由最慢的流量決定速度；RDMA 把 CPU 和複製從資料路徑拿掉。"
+      ],
+      "trap": [
+       "Saying RDMA is just faster without explaining kernel bypass, zero copy and why tail latency matters.",
+       "只說 RDMA「比較快」，沒解釋 kernel bypass、zero copy，以及尾端延遲為什麼重要。"
+      ]
+     },
+     {
+      "q": [
+       "Isn't TCP over a 400G NIC enough? CPUs are fast now.",
+       "400G 網卡跑 TCP 不夠嗎？現在 CPU 很快了。"
+      ],
+      "a": [
+       "For bandwidth alone, TCP with offloads can approach line rate, but at a cost: 400 Gb/s of TCP typically needs many CPU cores for protocol processing and copies, and the data still bounces through host memory instead of going straight to GPU memory. More importantly, kernel scheduling and software stacks add jitter in the tens of microseconds, and in a synchronized collective across thousands of GPUs, the 99.9th percentile becomes the step time. So the problem is not average throughput but CPU cost, memory copies and tail latency.",
+       "單看頻寬，TCP 加上各種 offload 可以接近線速，但代價是：400 Gb/s 的 TCP 通常要好幾個 CPU 核心處理協定和複製，資料也還要繞經主記憶體，不能直接進 GPU 記憶體。更重要的是，kernel 排程和軟體堆疊會帶來幾十微秒的抖動；在幾千顆 GPU 同步做 collective 時，第 99.9 百分位就決定了每一步的時間。所以問題不是平均吞吐量，而是 CPU 成本、記憶體複製和尾端延遲。"
+      ],
+      "key": [
+       "Correct the premise: average bandwidth is achievable; CPU cost, copies and tail latency are the issue.",
+       "修正前提：平均頻寬做得到，問題是 CPU 成本、複製和尾端延遲。"
+      ],
+      "trap": [
+       "Arguing only about peak bandwidth, which TCP can roughly match.",
+       "只拿峰值頻寬來比，而這點 TCP 其實勉強追得上。"
+      ]
+     },
+     {
+      "q": [
+       "Estimate how much one lossy event hurts, and how much buffer lossless needs.",
+       "估一下一次掉封包有多傷，還有無損網路需要多少 buffer？"
+      ],
+      "a": [
+       "Illustratively, an all-reduce moving about 2 × 10 GB per GPU over a 400 Gb/s (50 GB/s) link takes about 0.4 s. Classic RoCE NICs use go-back-N, so one drop can trigger a retransmit timeout in the millisecond range or resend a large window; since every GPU waits, one loss on one link stalls thousands of GPUs, and a 0.1 percent loss rate can cut effective throughput sharply. That is why RoCE is run lossless with PFC. PFC headroom per port per lossless class must cover in-flight data after a pause: at 400 Gb/s with about 100 m of fiber (about 0.5 µs each way) plus response time, that is roughly 2 × 0.5 µs × 50 GB/s ≈ 50 KB plus a few MTUs, about 60 to 100 KB per port, which adds up in a switch with 64 ports.",
+       "舉例：一次 all-reduce 每顆 GPU 約傳 2 × 10 GB，用 400 Gb/s（50 GB/s）連線約 0.4 秒。傳統 RoCE 網卡用 go-back-N，掉一個封包可能觸發毫秒等級的重傳逾時，或重送一大段視窗；因為大家都在等，一條連線掉一個封包就讓幾千顆 GPU 一起卡住，0.1% 的掉包率就可能讓有效吞吐量大幅下降。所以 RoCE 要用 PFC 做成無損。每個 port、每個無損類別的 PFC headroom 要能吸收送出 pause 之後還在路上的資料：400 Gb/s、約 100 m 光纖（單程約 0.5 µs）加上反應時間，大約 2 × 0.5 µs × 50 GB/s ≈ 50 KB 再加幾個 MTU，每個 port 約 60 到 100 KB，64 個 port 的交換器加起來就很可觀。"
+      ],
+      "key": [
+       "Link one drop to a collective-wide stall, and size PFC headroom from bandwidth-delay product.",
+       "把單一掉包連到整個 collective 卡住，並用頻寬延遲積估算 PFC headroom。"
+      ],
+      "trap": [
+       "Saying RoCE needs lossless because RDMA requires it, without explaining go-back-N recovery cost.",
+       "只說「RDMA 規定要無損」，沒解釋 go-back-N 的恢復成本。"
+      ]
+     },
+     {
+      "q": [
+       "What goes wrong with PFC in practice, and why do some still pick InfiniBand?",
+       "PFC 實際上會出什麼問題？為什麼有些人還是選 InfiniBand？"
+      ],
+      "a": [
+       "PFC pauses a whole priority class on a link, so one congested receiver causes head-of-line blocking and congestion spreading upstream, pause storms from a misbehaving NIC, and in some topologies circular buffer dependencies that deadlock. It must be paired with ECN-based congestion control such as DCQCN, whose parameters are hard to tune across workloads. Ethernet ECMP also hashes a few huge flows onto the same paths, causing hotspots. InfiniBand has credit-based link-level flow control, a central subnet manager and mature adaptive routing, so it tends to work well out of the box at large scale, at the cost of a separate fabric, tooling and fewer suppliers. RoCE wins on Ethernet ecosystem, cost and operational familiarity if you invest in tuning.",
+       "PFC 是把整條連線上某個優先權類別整個暫停，所以一個壅塞的接收端會造成 head-of-line blocking、壅塞往上游擴散；壞掉的網卡可能引發 pause storm；某些拓樸下還會形成循環的 buffer 相依而死結。它必須搭配 DCQCN 這類以 ECN 為基礎的壅塞控制，而參數很難在不同工作負載下調好。乙太網路的 ECMP 也會把少數超大流量 hash 到同一條路徑，造成熱點。InfiniBand 有 credit-based 的鏈路層流量控制、集中式 subnet manager 和成熟的 adaptive routing，大規模下通常比較開箱即用，代價是獨立的網路、工具鏈和較少的供應商。RoCE 則贏在乙太網路生態系、成本和維運熟悉度，前提是你願意投入調校。"
+      ],
+      "key": [
+       "Name HOL blocking, congestion spreading, deadlock and ECMP collisions, then frame the choice as ecosystem versus out-of-box behavior.",
+       "講出 HOL blocking、壅塞擴散、死結和 ECMP 碰撞，再把選擇定位成生態系與開箱即用之間的取捨。"
+      ],
+      "trap": [
+       "Declaring one technology simply better without discussing operations, scale or supplier risk.",
+       "直接宣稱某一種一定比較好，沒討論維運、規模和供應商風險。"
+      ]
+     },
+     {
+      "q": [
+       "As the network architect for a 100k-GPU cluster, what would you build?",
+       "如果你是 10 萬顆 GPU 叢集的網路架構師，你會怎麼做？"
+      ],
+      "a": [
+       "I would separate scale-up and scale-out: NVLink-class fabrics inside the rack for tensor-parallel traffic, and a rail-optimized multi-tier fabric for data and pipeline parallel traffic. For scale-out, the direction is Ethernet that behaves like a purpose-built fabric: packet spraying across all paths, NICs that accept out-of-order delivery with selective retransmit, and congestion control that reduces reliance on PFC, which is what the Ultra Ethernet Consortium specifications and vendor AI Ethernet platforms target. I would choose InfiniBand if time to production mattered most, or tuned RoCE or UEC-style Ethernet for multi-vendor scale, and in either case invest heavily in telemetry to find the one slow link that stalls the job.",
+       "我會把 scale-up 和 scale-out 分開：機櫃內用 NVLink 這類互連承載 tensor parallel 流量，機櫃之間用 rail-optimized 的多層網路承載 data 和 pipeline parallel 流量。Scale-out 的方向是讓乙太網路表現得像專用網路：封包分散到所有路徑（packet spraying）、網卡接受亂序抵達並做選擇性重傳，以及降低對 PFC 依賴的壅塞控制，這正是 Ultra Ethernet Consortium 規格和各家 AI 乙太網路平台的目標。如果最在意上線時間，我會選 InfiniBand；要多供應商大規模，就選調校好的 RoCE 或 UEC 風格的乙太網路。不管哪種，都要大量投資遙測，找出那一條拖慢整個 job 的慢連線。"
+      ],
+      "key": [
+       "Separate scale-up from scale-out, and move toward spraying plus selective retransmit instead of PFC dependence.",
+       "分開 scale-up 和 scale-out，並往 packet spraying 加選擇性重傳發展，降低對 PFC 的依賴。"
+      ],
+      "trap": [
+       "Treating the network as one flat fabric and ignoring telemetry for stragglers.",
+       "把網路當成單一扁平結構，忽略用遙測找出拖慢的節點。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "dpu",
+    "px": "tray",
+    "part": "dpu",
+    "title": [
+     "Why put a DPU in an AI server instead of letting the host CPU handle networking and storage?",
+     "AI 伺服器為什麼要放 DPU，而不是讓主機 CPU 處理網路和儲存？"
+    ],
+    "why": [
+     "It checks whether you see the DPU as a trust and isolation boundary, not just an accelerator, and whether you can say when it is not worth the cost.",
+     "看你是否把 DPU 看成信任與隔離的邊界，而不只是加速器，以及能不能說出什麼時候不值得花這個錢。"
+    ],
+    "wrap": [
+     "A DPU runs virtual networking, storage, crypto and telemetry on its own cores and engines, and its key value is moving the provider's control plane outside the tenant's trust domain. SmartNICs do stateless offload; DPUs add stateful services and a separate OS. On a 128-core CPU host it can save 8 to 16 cores; on a GPU server that is a rounding error, so the case is isolation and keeping GPUs fed. The cost is another OS, firmware, boot dependency, slower cores and lock-in. I use it on the front end for multi-tenant or storage-heavy nodes, with lean RDMA NICs on the back end.",
+     "DPU 用自己的核心和硬體引擎跑虛擬網路、儲存、加密和遙測，關鍵價值是把供應商的控制平面搬到租戶信任域之外。SmartNIC 做的是無狀態 offload，DPU 多了有狀態服務和獨立作業系統。在 128 核心的 CPU 主機上可以省 8 到 16 個核心；在 GPU 伺服器上那只是零頭，理由變成隔離和讓 GPU 不斷糧。代價是多一套作業系統、韌體、開機相依、較慢的核心和廠商鎖定。我會在多租戶或儲存流量重的前端用 DPU，後端則用精簡的 RDMA 網卡。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why put a DPU in an AI server instead of letting the host CPU handle networking and storage?",
+       "AI 伺服器為什麼要放 DPU，而不是讓主機 CPU 處理網路和儲存？"
+      ],
+      "a": [
+       "A DPU is a NIC with programmable cores and hardware engines that runs the infrastructure stack: virtual switching and overlay networking, storage protocols such as NVMe over Fabrics, encryption, firewalling and telemetry. Offloading it frees host cores, delivers line rate deterministically, and, most importantly in a cloud, moves the provider's control plane onto a separate processor so the tenant can have the whole host, even bare metal, while the provider still enforces networking, storage and security policy.",
+       "DPU 是帶有可程式核心和硬體引擎的網卡，負責跑基礎架構堆疊：虛擬交換和 overlay 網路、NVMe over Fabrics 這類儲存協定、加密、防火牆和遙測。卸載出去之後，主機核心被釋放出來、能穩定跑到線速，而在雲端最重要的是：把供應商的控制平面搬到另一顆處理器上，租戶可以拿到整台主機，甚至是 bare metal，供應商仍然能執行網路、儲存和安全政策。"
+      ],
+      "key": [
+       "The main value is the isolation boundary for multi-tenant infrastructure, plus offload.",
+       "主要價值是多租戶基礎架構的隔離邊界，其次才是卸載。"
+      ],
+      "trap": [
+       "Describing a DPU only as a faster NIC that saves some CPU.",
+       "只把 DPU 講成「比較快、省一點 CPU 的網卡」。"
+      ]
+     },
+     {
+      "q": [
+       "Modern NICs already do checksum, TSO and RDMA offload. Isn't a SmartNIC enough?",
+       "現在的網卡本來就有 checksum、TSO 和 RDMA offload，SmartNIC 不就夠了？"
+      ],
+      "a": [
+       "Stateless offloads help the host's own stack, but they leave the control plane on the host. A DPU adds stateful, programmable processing such as connection tracking, overlay encapsulation, storage virtualization and inline crypto, plus its own OS, so the infrastructure software runs outside the tenant's trust domain and can be updated independently. If you do not need that separation or the stateful services, a SmartNIC or even a plain high-speed NIC is the right answer.",
+       "無狀態的 offload 只是幫主機自己的協定堆疊省力，控制平面還是在主機上。DPU 多了有狀態、可程式的處理，例如連線追蹤、overlay 封裝、儲存虛擬化和線上加密，還有自己的作業系統，讓基礎架構軟體跑在租戶的信任域之外，也能獨立更新。如果你不需要這種隔離或有狀態服務，SmartNIC 甚至一般高速網卡才是正確答案。"
+      ],
+      "key": [
+       "Distinguish stateless offload from stateful services plus a separate trust domain.",
+       "區分無狀態 offload，以及有狀態服務加獨立信任域。"
+      ],
+      "trap": [
+       "Not being able to say what a DPU does that a SmartNIC does not.",
+       "講不出 DPU 能做而 SmartNIC 做不到的事。"
+      ]
+     },
+     {
+      "q": [
+       "Do the math: when does it pay for itself?",
+       "算一下：什麼情況下它才回本？"
+      ],
+      "a": [
+       "Illustratively, on a general-purpose cloud host with 128 cores, virtual switching, storage and encryption at 200 Gb/s can consume roughly 8 to 16 cores, about 6 to 12 percent of sellable capacity; if a core rents for a few cents per hour, that is several hundred dollars a year per server, so a DPU costing a few hundred to low thousands of dollars and drawing about 50 to 100 W can pay back within a few years. On a GPU server costing a few hundred thousand dollars, the CPU cores freed are a rounding error; the payback there comes from isolation for multi-tenant GPU clouds and from feeding storage and checkpoint traffic at line rate so GPUs do not idle.",
+       "舉例來說，一台 128 核心的通用雲端主機，在 200 Gb/s 下跑虛擬交換、儲存和加密，大約要吃掉 8 到 16 個核心，約 6% 到 12% 的可銷售算力；如果一個核心每小時租幾美分，每台伺服器一年就是幾百美元，所以一張幾百到一兩千美元、功耗約 50 到 100 W 的 DPU，幾年內可以回本。但在一台幾十萬美元的 GPU 伺服器上，省下的 CPU 核心只是零頭；回本來源是多租戶 GPU 雲端的隔離，以及讓儲存和 checkpoint 流量跑到線速、不讓 GPU 閒置。"
+      ],
+      "key": [
+       "The business case differs: freed cores on CPU hosts, isolation and GPU utilization on GPU hosts.",
+       "商業理由不同：CPU 主機看省下的核心，GPU 主機看隔離和 GPU 使用率。"
+      ],
+      "trap": [
+       "Using the freed-core argument for a GPU server where it barely matters.",
+       "拿「省 CPU 核心」來說服 GPU 伺服器，那個量在 GPU 伺服器上幾乎無關緊要。"
+      ]
+     },
+     {
+      "q": [
+       "What does it cost you operationally, and when would you not use one?",
+       "維運上的代價是什麼？什麼情況你不會用？"
+      ],
+      "a": [
+       "It is another computer per server: its own OS, firmware and security patches, its own failure modes, and boot ordering, since the host may not boot or reach storage if the DPU is down. Its embedded cores are much slower than host cores, so complex control-plane logic can bottleneck, and the programming frameworks tend to be vendor specific, which raises lock-in. It also adds tens of watts and board space in an already crowded tray. I would skip it on a single-tenant, bare-metal training cluster whose backend fabric is plain RDMA NICs, and use it on the front-end network for multi-tenant or storage-heavy deployments.",
+       "它等於每台伺服器多一台電腦：自己的作業系統、韌體和安全更新、自己的失效模式，還有開機順序的相依，因為 DPU 掛了主機可能開不了機或連不到儲存。它的嵌入式核心比主機核心慢很多，複雜的控制平面邏輯可能變成瓶頸，而程式框架通常綁特定廠商，提高鎖定風險。它還要多幾十瓦和板面空間，而 tray 已經很擠了。在單一租戶、bare metal、後端網路用一般 RDMA 網卡的訓練叢集上，我會不用；在多租戶或儲存流量重的前端網路才會用。"
+      ],
+      "key": [
+       "Name the lifecycle, dependency and lock-in costs, and give a concrete case where you would skip it.",
+       "講出生命週期、相依性和鎖定成本，並給一個具體不用的情境。"
+      ],
+      "trap": [
+       "Recommending a DPU everywhere because it is the modern architecture.",
+       "因為「這是現代架構」就建議到處都放 DPU。"
+      ]
+     },
+     {
+      "q": [
+       "Where is this heading, and how would you design the AI node's NIC strategy?",
+       "這會往哪走？你會怎麼設計 AI 節點的網卡策略？"
+      ],
+      "a": [
+       "The common pattern is a split: a DPU or infrastructure processing unit on the front-end network for tenancy, storage and security, and lean, high-bandwidth NICs on the back-end compute fabric, one per GPU, tuned for RDMA and congestion control. Hyperscalers increasingly build their own infrastructure processors, and some functions such as encryption and telemetry are migrating into standard NIC ASICs. I would decide by tenancy model and trust boundary first, then by measured CPU and storage bottlenecks, and keep the infrastructure software portable across vendors where possible.",
+       "常見的做法是分工：前端網路用 DPU 或 IPU 處理租戶、儲存和安全，後端運算網路則每顆 GPU 配一張精簡、高頻寬、針對 RDMA 和壅塞控制調好的網卡。超大型雲端業者越來越多自己做基礎架構處理器，而加密、遙測這類功能也逐漸移進標準網卡 ASIC。我會先依租戶模型和信任邊界決定，再看實測的 CPU 和儲存瓶頸，並盡量讓基礎架構軟體能跨廠商移植。"
+      ],
+      "key": [
+       "Front-end DPU for tenancy and storage, lean back-end NICs for collectives, decided by trust boundary.",
+       "前端用 DPU 處理租戶和儲存，後端用精簡網卡跑 collective，依信任邊界來決定。"
+      ],
+      "trap": [
+       "Treating front-end and back-end networks as having the same requirements.",
+       "把前端和後端網路當成需求一樣。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "cxl",
+    "px": "tray",
+    "part": "mem",
+    "title": [
+     "What does CXL memory expansion give you, and can it help LLM serving?",
+     "CXL 記憶體擴充能帶來什麼？對 LLM 推論服務有幫助嗎？"
+    ],
+    "why": [
+     "It checks whether you know where CXL sits in the memory hierarchy in latency and bandwidth, and avoid the common myth that it extends GPU memory.",
+     "看你知不知道 CXL 在記憶體階層中的延遲和頻寬位置，並避開「它可以擴充 GPU 記憶體」這個常見迷思。"
+    ],
+    "wrap": [
+     "CXL attaches DRAM to the CPU as a slower NUMA node, about 170 to 250 ns versus 100 ns local, adding capacity more than bandwidth, about 64 GB/s per x16 link. It does not add GPU HBM. For a 70B GQA model, KV is about 320 KB per token, 10 GB per 32k context, so a hundred sessions need about 1 TB; reloading 10 GB takes about 0.2 s versus seconds of prefill recompute. Pooling creates shared fault domains and the software is still maturing. I would build tiers, HBM, CPU-attached memory, CXL for warm KV, NVMe for cold, managed by reuse and transfer cost.",
+     "CXL 把 DRAM 接到 CPU 上，變成較慢的 NUMA 節點，延遲約 170 到 250 ns、本地約 100 ns，增加的主要是容量而非頻寬，每條 x16 約 64 GB/s。它不會增加 GPU 的 HBM。以 70B GQA 模型來說，KV 每個 token 約 320 KB，32k 上下文約 10 GB，一百個對話就要約 1 TB；搬回 10 GB 約 0.2 秒，重算 prefill 則要好幾秒。池化會產生共享故障域，軟體也還在成熟。我會設計分層：HBM、CPU 端記憶體、CXL 放溫的 KV、NVMe 放冷資料，依重複使用率和搬運成本來管理。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "What does CXL memory expansion give you, and can it help LLM serving?",
+       "CXL 記憶體擴充能帶來什麼？對 LLM 推論服務有幫助嗎？"
+      ],
+      "a": [
+       "CXL lets a CPU attach extra DRAM over a PCIe-based link using load and store semantics, so it appears as a slower NUMA node without a CPU socket. It adds capacity and bandwidth beyond what the DIMM channels provide, and with switches it allows memory pooling across hosts to reduce stranded memory. For LLM serving it can help as a capacity tier, mainly for host-side KV cache and model staging, but it is a CPU-attached tier, not extra HBM for the GPU.",
+       "CXL 讓 CPU 透過以 PCIe 為基礎的連線、用 load/store 語意接上額外的 DRAM，看起來就像一個比較慢、沒有 CPU 的 NUMA 節點。它能在 DIMM 通道之外增加容量和頻寬，搭配交換器還能跨主機做記憶體池化，減少閒置浪費的記憶體。對 LLM 推論服務，它可以當容量層級，主要用在主機端的 KV cache 和模型暫存，但它是掛在 CPU 上的層級，不是 GPU 多出來的 HBM。"
+      ],
+      "key": [
+       "Place CXL as a CPU-attached capacity tier, roughly a far NUMA node.",
+       "把 CXL 定位成 CPU 端的容量層級，大約等於遠端 NUMA 節點。"
+      ],
+      "trap": [
+       "Claiming CXL adds GPU memory directly, which confuses it with HBM or NVLink-attached memory.",
+       "說 CXL 可以直接增加 GPU 記憶體，把它和 HBM 或 NVLink 接的記憶體搞混了。"
+      ]
+     },
+     {
+      "q": [
+       "Why not just add more DIMMs? And isn't CXL latency too slow to be useful?",
+       "為什麼不直接插更多 DIMM？CXL 延遲不是太慢、根本沒用嗎？"
+      ],
+      "a": [
+       "You often cannot add more DIMMs: channels per socket are fixed, two DIMMs per channel lowers speed, and the largest DIMMs carry a steep price per GB. Latency is slower but not useless: local DRAM is about 100 ns load-to-use, a direct-attached CXL device is roughly 170 to 250 ns, similar to or somewhat worse than a remote socket hop, and going through a CXL switch adds more. That is fine for capacity-bound data that is touched in bulk, but bad for pointer chasing, so it depends on the access pattern and on tiering software placing hot pages locally.",
+       "常常是插不了更多 DIMM：每個 socket 的通道數固定，一個通道插兩條會降速，最大容量的 DIMM 每 GB 價格又很陡。延遲確實比較慢，但不是沒用：本地 DRAM 的 load-to-use 約 100 ns，直接連接的 CXL 裝置大約 170 到 250 ns，跟跨 socket 差不多或差一點，經過 CXL 交換器還會更慢。對以容量為主、大塊存取的資料沒問題，但對指標追逐很糟，所以要看存取模式，以及分層軟體能不能把熱頁面放在本地。"
+      ],
+      "key": [
+       "Give latency numbers relative to local DRAM and tie usefulness to access pattern and tiering.",
+       "給出相對本地 DRAM 的延遲數字，並把是否有用連到存取模式和分層管理。"
+      ],
+      "trap": [
+       "Either dismissing CXL as too slow or treating it as equal to local DRAM.",
+       "不是說 CXL 太慢沒用，就是把它當成跟本地 DRAM 一樣。"
+      ]
+     },
+     {
+      "q": [
+       "Put numbers on KV cache for a 70B model. When does offloading to CXL beat recomputing?",
+       "用 70B 模型的 KV cache 算給我看。什麼時候卸載到 CXL 比重算划算？"
+      ],
+      "a": [
+       "For a 70B model with grouped-query attention, roughly 80 layers, 8 KV heads of dimension 128 in BF16: per token, 2 × 80 × 8 × 128 × 2 bytes ≈ 320 KB. A 32k-token context is about 10 GB, so caching a hundred long sessions needs about 1 TB, far beyond HBM. Reloading 10 GB to the GPU over a PCIe Gen5 x16 class path at roughly 50 GB/s effective takes about 0.2 s. Recomputing that prefill costs about 2 × 70e9 × 32k ≈ 4.5e15 FLOPs, about 4.5 s on one GPU at an illustrative 1 PFLOP/s effective, or around 0.6 s across 8 GPUs. So for long, reused prefixes, keeping KV in host or CXL memory is faster and frees GPU time.",
+       "以使用 GQA 的 70B 模型來看，約 80 層、8 個 KV head、每個 128 維、BF16：每個 token 是 2 × 80 × 8 × 128 × 2 bytes ≈ 320 KB。32k token 的上下文約 10 GB，要快取一百個長對話就約 1 TB，遠超過 HBM。透過 PCIe Gen5 x16 等級的通道、有效約 50 GB/s 把 10 GB 搬回 GPU，大約 0.2 秒。重算這段 prefill 約要 2 × 70e9 × 32k ≈ 4.5e15 FLOPs，以示意的有效 1 PFLOP/s 計算，單顆 GPU 約 4.5 秒，8 顆 GPU 約 0.6 秒。所以對長且會重複使用的前綴，把 KV 放在主機或 CXL 記憶體比重算快，也省下 GPU 時間。"
+      ],
+      "key": [
+       "Compute KV size per token, then compare transfer time against prefill FLOPs.",
+       "先算出每個 token 的 KV 大小，再比較搬運時間和 prefill 的運算量。"
+      ],
+      "trap": [
+       "Asserting CXL helps LLMs without computing KV size or comparing with recompute.",
+       "說 CXL 對 LLM 有幫助，卻沒算 KV 大小，也沒跟重算比較。"
+      ]
+     },
+     {
+      "q": [
+       "What are the limits and failure modes, especially for pooling?",
+       "有哪些限制和失效模式？尤其是池化的時候。"
+      ],
+      "a": [
+       "Bandwidth per device is modest, an x16 Gen5 link is about 64 GB/s per direction, roughly one or two DDR5 channels, so CXL adds capacity far more than bandwidth, and the GPU's path through the host PCIe link is often the real limit. Pooling makes one memory device a shared fault domain: if a pooled device or switch fails, several hosts lose memory at once, which needs careful handling in the OS and the orchestrator. Dynamic capacity, hot-add and removal, security isolation between hosts and coherent sharing in CXL 3.x are still maturing. Finally, the economics must beat simply buying bigger DIMMs or more servers, which is why reusing older, cheaper DRAM in CXL expanders is attractive.",
+       "每個裝置的頻寬不大，Gen5 x16 每個方向約 64 GB/s，大約等於一到兩個 DDR5 通道，所以 CXL 增加的主要是容量而不是頻寬；而且 GPU 經過主機 PCIe 的路徑通常才是真正的限制。池化讓一個記憶體裝置變成共享的故障域：池化裝置或交換器壞掉，好幾台主機同時失去記憶體，作業系統和排程器都要特別處理。動態容量、熱插拔、主機之間的安全隔離，以及 CXL 3.x 的一致性共享都還在成熟中。最後，經濟上必須贏過直接買更大的 DIMM 或更多伺服器，這也是為什麼在 CXL 擴充卡上重複利用較舊、較便宜的 DRAM 很有吸引力。"
+      ],
+      "key": [
+       "Capacity not bandwidth, shared fault domains, maturity and cost per GB.",
+       "增加的是容量而不是頻寬、共享故障域、成熟度，以及每 GB 成本。"
+      ],
+      "trap": [
+       "Ignoring blast radius when proposing pooled memory across many hosts.",
+       "提議跨多台主機池化記憶體，卻忽略故障影響範圍。"
+      ]
+     },
+     {
+      "q": [
+       "As the architect, how would you build the memory hierarchy for an LLM serving cluster?",
+       "如果你是架構師，LLM 推論叢集的記憶體階層你會怎麼設計？"
+      ],
+      "a": [
+       "I would treat it as tiers with a software manager: HBM for weights and active KV, a coherent CPU-attached tier for hot spill, either a high-bandwidth chip-to-chip link to LPDDR (as in Grace-class superchips, hundreds of GB/s) or local DDR, then CXL expansion for warm KV and prefix caches, and NVMe for cold sessions. The KV cache manager decides placement by reuse probability and transfer cost, which is the direction of serving frameworks with KV offload and prefix caching. I would deploy CXL where measured hit rates show that reload beats recompute and where DIMM slots are exhausted, and keep pooled CXL to small blast radii until the software matures.",
+       "我會把它當成由軟體管理的多個層級：HBM 放權重和正在用的 KV；一個與 CPU 一致性連接的層級放溢出的熱資料，可能是高頻寬晶片間連線接 LPDDR（像 Grace 這類超級晶片，每秒數百 GB），或本地 DDR；再來是 CXL 擴充放溫的 KV 和前綴快取；冷的對話放 NVMe。KV cache 管理器依重複使用機率和搬運成本決定放哪，這正是支援 KV 卸載和 prefix caching 的推論框架的方向。我會在實測命中率證明「搬回來比重算快」、而且 DIMM 槽位已經用完的地方部署 CXL，並在軟體成熟之前把 CXL 池化的故障範圍控制得很小。"
+      ],
+      "key": [
+       "Tiered KV cache with a placement policy driven by reuse and transfer cost, CXL as the warm tier.",
+       "以重複使用率和搬運成本決定放置的分層 KV cache，CXL 是中溫層。"
+      ],
+      "trap": [
+       "Proposing CXL as a universal fix without a software tiering story.",
+       "把 CXL 當萬靈丹，卻沒有軟體分層管理的說法。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "bmc",
+    "px": "tray",
+    "part": "bmc",
+    "title": [
+     "Why does every server have a separate BMC, and what does it actually do?",
+     "為什麼每台伺服器都要有一顆獨立的 BMC？它到底在做什麼？"
+    ],
+    "why": [
+     "It checks whether you understand out-of-band management as fleet infrastructure, and recognize the BMC as both a reliability tool and a major security risk.",
+     "看你懂不懂頻外管理是機群的基礎設施，並意識到 BMC 既是可靠度工具，也是重大的資安風險。"
+    ],
+    "wrap": [
+     "The BMC is an independent SoC with standby power and its own network, so it can power-cycle, give a console, read sensors, run fans and update firmware when the host is dead, and it sits outside the tenant's trust domain. At 100k servers × 200 sensors every 10 s you get 2 million samples per second and 10,000 slow HTTPS requests per second, so use eventing and streaming, not brute polling. The BMC is also a privileged, persistent attack surface, so isolate it, kill IPMI over LAN, add a hardware root of trust with DC-SCM, and add rack-level management for power and liquid cooling.",
+     "BMC 是有待機電源和獨立網路的 SoC，主機掛掉時仍能重開機、提供主控台、讀感測器、控制風扇和更新韌體，而且它在租戶信任域之外。10 萬台 × 200 個感測器、每 10 秒一次，就是每秒 200 萬筆樣本和每秒 1 萬個慢速 HTTPS 請求，所以要用事件和串流，不能硬輪詢。BMC 也是高權限、能持久化的攻擊面，所以要隔離、關掉 IPMI over LAN、用 DC-SCM 加硬體信任根，再加上管理電源和液冷的機櫃層級控制器。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why does every server have a separate BMC, and what does it actually do?",
+       "為什麼每台伺服器都要有一顆獨立的 BMC？它到底在做什麼？"
+      ],
+      "a": [
+       "The BMC is a small independent SoC on standby power with its own network path, so it works when the host is off, hung or has no OS. It powers the host on and off, provides a remote console, reads sensors, runs fan and thermal policy, logs hardware events, and updates BIOS and firmware. In a fleet of tens of thousands of servers, it is what lets you recover and diagnose a machine without sending a technician.",
+       "BMC 是一顆獨立的小 SoC，吃待機電源、有自己的網路路徑，所以主機關機、當機或沒有作業系統時它都能運作。它負責主機開關機、遠端主控台、讀感測器、執行風扇和散熱策略、記錄硬體事件，以及更新 BIOS 和韌體。在幾萬台伺服器的機群裡，就是靠它才能不派人到現場就把機器救回來或診斷問題。"
+      ],
+      "key": [
+       "Out-of-band means independent power, network and processor, so it works when the host does not.",
+       "頻外的意思是獨立的電源、網路和處理器，主機掛掉時它還能動。"
+      ],
+      "trap": [
+       "Describing it as just a remote power button.",
+       "只把它講成遠端電源按鈕。"
+      ]
+     },
+     {
+      "q": [
+       "Couldn't an agent in the host OS do the monitoring instead?",
+       "用主機作業系統裡的 agent 來做監控不行嗎？"
+      ],
+      "a": [
+       "In-band agents are useful and give richer OS-level data, but they fail exactly when you need them most: kernel panic, hung boot, firmware update gone wrong, or a machine powered off by a fault. They also run inside the tenant's trust domain on bare-metal hosts, so a provider cannot rely on them. The BMC also enforces thermal and power policy in real time even if the OS is busy, which matters when a GPU tray can go from idle to several kilowatts in milliseconds.",
+       "頻內 agent 很有用，也能提供更豐富的作業系統層資料，但它偏偏在你最需要的時候掛掉：kernel panic、開機卡住、韌體更新失敗，或因故障被斷電。在 bare metal 主機上，它還是跑在租戶的信任域裡，供應商不能依賴它。BMC 也能在作業系統忙碌時即時執行散熱和電源策略，當一個 GPU tray 在幾毫秒內從閒置衝到好幾千瓦時，這點很重要。"
+      ],
+      "key": [
+       "In-band and out-of-band are complementary; out-of-band covers the failure cases and the trust boundary.",
+       "頻內和頻外互補；頻外負責涵蓋故障情境和信任邊界。"
+      ],
+      "trap": [
+       "Saying one replaces the other.",
+       "說其中一個可以取代另一個。"
+      ]
+     },
+     {
+      "q": [
+       "Estimate the telemetry load if you poll a 100k-server fleet through the BMCs.",
+       "如果透過 BMC 輪詢 10 萬台伺服器的機群，估一下遙測負載。"
+      ],
+      "a": [
+       "Illustratively, 100,000 servers × 200 sensors every 10 s is 2 million samples per second into the collector. If each server needs one Redfish request per poll, that is 10,000 requests per second, and a BMC with a slow embedded ARM core often takes about 0.5 to 2 s to answer a large sensor collection over HTTPS, so you need on the order of 10,000 or more concurrent connections, and the BMC's own CPU becomes the bottleneck. That is why fleets use Redfish event subscriptions, aggregated telemetry reports or streaming, and rack-level collectors, and poll only slowly varying data.",
+       "舉例：10 萬台伺服器 × 200 個感測器、每 10 秒一次，收集端每秒就是 200 萬筆樣本。如果每台每次輪詢要一個 Redfish 請求，就是每秒 1 萬個請求；而 BMC 的嵌入式 ARM 核心很慢，透過 HTTPS 回一大包感測器資料常常要約 0.5 到 2 秒，所以同時要開約 1 萬條以上的連線，BMC 自己的 CPU 也會變成瓶頸。這就是為什麼機群會用 Redfish 事件訂閱、彙整的遙測報表或串流，以及機櫃層級的收集器，只對變化慢的資料做輪詢。"
+      ],
+      "key": [
+       "Do the samples-per-second and concurrency arithmetic and recognize the BMC CPU as the bottleneck.",
+       "算出每秒樣本數和同時連線數，並看出 BMC 的 CPU 是瓶頸。"
+      ],
+      "trap": [
+       "Assuming you can poll every sensor every second because Redfish is just HTTP.",
+       "以為 Redfish 只是 HTTP，所以每秒輪詢每個感測器沒問題。"
+      ]
+     },
+     {
+      "q": [
+       "Why do security teams worry about BMCs? What are the failure modes?",
+       "資安團隊為什麼擔心 BMC？有哪些失效模式？"
+      ],
+      "a": [
+       "The BMC has near-total control of the host: power, console, firmware flashing, virtual media and often a path to host memory, so compromising it means compromising the server below the OS, persistently. Legacy IPMI over LAN has weak authentication, for example its RAKP handshake leaks password hashes, default credentials are common, and BMC firmware stacks have had serious vulnerabilities including authentication bypasses. Shared NICs via NC-SI can expose the BMC to the production network. Operationally, BMCs also hang, return stale sensor values or reset, which can trigger false alarms or wrong fan behavior.",
+       "BMC 幾乎完全控制主機：電源、主控台、刷韌體、虛擬媒體，常常還有存取主機記憶體的路徑，所以 BMC 被攻破就等於伺服器在作業系統之下被持久控制。傳統的 IPMI over LAN 認證很弱，例如 RAKP 握手會洩漏密碼雜湊，預設帳密也很常見，BMC 韌體還出過包含認證繞過在內的嚴重漏洞。透過 NC-SI 共用網卡，可能讓 BMC 暴露在生產網路上。維運上，BMC 也會當掉、回傳過期的感測值或重置，可能觸發假警報或讓風扇行為出錯。"
+      ],
+      "key": [
+       "Frame the BMC as a privileged, persistent attack surface below the OS, plus its reliability quirks.",
+       "把 BMC 定位成作業系統之下、高權限又能持久化的攻擊面，再加上它本身的可靠度問題。"
+      ],
+      "trap": [
+       "Treating the BMC as a harmless monitoring chip.",
+       "把 BMC 當成無害的監控晶片。"
+      ]
+     },
+     {
+      "q": [
+       "As the platform architect, how would you design management for a liquid-cooled AI rack fleet?",
+       "如果你是平台架構師，液冷 AI 機櫃機群的管理你會怎麼設計？"
+      ],
+      "a": [
+       "Put BMCs on an isolated management network, disable IPMI over LAN, and standardize on Redfish with eventing and streaming telemetry. Use a modular secure control module design, such as OCP DC-SCM, with a hardware root of trust, for example Caliptra-class, that verifies BMC and host firmware at boot, plus signed updates and OpenBMC or another auditable stack. Add a rack-level manager that coordinates power shelves, the CDU, leak detection and per-tray BMCs, because in a liquid-cooled 100 kW-class rack, a leak or pump fault must shut down the right trays in seconds. Finally, feed the telemetry into fleet analytics to predict failures such as rising GPU temperatures or link errors before they kill jobs.",
+       "BMC 放在隔離的管理網路上、關掉 IPMI over LAN，統一用 Redfish 搭配事件和串流遙測。採用模組化的安全控制模組設計，例如 OCP DC-SCM，加上硬體信任根（例如 Caliptra 這類），開機時驗證 BMC 和主機韌體，再加上簽章更新，以及 OpenBMC 或其他可稽核的軟體堆疊。再加一個機櫃層級的管理器，協調電源架、CDU、漏液偵測和每個 tray 的 BMC，因為在 100 kW 等級的液冷機櫃裡，一旦漏液或泵浦故障，必須在幾秒內關掉正確的 tray。最後，把遙測送進機群分析，在 GPU 溫度上升或連線錯誤搞垮 job 之前就預測出故障。"
+      ],
+      "key": [
+       "Isolation, root of trust, Redfish streaming and rack-level coordination for liquid cooling.",
+       "隔離、信任根、Redfish 串流，以及為液冷設計的機櫃層級協調。"
+      ],
+      "trap": [
+       "Focusing only on features and forgetting firmware trust and rack-level safety interlocks.",
+       "只講功能，忘了韌體信任和機櫃層級的安全連鎖。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "lpo",
+    "px": "rack",
+    "part": "optics",
+    "title": [
+     "Pluggable DSP optics, LPO or CPO: which would you use in an AI cluster, and why?",
+     "Pluggable DSP 光模組、LPO 和 CPO，AI 叢集你會選哪一種？為什麼？"
+    ],
+    "why": [
+     "It checks whether you can reason about energy per bit, signal integrity and serviceability at cluster scale, where optics become a large share of network power and failures.",
+     "看你能不能在叢集規模下權衡每 bit 能耗、訊號完整性和可維修性，因為光學元件會佔網路功耗和故障的很大一部分。"
+    ],
+    "wrap": [
+     "Use copper wherever it reaches, about 1 to 2 m at 200G per lane, which is why scale-up stays in the rack. Beyond that, DSP pluggables at about 15 W or 19 pJ/bit are interoperable and serviceable, LPO at about 8 W or 10 pJ/bit trades link budget and diagnostics, and CPO at about 5 pJ/bit trades serviceability and laser thermals. For 100k GPUs, about 600,000 modules cost about 9 MW with DSP versus 4.8 MW with LPO, about 5 to 7 percent of IT load. I would put CPO with external lasers on switches, keep pluggables at the edge, and invest in link-health telemetry.",
+     "銅線能到的地方就用銅，每 lane 200G 約 1 到 2 m，所以 scale-up 留在機櫃內。超過這個距離，DSP 可插拔模組約 15 W、19 pJ/bit，互通性和可維修性好；LPO 約 8 W、10 pJ/bit，代價是鏈路預算和診斷；CPO 約 5 pJ/bit，代價是可維修性和雷射散熱。10 萬顆 GPU 約 60 萬個模組，DSP 約 9 MW、LPO 約 4.8 MW，約佔 IT 負載的 5% 到 7%。我會在交換器端用外接雷射的 CPO、邊緣保留可插拔模組，並投資連線健康遙測。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Pluggable DSP optics, LPO or CPO: which would you use in an AI cluster, and why?",
+       "Pluggable DSP 光模組、LPO 和 CPO，AI 叢集你會選哪一種？為什麼？"
+      ],
+      "a": [
+       "It depends on where in the network. A pluggable DSP module retimes and equalizes the signal, so it is interoperable, reaches far and is field-replaceable, but an 800G module burns roughly 13 to 16 W. LPO removes the DSP and lets the host SerDes drive linear optics, roughly halving module power for short reach. CPO puts the optical engine on the switch package, so the electrical path is millimeters and power per bit drops further, but you lose easy field replacement. I would mix them by link type rather than pick one.",
+       "要看在網路的哪個位置。Pluggable DSP 模組會重新定時和等化訊號，所以互通性好、傳得遠、可以現場更換，但 800G 模組約耗 13 到 16 W。LPO 拿掉 DSP，讓主機 SerDes 直接驅動線性光學，短距離下模組功耗約減半。CPO 把光引擎放進交換器封裝，電氣路徑只剩幾毫米，每 bit 功耗再降，但就失去了現場輕鬆更換的能力。我會依連線類型混用，而不是只選一種。"
+      ],
+      "key": [
+       "Frame it as a per-link trade-off of power, reach, interoperability and serviceability.",
+       "把它講成每種連線在功耗、距離、互通性和可維修性之間的取捨。"
+      ],
+      "trap": [
+       "Declaring CPO the winner without discussing serviceability or reach.",
+       "直接宣布 CPO 勝出，沒討論可維修性或傳輸距離。"
+      ]
+     },
+     {
+      "q": [
+       "Why not avoid optics and just use copper everywhere?",
+       "為什麼不乾脆全部用銅線，不用光？"
+      ],
+      "a": [
+       "Copper is the right answer inside the rack: passive copper at 200 Gb/s per lane reaches only about 1 to 2 m, which is enough for scale-up links within a rack and uses near-zero module power, which is why rack-scale NVLink domains use copper backplanes. But scale-out links between racks run tens to hundreds of meters, and active electrical cables only stretch to a few meters. So the question is not copper versus optics, but making the copper domain as large as possible and making the optics cheaper beyond it.",
+       "在機櫃內，銅線才是正解：每 lane 200 Gb/s 的被動銅線只能跑約 1 到 2 m，但對機櫃內的 scale-up 連線夠用，模組功耗幾乎為零，所以機櫃級 NVLink 都用銅背板。但機櫃之間的 scale-out 連線要跑幾十到幾百公尺，主動式電纜也只能延伸到幾公尺。所以問題不是銅對光，而是盡量把銅線域做大，並讓銅線域以外的光學更便宜、更省電。"
+      ],
+      "key": [
+       "Copper reach at 200G per lane is about a meter or two, which defines the copper domain.",
+       "每 lane 200G 的銅線只能跑一兩公尺，這決定了銅線域的範圍。"
+      ],
+      "trap": [
+       "Ignoring that copper reach shrinks as lane rates double.",
+       "忽略每 lane 速率翻倍時銅線距離會縮短。"
+      ]
+     },
+     {
+      "q": [
+       "Put numbers on optics power for a 100k-GPU cluster.",
+       "幫 10 萬顆 GPU 的叢集算一下光模組功耗。"
+      ],
+      "a": [
+       "A DSP 800G module at about 15 W is 15 / 800 ≈ 19 pJ/bit; LPO at about 8 W is about 10 pJ/bit; CPO is often quoted around 5 pJ/bit or lower. Illustratively, a three-tier scale-out fabric needs about 3 optical links per GPU, two module ends each, so about 6 modules per GPU, or 600,000 modules. At 15 W that is about 9 MW; at 8 W about 4.8 MW, saving roughly 4 MW, plus cooling. Against roughly 140 MW of IT load for 100k GPUs at about 1.4 kW each, optics are around 5 to 7 percent, large enough to matter but not the dominant term.",
+       "800G DSP 模組約 15 W，就是 15 / 800 ≈ 19 pJ/bit；LPO 約 8 W，約 10 pJ/bit；CPO 常見的說法約 5 pJ/bit 或更低。舉例來說，三層 scale-out 網路每顆 GPU 約需 3 條光連線、每條兩端各一個模組，也就是每顆 GPU 約 6 個模組，總共 60 萬個。每個 15 W 就是約 9 MW；8 W 則約 4.8 MW，省下約 4 MW，還沒算散熱。對照 10 萬顆 GPU、每顆約 1.4 kW、總共約 140 MW 的 IT 負載，光模組約佔 5% 到 7%，大到值得處理，但不是最大項。"
+      ],
+      "key": [
+       "Convert watts to pJ/bit, count modules per GPU, and compare against total IT load.",
+       "把瓦數換成 pJ/bit、算出每顆 GPU 的模組數，再和總 IT 負載比較。"
+      ],
+      "trap": [
+       "Quoting only module watts without scaling to the cluster or comparing with GPU power.",
+       "只講單一模組瓦數，沒放大到叢集，也沒跟 GPU 功耗比較。"
+      ]
+     },
+     {
+      "q": [
+       "What are the risks of LPO and CPO?",
+       "LPO 和 CPO 的風險是什麼？"
+      ],
+      "a": [
+       "LPO has no retiming, so jitter and noise from the host SerDes, traces, connector and optics accumulate, the link budget is tight, and interoperability must be validated pair by pair between host and module vendors; it also loses the DSP's rich diagnostics, and it gets harder at 200 Gb/s per lane. CPO puts lasers and optics next to a hot switch ASIC: lasers age faster with heat, so most designs use external pluggable laser sources, and a failed optical engine can mean replacing a whole switch tray. Yield compounds when optics and ASIC share a package, and fiber management at the faceplate is new. Since optics and link flaps are already among the top causes of job interruptions in large clusters, reliability can outweigh a few pJ/bit.",
+       "LPO 沒有重新定時，所以主機 SerDes、走線、連接器和光學元件的抖動和雜訊會累積，鏈路預算很緊，主機和模組廠商之間的互通性必須一對一驗證；它也失去 DSP 豐富的診斷資訊，到每 lane 200 Gb/s 時更難做。CPO 把雷射和光學放在高溫的交換器 ASIC 旁邊：雷射遇熱老化更快，所以多數設計使用外接可插拔的雷射光源，而光引擎壞掉可能要換掉整個交換器 tray。光學和 ASIC 共用封裝時良率會相乘，面板上的光纖管理也是新問題。既然光模組和 link flap 本來就是大型叢集裡 job 中斷的主因之一，可靠度可能比省幾個 pJ/bit 更重要。"
+      ],
+      "key": [
+       "LPO: link budget, interop and diagnostics; CPO: laser thermals, serviceability and yield.",
+       "LPO：鏈路預算、互通性和診斷；CPO：雷射散熱、可維修性和良率。"
+      ],
+      "trap": [
+       "Talking only about power savings and ignoring that link failures stop training jobs.",
+       "只講省電，忽略了連線故障會讓訓練 job 停下來。"
+      ]
+     },
+     {
+      "q": [
+       "As the architect for the next cluster, what is your optics plan?",
+       "如果你負責下一個叢集，光學方案你會怎麼規劃？"
+      ],
+      "a": [
+       "Maximize the copper scale-up domain inside the rack. On the switch side, adopt CPO where switch radix and faceplate power density hurt most, now that CPO switches are entering production, provided the lasers are external and field-replaceable. On the NIC and leaf side, keep pluggables, with LPO or half-retimed linear receive optics for short, controlled, single-vendor links and full DSP modules for longer or multi-vendor links. Build link-health telemetry, error counters and pre-failure detection, so a flapping link is drained before it kills a job, and plan for 1.6T modules and optical I/O closer to the GPU in later generations.",
+       "機櫃內盡量把銅線的 scale-up 域做大。交換器端，在交換器 radix 和面板功率密度最吃緊的地方採用 CPO，因為 CPO 交換器已經開始量產，前提是雷射是外接、可現場更換的。網卡和 leaf 端維持可插拔模組：短距、受控、單一廠商的連線用 LPO 或半重定時的 LRO，長距離或多廠商連線用完整 DSP 模組。建立連線健康遙測、錯誤計數和故障前偵測，讓 flap 的連線在搞垮 job 之前先被排除，並為之後世代的 1.6T 模組和更靠近 GPU 的光 I/O 做規劃。"
+      ],
+      "key": [
+       "Copper inside, CPO on switches with external lasers, pluggables at the edge, and link-health telemetry.",
+       "機櫃內用銅、交換器用外接雷射的 CPO、邊緣用可插拔模組，再加上連線健康遙測。"
+      ],
+      "trap": [
+       "Picking one technology for every link in the cluster.",
+       "整個叢集所有連線都只選一種技術。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "power-cap",
+    "px": "rack",
+    "part": "pdu",
+    "title": [
+     "How do you power-cap and oversubscribe AI racks, and why do synchronized GPU power swings worry the grid?",
+     "AI 機櫃要怎麼做功率上限和超額配置？為什麼 GPU 同步的功率擺盪會讓電網擔心？"
+    ],
+    "why": [
+     "It checks whether you connect workload behavior to electrical infrastructure, from breakers and PDUs up to utility-scale dynamics.",
+     "看你能不能把工作負載行為連到電力基礎設施，從斷路器、PDU 一路到電網等級的動態。"
+    ],
+    "wrap": [
+     "Oversubscription works because racks rarely hit nameplate together: if p99 is about 80 percent, a 10 MW hall goes from about 76 to 96 racks of about 130 kW, about 25 percent more compute, with caps to stay under the breaker. AI training breaks the averaging because GPUs run in lockstep: 100k GPUs swinging about 0.7 kW is about 70 MW within 100 ms every step, and caps limit peaks, not swings. Partial caps create stragglers, control loops must beat trip curves, and restarts need staging. I would layer defenses by time scale: GPU smoothing and rack storage, site batteries with job-aware control, and grid-compliant 800 V DC design.",
+     "超額配置可行，是因為機櫃很少同時到達銘牌值：若 p99 約 80%，10 MW 機房可以從約 76 櫃增加到 96 櫃 130 kW 機櫃，多約 25% 算力，再用功率上限確保不超過斷路器。AI 訓練打破了平均效應，因為 GPU 步調一致：10 萬顆 GPU 每顆擺盪約 0.7 kW，每一步都在 100 ms 內變動約 70 MW，而上限只能壓峰值、壓不住擺盪。只限制部分節點會產生拖後腿，控制迴路要比跳脫曲線快，重啟要分批。我會依時間尺度分層防禦：GPU 平滑和機櫃儲能、園區電池加感知 job 的控制，以及符合電網要求的 800 V DC 設計。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "How do you power-cap and oversubscribe AI racks, and why do synchronized GPU power swings worry the grid?",
+       "AI 機櫃要怎麼做功率上限和超額配置？為什麼 GPU 同步的功率擺盪會讓電網擔心？"
+      ],
+      "a": [
+       "Facilities provision power by nameplate or measured peak, but real racks rarely draw nameplate at the same time, so oversubscription fits more racks on the same feed and relies on capping, rack or node power limits enforced by the BMC, PDU telemetry and GPU power limits, to stay under the breaker if many peak together. AI training is different from traditional load because thousands of GPUs run in lockstep: they all compute, then all communicate or wait, so power rises and falls together by hundreds of watts per GPU within tens of milliseconds, and at cluster scale that is a swing of tens of megawatts.",
+       "機房依銘牌值或實測峰值來配電，但實際上機櫃很少同時吃到銘牌值，所以超額配置可以在同一條饋線上放更多機櫃，靠功率上限，也就是 BMC 執行的機櫃或節點功率限制、PDU 遙測和 GPU 功率限制，確保大家同時衝高時不會超過斷路器。AI 訓練和傳統負載不同，因為幾千顆 GPU 步調一致：大家一起算、再一起通訊或等待，所以功率在幾十毫秒內一起上下擺盪，每顆 GPU 差好幾百瓦，放大到叢集就是幾十 MW 的擺盪。"
+      ],
+      "key": [
+       "Oversubscribe on statistics and enforce with caps; AI breaks the statistics by synchronizing load.",
+       "超額配置靠統計，用功率上限來保護；AI 因為負載同步，打破了這個統計假設。"
+      ],
+      "trap": [
+       "Assuming loads average out, which is exactly the assumption synchronized training violates.",
+       "假設負載會互相平均掉，而這正是同步訓練會破壞的假設。"
+      ]
+     },
+     {
+      "q": [
+       "Can't the UPS or the GPU's own power limit just absorb those swings?",
+       "UPS 或 GPU 自己的功率限制不就能吸收這些擺盪了？"
+      ],
+      "a": [
+       "Only partly. A GPU power limit caps the peak, but it does not raise the trough, so the swing between compute and communication phases remains. A double-conversion UPS isolates the load somewhat, but many AI halls minimize UPS coverage for cost and efficiency, and repeated deep cycling wears batteries; some UPS designs also pass fast load changes through to the input. Generators and the grid see the ramp, and large synchronized swings at roughly 0.1 to a few Hz can excite generator shaft torsional modes or upset local frequency and voltage. So you need deliberate smoothing, not just a cap.",
+       "只能部分做到。GPU 功率限制壓得住峰值，但拉不高谷底，所以運算和通訊階段之間的擺盪還在。雙轉換式 UPS 可以隔離一部分，但很多 AI 機房為了成本和效率盡量減少 UPS 覆蓋，而反覆深度充放電也會傷電池；有些 UPS 設計還會把快速的負載變化直接傳到輸入端。發電機和電網會看到這些斜率，約 0.1 到幾 Hz 的大規模同步擺盪可能激發發電機軸的扭轉模態，或擾動當地的頻率和電壓。所以需要刻意做平滑，而不只是設上限。"
+      ],
+      "key": [
+       "A cap limits peak, not swing; you need to smooth the trough too.",
+       "上限只能限制峰值，不能限制擺盪；谷底也要一起平滑。"
+      ],
+      "trap": [
+       "Believing the UPS fully decouples the grid from the load in every design.",
+       "以為所有設計的 UPS 都能把電網和負載完全隔開。"
+      ]
+     },
+     {
+      "q": [
+       "Give me numbers: oversubscription gain and the cluster-level swing.",
+       "給我數字：超額配置能多放多少，以及叢集層級的擺盪有多大。"
+      ],
+      "a": [
+       "Illustratively, a 10 MW hall with about 130 kW nameplate racks fits about 76 racks by nameplate. If measured p99 rack power is about 80 percent of nameplate, about 104 kW, and capping guarantees that ceiling, you fit about 96 racks, roughly 25 percent more compute on the same infrastructure, which is worth a lot when power is the scarce resource. For the swing, 100,000 GPUs dropping about 0.7 kW each between compute and communication is about 70 MW changing within about 100 ms, repeating every training step, and a checkpoint stall or job crash can drop the whole cluster load, often more than 100 MW including the rest of the system, in seconds.",
+       "舉例：一個 10 MW 的機房，機櫃銘牌約 130 kW，照銘牌只能放約 76 櫃。如果實測 p99 機櫃功率約為銘牌的 80%，約 104 kW，且功率上限保證不超過這個值，就可以放約 96 櫃，同樣的基礎設施多約 25% 的算力，在電力是稀缺資源時非常值錢。至於擺盪，10 萬顆 GPU 在運算和通訊之間每顆掉約 0.7 kW，就是約 70 MW 在約 100 ms 內變化，每個訓練步驟都重複一次；而 checkpoint 停頓或 job 當掉，可能在幾秒內讓整個叢集的負載、連同其他系統往往超過 100 MW，一起掉下來。"
+      ],
+      "key": [
+       "Compute racks by nameplate versus p99, and size the swing as GPUs times delta power over its time scale.",
+       "比較照銘牌和照 p99 能放幾櫃，並用 GPU 數乘功率差、加上時間尺度估算擺盪。"
+      ],
+      "trap": [
+       "Giving only a percentage gain without the time scale of the swing, which is what the grid cares about.",
+       "只給百分比收益，沒講擺盪的時間尺度，而電網在意的正是這個。"
+      ]
+     },
+     {
+      "q": [
+       "What are the limits and failure modes of capping in a training cluster?",
+       "在訓練叢集裡做功率上限，有哪些限制和失效模式？"
+      ],
+      "a": [
+       "Capping a synchronous job is subtle: if only some nodes are capped, they become stragglers and the whole job slows to their pace, so caps must be uniform or job-aware. Performance per watt is nonlinear, so a 20 percent cap might cost only about 5 to 10 percent throughput, but the exact curve depends on whether the workload is compute- or memory-bound. Control loops must be faster than breaker trip curves, which tolerate modest overload for seconds to minutes, while GPU limiters act in milliseconds and rack controllers in about a second; a slow or failed control loop, or stale BMC telemetry, can let a feed trip. Restarts are dangerous too: after an outage, thousands of GPUs ramping at once create a synchronized inrush, so you stage the restart.",
+       "同步 job 的功率上限很微妙：如果只限制部分節點，它們就變成拖後腿的節點，整個 job 都被拖到它們的速度，所以上限必須一致或能感知 job。每瓦效能是非線性的，限制 20% 可能只損失約 5% 到 10% 吞吐量，但實際曲線要看工作負載是受限於運算還是記憶體。控制迴路必須比斷路器的跳脫曲線快；斷路器能容忍輕微過載幾秒到幾分鐘，而 GPU 限制器反應在毫秒級、機櫃控制器約 1 秒；控制迴路太慢或失效，或 BMC 遙測過期，都可能讓饋線跳脫。重新啟動也很危險：停電後幾千顆 GPU 同時拉升會造成同步湧浪，所以要分批重啟。"
+      ],
+      "key": [
+       "Stragglers from non-uniform caps, nonlinear perf per watt, control-loop speed versus trip curves, and restart inrush.",
+       "不一致的上限造成拖後腿、每瓦效能非線性、控制迴路速度對比跳脫曲線，以及重啟湧浪。"
+      ],
+      "trap": [
+       "Capping individual nodes without realizing it slows the entire synchronous job.",
+       "只限制個別節點，沒意識到這會拖慢整個同步 job。"
+      ]
+     },
+     {
+      "q": [
+       "As the architect of a gigawatt-class AI campus, how do you handle this?",
+       "如果你是 GW 等級 AI 園區的架構師，你會怎麼處理？"
+      ],
+      "a": [
+       "Layer the defenses by time scale. At milliseconds, GPU and rack power smoothing, firmware that sets a power floor and ramp-rate limits, plus rack-level energy storage such as capacitors or battery backup units that fill troughs. At seconds to minutes, site battery storage and job-aware power management that coordinates caps across a job, staggers checkpoints and restarts, and can do demand response. At the facility level, design to utility interconnection requirements on ramp rates and ride-through, and move toward higher-voltage DC distribution, such as 800 V DC, where storage integrates more naturally. I would treat the cluster as a grid-interactive load with a power budget that the scheduler respects, not as an unmanaged consumer.",
+       "依時間尺度分層防禦。毫秒級：GPU 和機櫃的功率平滑、設定功率下限和斜率限制的韌體，再加上機櫃層級的儲能，例如電容或 BBU 來填補谷底。秒到分鐘級：園區電池儲能，以及能感知 job 的電源管理，對整個 job 協調上限、錯開 checkpoint 和重啟，並能參與需量反應。機房層級：依電力公司對斜率和低電壓穿越（ride-through）的併網要求來設計，並往 800 V DC 這類高壓直流配電發展，讓儲能更自然地整合進來。我會把叢集當成會跟電網互動、排程器會遵守功率預算的負載，而不是不受管控的用電戶。"
+      ],
+      "key": [
+       "Defense by time scale: smoothing and rack storage, site storage and job-aware control, utility-compliant design.",
+       "依時間尺度防禦：平滑和機櫃儲能、園區儲能和感知 job 的控制，以及符合電網要求的設計。"
+      ],
+      "trap": [
+       "Proposing only bigger breakers or more UPS without addressing ramp rate and synchronization.",
+       "只提議加大斷路器或多放 UPS，沒處理斜率和同步問題。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "glasses-split",
+    "px": "glasses",
+    "part": "g_soc",
+    "title": [
+     "Why do camera AI glasses split compute between the glasses, the phone and the cloud?",
+     "為什麼相機 AI 眼鏡要把運算拆到眼鏡、手機和雲端三個地方？"
+    ],
+    "why": [
+     "It tests whether you start from the binding constraint, heat and energy on the face, and derive the system partition from it instead of from chip marketing.",
+     "看你會不會從真正卡住的限制，也就是臉上的散熱和電量出發，推導出系統怎麼切，而不是從晶片規格表出發。"
+    ],
+    "wrap": [
+     "Camera glasses split compute because the face can shed only about 1 W, from h·A·ΔT with 10 W/m²K, 70 cm² and 12 K, and the battery holds well under 1 Wh. A phone-class SoC at 5 W would drain that in 12 minutes and burn the temples. So the glasses capture, encode and run tiny always-on models, the phone relays and handles mid-size work, and the cloud runs large models, at the cost of radio energy, about 1 to 2 s latency, phone-OS dependency and privacy. The direction is milliwatt edge filtering, split models and per-feature energy budgets with graceful offline behavior.",
+     "相機眼鏡要拆運算，是因為臉上只能散約 1 W（h·A·ΔT，10 W/m²K、70 cm²、12 K），電池又不到 1 Wh。手機等級 SoC 跑 5 W，12 分鐘就沒電、鏡腳還會燙。所以眼鏡負責拍攝、編碼和極小的 always-on 模型，手機負責中繼和中等運算，雲端跑大模型，代價是無線能耗、約 1 到 2 秒延遲、對手機 OS 的依賴和隱私。方向是 mW 等級的邊緣過濾、跨層拆分模型，以及以功能為單位的能量預算和離線降級。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why do camera AI glasses split compute between the glasses, the phone and the cloud?",
+       "為什麼相機 AI 眼鏡要把運算拆到眼鏡、手機和雲端三個地方？"
+      ],
+      "a": [
+       "Glasses weigh around 50 g, carry a battery of roughly 0.5 to 1 Wh, and sit directly on the skin, so sustained dissipation has to stay around 1 W or less to keep the touch surface below about 40 to 43 degrees C. A large multimodal model needs tens of GB of memory and tens to hundreds of watts, which is impossible on the head. So the glasses do sensing, capture, ISP, encoding, wake word and small models; the phone handles connectivity, transcoding and mid-size work; the cloud runs the big models.",
+       "眼鏡大約 50 g，電池大約 0.5 到 1 Wh，而且直接貼在皮膚上，持續散熱必須壓在約 1 W 以下，接觸面才能維持在約 40 到 43°C 以下。大型多模態模型需要幾十 GB 記憶體和幾十到幾百瓦，戴在頭上根本不可能。所以眼鏡負責感測、拍攝、ISP、編碼、wake word 和小模型；手機負責連網、轉檔和中等運算；雲端跑大模型。"
+      ],
+      "key": [
+       "The partition is set by skin-temperature heat limit, battery energy and memory, not by chip capability.",
+       "切分是由皮膚溫度散熱上限、電池能量和記憶體決定的，不是由晶片算力決定。"
+      ],
+      "trap": [
+       "Saying the glasses chip is just too weak misses that even a strong chip could not run sustained on 1 W and 1 Wh.",
+       "只說「眼鏡的晶片太弱」，沒看到就算放強晶片，在 1 W、1 Wh 的限制下也撐不住。"
+      ]
+     },
+     {
+      "q": [
+       "Phone SoCs already run 7B models locally. Why not put a phone-class SoC in the glasses and drop the phone?",
+       "手機 SoC 都已經能在本機跑 7B 模型了，為什麼不直接把手機等級的 SoC 塞進眼鏡、不要手機？"
+      ],
+      "a": [
+       "The premise confuses capability with sustainability. A phone sustains about 3 to 5 W with a 15 to 19 Wh battery and a large back surface to spread heat; the glasses have about one twentieth of the energy and a fraction of the area. At 5 W a 1 Wh battery is empty in 12 minutes and the temples get uncomfortably hot within a minute or two. A 7B model at 4-bit also needs about 4 GB of DRAM, whose refresh and access power alone eat a large share of the glasses budget.",
+       "這個前提把「做得到」和「撐得住」混在一起了。手機能持續跑約 3 到 5 W，靠的是 15 到 19 Wh 的電池和一整片背蓋散熱；眼鏡的能量大約只有手機的二十分之一，散熱面積也小很多。5 W 下 1 Wh 電池 12 分鐘就沒電，鏡腳一兩分鐘就燙到不舒服。7B 模型用 4-bit 也要約 4 GB DRAM，光是 refresh 和存取功耗就吃掉眼鏡預算的一大塊。"
+      ],
+      "key": [
+       "Compare energy density and sustained thermal power, not peak TOPS.",
+       "比的是能量和持續散熱功率，不是峰值 TOPS。"
+      ],
+      "trap": [
+       "Agreeing that a bigger chip solves it, without computing minutes of battery life or skin temperature.",
+       "直接同意「換大晶片就好」，卻沒算電池能撐幾分鐘、皮膚會多燙。"
+      ]
+     },
+     {
+      "q": [
+       "Give me a back-of-envelope number for how much heat the frame can shed.",
+       "那鏡框到底能散多少熱？給個估算。"
+      ],
+      "a": [
+       "Use Q = h·A·ΔT. Natural convection plus radiation gives h around 10 W/m²K, the exposed frame area is maybe 60 to 80 cm², and you can allow about 10 to 12 K above ambient before the skin side gets uncomfortable. That is 10 × 0.007 × 12 ≈ 0.8 W, so roughly 1 W sustained. A 1080p or 4K video pipeline is already near that: sensor about 150 mW, ISP and encoder 300 to 500 mW, Wi-Fi 300 to 500 mW. That is why video capture is time-limited and why anything heavier must be offloaded.",
+       "用 Q = h·A·ΔT。自然對流加輻射 h 大約 10 W/m²K，鏡框外露面積大約 60 到 80 cm²，溫升大約只能容許比環境高 10 到 12 K，皮膚那側才不會不舒服。算起來 10 × 0.007 × 12 ≈ 0.8 W，也就是持續約 1 W。1080p 或 4K 錄影光是 pipeline 就快到頂了：sensor 約 150 mW、ISP 加編碼 300 到 500 mW、Wi-Fi 300 到 500 mW。這就是為什麼錄影要限時，更重的運算一定得丟出去。"
+      ],
+      "key": [
+       "Derive about 1 W from h·A·ΔT and show video already consumes it.",
+       "用 h·A·ΔT 推出約 1 W，並指出錄影本身就快把它用完。"
+      ],
+      "trap": [
+       "Quoting a chip TDP without any heat transfer estimate or link to skin comfort.",
+       "只報晶片 TDP，沒有任何熱傳估算，也沒連到皮膚舒適度。"
+      ]
+     },
+     {
+      "q": [
+       "So offload everything. What does offloading cost you, and how does it fail?",
+       "那就全部丟出去算啊，offload 有什麼代價？會怎麼出問題？"
+      ],
+      "a": [
+       "Offloading spends radio energy and adds latency: a 3 MB photo takes about 24 s over BLE at 1 Mbps but about 0.5 s over Wi-Fi at 50 Mbps, and a cloud visual question still needs roughly 1 to 2 s end to end, while voice interaction starts to feel slow past about 1 s. The phone link is a weak point: mobile OSes throttle or kill background apps, so features silently fail. Connectivity loss, privacy of images leaving the device, and cloud cost per query are the other failure modes. The design must degrade gracefully: wake word and capture work offline, uploads queue, and the user is told what is unavailable.",
+       "Offload 要花無線傳輸的能量、還會增加延遲：3 MB 的照片走 BLE 1 Mbps 要約 24 秒，走 Wi-Fi 50 Mbps 只要約 0.5 秒；雲端看圖問答端到端還是要約 1 到 2 秒，而語音互動超過約 1 秒就會覺得卡。手機連線也是弱點：手機 OS 會限制或砍掉背景 app，功能就默默失效。斷線、影像離開裝置的隱私問題、每次查詢的雲端成本，也都是失效模式。設計上要能優雅降級：wake word 和拍照離線也能用，上傳排隊，並清楚告訴使用者哪些功能暫時不能用。"
+      ],
+      "key": [
+       "Offload trades heat for radio energy, latency, phone-OS dependency and privacy; design graceful degradation.",
+       "Offload 是拿散熱去換無線能耗、延遲、對手機 OS 的依賴和隱私風險，必須設計降級路徑。"
+      ],
+      "trap": [
+       "Treating the cloud as free and always reachable, ignoring background-app limits on the phone.",
+       "把雲端當成免費又永遠連得上，完全忽略手機背景 app 的限制。"
+      ]
+     },
+     {
+      "q": [
+       "As the architect, where would you take this partition over the next few generations?",
+       "如果你是架構師，接下來幾代這個切分你會往哪裡推？"
+      ],
+      "a": [
+       "Push more first-pass intelligence onto the glasses, but only at milliwatts: an always-on island under about 10 mW for wake word, gestures and scene triggers, and an NPU that crops, compresses or embeds images so fewer bits leave the device. Split models naturally, with vision encoding near the sensor and the large language model in the cloud, and use the phone as a relay and mid-tier accelerator. Display glasses add waveguide and projector power, so some designs move heavy compute to a pocket puck. I would set an mWh budget per feature, define a clear contract between glasses, phone and cloud, and test every feature in the no-phone and no-network cases.",
+       "把更多「第一手判斷」放到眼鏡上，但只能用 mW 等級：一個約 10 mW 以下的 always-on 區塊處理 wake word、手勢和場景觸發，再用 NPU 先裁切、壓縮或把影像轉成 embedding，讓傳出去的 bit 變少。模型自然拆開：視覺編碼靠近 sensor，大型語言模型留在雲端，手機當中繼和中階加速器。有顯示的眼鏡還要多算光波導和投影的功耗，所以有些設計把重運算移到口袋裡的運算盒。我會為每個功能訂 mWh 預算，明確定義眼鏡、手機、雲端之間的介面，並且每個功能都要測「沒手機」和「沒網路」的情況。"
+      ],
+      "key": [
+       "Move filtering and compression to the edge at milliwatts, split models across tiers, and budget energy per feature.",
+       "把過濾與壓縮用 mW 等級放到邊緣、模型跨層拆分，並以功能為單位做能量預算。"
+      ],
+      "trap": [
+       "Predicting that future chips will simply run everything on the glasses ignores that the heat limit does not scale with process nodes.",
+       "預測「以後晶片夠強就全部在眼鏡上跑」，忽略了散熱上限不會隨製程進步而變大。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "glasses-battery",
+    "px": "glasses",
+    "part": "g_battery",
+    "title": [
+     "How long will the battery in camera glasses last, and what drains it?",
+     "相機眼鏡的電池能撐多久？到底是什麼最耗電？"
+    ],
+    "why": [
+     "It checks whether you can turn mAh into Wh, separate average from peak draw, and build an energy budget per use case.",
+     "看你會不會把 mAh 換成 Wh、分清楚平均和峰值電流，並且依使用情境做出能量預算。"
+    ],
+    "wrap": [
+     "A camera-glasses cell is about 160 mAh at 3.85 V, roughly 0.6 Wh, so life is usable Wh over average power: about 14 h at 40 mW, 4 h at 140 mW. Peaks matter too, since a 1.2 W video burst is 2C on that cell and sags about 100 mV. A daily budget of idle floor, photos, audio, queries and ten minutes of video lands near 0.44 Wh, just fitting, with video and the idle floor dominating. Duty cycling the camera, Wi-Fi and BLE and using a low-power DSP cut the average at the cost of latency, and the future is finer power islands, per-feature budgets and the charging case as part of the system.",
+     "相機眼鏡的電芯大約 160 mAh、3.85 V，約 0.6 Wh，續航就是可用 Wh 除以平均功耗：40 mW 約 14 小時，140 mW 約 4 小時。峰值也重要，1.2 W 錄影對這顆電芯是 2C，會掉約 100 mV。把待機、拍照、音訊、助理查詢和 10 分鐘錄影列成一天預算約 0.44 Wh，剛好塞得下，大宗是錄影和待機底噪。對相機、Wi-Fi、BLE 做 duty cycling、用低功耗 DSP 能壓低平均，代價是延遲；未來方向是更細的 power island、功能級預算，並把充電盒當成系統的一部分。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "How long will the battery in camera glasses last, and what drains it?",
+       "相機眼鏡的電池能撐多久？到底是什麼最耗電？"
+      ],
+      "a": [
+       "A typical cell is around 150 to 200 mAh at 3.85 V, so about 0.6 to 0.75 Wh, and maybe 90 percent of that is usable. Battery life is usable energy divided by average power: at 40 mW average you get about 14 hours, at 140 mW about 4 hours. The big consumers are camera plus ISP and video encoder, Wi-Fi bursts, speaker audio, and a display if there is one; underneath sits an idle floor from the BLE link, always-on mics and PMIC leakage.",
+       "常見電芯大約 150 到 200 mAh、3.85 V，也就是約 0.6 到 0.75 Wh，可用大約 90%。續航就是可用能量除以平均功耗：平均 40 mW 大約 14 小時，平均 140 mW 大約 4 小時。耗電大戶是相機加 ISP 和影像編碼、Wi-Fi 傳輸、喇叭播音，有顯示器的話還有顯示器；底下還有一層待機底噪，來自 BLE 連線、always-on 麥克風和 PMIC 漏電。"
+      ],
+      "key": [
+       "Battery life equals usable Wh divided by average power, and you must name the top consumers.",
+       "續航 = 可用 Wh ÷ 平均功耗，而且要說得出耗電大戶是誰。"
+      ],
+      "trap": [
+       "Answering with a single marketing hour number without any power breakdown.",
+       "只回一個行銷用的時數，完全沒有功耗拆解。"
+      ]
+     },
+     {
+      "q": [
+       "Can't we just compare mAh? A 160 mAh cell against a 5000 mAh phone tells you everything.",
+       "直接比 mAh 不就好了？160 mAh 對 5000 mAh 的手機，一看就知道。"
+      ],
+      "a": [
+       "Not quite. Energy is Wh, so cells at different voltages or behind different converters must be compared in Wh. More importantly, peak current matters for a tiny cell: a 1.2 W video burst pulls about 0.32 A, which is 2C for 160 mAh. With 200 to 300 mΩ internal resistance that sags the voltage by roughly 80 to 100 mV, can trigger brown-out near low charge or in the cold, heats the cell and delivers less than rated capacity, which is usually specified at about 0.2C.",
+       "不完全對。能量要看 Wh，電壓不同或經過不同轉換器的電池要用 Wh 比。更重要的是小電芯的峰值電流：1.2 W 的錄影會拉約 0.32 A，對 160 mAh 來說就是 2C。電芯內阻約 200 到 300 mΩ，電壓會掉約 80 到 100 mV，低電量或低溫時可能觸發 brown-out，電芯還會發熱，實際能放出的容量也比標稱值少，標稱通常是在約 0.2C 下量的。"
+      ],
+      "key": [
+       "Use Wh for energy and C-rate plus internal resistance for peak behavior.",
+       "能量用 Wh，峰值行為要看 C-rate 和內阻。"
+      ],
+      "trap": [
+       "Ignoring that a tiny cell at 2C sags, heats and loses usable capacity.",
+       "忽略小電芯在 2C 下會壓降、發熱、可用容量變少。"
+      ]
+     },
+     {
+      "q": [
+       "Build me a daily energy budget and show whether it fits.",
+       "幫我做一天的能量預算，看塞不塞得下。"
+      ],
+      "a": [
+       "Take 0.55 Wh usable. Idle floor of 8 mW for 16 h is about 0.13 Wh. Thirty photos at about 1 W for 2 s each is 60 J, about 17 mWh. One hour of music or calls at 100 mW is 0.1 Wh. Thirty assistant queries of 5 s at 400 mW is another 60 J, about 17 mWh. Ten minutes of video at 1.1 W is about 0.18 Wh. The total is about 0.44 Wh, which fits with roughly 20 percent margin, but doubling the video breaks the day, which is why the charging case carrying several extra charges is effectively part of the battery.",
+       "假設可用 0.55 Wh。待機底噪 8 mW × 16 小時 ≈ 0.13 Wh。拍 30 張照片，每張約 1 W × 2 秒，共 60 J，約 17 mWh。聽音樂或通話 1 小時 × 100 mW = 0.1 Wh。問 30 次助理，每次 5 秒 × 400 mW，又是 60 J，約 17 mWh。錄影 10 分鐘 × 1.1 W ≈ 0.18 Wh。加總約 0.44 Wh，大約留 20% 餘裕；但錄影時間加倍就撐不過一天，所以能額外充好幾次的充電盒，實際上就是電池的一部分。"
+      ],
+      "key": [
+       "A per-activity budget in mWh shows video and the idle floor dominate.",
+       "用 mWh 逐項列出，會看到錄影和待機底噪是大宗。"
+      ],
+      "trap": [
+       "Multiplying peak power by hours, or forgetting the idle floor that runs all day.",
+       "拿峰值功耗乘時數，或忘了整天都在跑的待機底噪。"
+      ]
+     },
+     {
+      "q": [
+       "How do you cut that with duty cycling, and what breaks when you do?",
+       "用 duty cycling 怎麼省？這樣做又會壞在哪？"
+      ],
+      "a": [
+       "Power the camera sensor only on capture, keep Wi-Fi off except for batched bursts, stretch the BLE connection interval from about 30 ms to about 500 ms when idle, and run wake word on a 1 to 2 mW DSP instead of the application processor. The costs are latency and overhead: a cold camera start takes about 300 to 500 ms, so you may miss the moment, and every Wi-Fi association burns about 1 to 3 s of power, so tiny transfers are not worth it. Other limits are cell aging to about 80 percent capacity after a few hundred cycles, cold-weather capacity loss, and no charging above about 45 degrees C.",
+       "相機 sensor 只在拍照時上電、Wi-Fi 平常關掉只在批次傳輸時打開、閒置時把 BLE connection interval 從約 30 ms 拉長到約 500 ms、wake word 交給 1 到 2 mW 的 DSP 而不是主處理器。代價是延遲和額外開銷：相機冷啟動要約 300 到 500 ms，可能錯過瞬間；每次 Wi-Fi 連線要燒約 1 到 3 秒的電，小檔案不划算。其他限制還有電芯幾百次循環後剩約 80% 容量、低溫容量下降，以及超過約 45°C 不能充電。"
+      ],
+      "key": [
+       "Duty cycling trades wake-up latency and reconnection energy for a lower average.",
+       "Duty cycling 是拿喚醒延遲和重連能耗去換更低的平均功耗。"
+      ],
+      "trap": [
+       "Claiming duty cycling is free, without mentioning cold-start latency or Wi-Fi setup cost.",
+       "說 duty cycling 沒有代價，沒提冷啟動延遲和 Wi-Fi 建立連線的成本。"
+      ]
+     },
+     {
+      "q": [
+       "Where is battery tech and power architecture heading for this class of device?",
+       "這類裝置的電池和電源架構接下來往哪走？"
+      ],
+      "a": [
+       "Silicon-anode and stacked cells add perhaps 10 to 20 percent energy density, and splitting cells across both temples improves weight balance. The bigger wins are architectural: finer power islands, near-threshold always-on domains, hardware video encode instead of software, and moving transcoding to the phone. I would give every feature an mWh budget, instrument each rail in prototypes, make the OS scheduler energy-aware, and treat the charging case as a first-class part of the battery system.",
+       "矽負極和堆疊式電芯大約能多 10% 到 20% 能量密度，兩邊鏡腳各放一顆電芯也能平衡重量。更大的收益在架構：更細的 power island、近閾值電壓的 always-on 區塊、用硬體做影像編碼、把轉檔丟給手機。我會給每個功能訂 mWh 預算，在原型上量每一條電源軌，讓 OS 的排程器具備能耗意識，並把充電盒當成電池系統的正式一環。"
+      ],
+      "key": [
+       "Chemistry gives tens of percent; architecture and per-feature budgeting give more.",
+       "電池化學只能多幾十個百分比，架構和功能級預算才是大頭。"
+      ],
+      "trap": [
+       "Waiting for a breakthrough battery instead of designing the power architecture.",
+       "只等電池技術突破，不去設計電源架構。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "glasses-radio",
+    "px": "glasses",
+    "part": "g_wifi",
+    "title": [
+     "Should the glasses use BLE or Wi-Fi to send photos, video and audio to the phone?",
+     "眼鏡傳照片、影片和聲音給手機，要用 BLE 還是 Wi-Fi？"
+    ],
+    "why": [
+     "It tests whether you reason in energy per bit and fixed setup cost rather than in radio power alone, and whether you know coexistence problems.",
+     "看你是用「每 bit 能量」和「固定建立成本」來想，而不是只看射頻功率，以及懂不懂共存問題。"
+    ],
+    "wrap": [
+     "Use both: BLE as an always-on control plane at under 1 mW idle, Wi-Fi as an on-demand data plane. BLE draws less power but at about 1 Mbps with the SoC awake it costs 30 to 40 nJ per bit, versus about 5 to 8 nJ per bit for Wi-Fi. A 3 MB photo is about 1 J over BLE but about 0.6 J over Wi-Fi including association, and the break-even is around 1 MB, so small items and compressed voice go over BLE and media is batched to Wi-Fi. The hard parts are 2.4 GHz coexistence, head detuning, SAR and phone-OS restrictions; the future is TWT, LE Audio, stronger compression and coexistence designed in.",
+     "兩個都用：BLE 當閒置不到 1 mW 的 always-on 控制平面，Wi-Fi 當按需開啟的資料平面。BLE 功率雖低，但約 1 Mbps 加上 SoC 醒著，每 bit 約 30 到 40 nJ，Wi-Fi 只要約 5 到 8 nJ。3 MB 照片走 BLE 約 1 J，走 Wi-Fi 連同連線約 0.6 J，損益平衡點約 1 MB，所以小東西和壓縮語音走 BLE，媒體批次走 Wi-Fi。難點是 2.4 GHz 共存、頭部失諧、SAR 和手機 OS 限制；未來方向是 TWT、LE Audio、更強的壓縮，以及一開始就把共存設計進去。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Should the glasses use BLE or Wi-Fi to send photos, video and audio to the phone?",
+       "眼鏡傳照片、影片和聲音給手機，要用 BLE 還是 Wi-Fi？"
+      ],
+      "a": [
+       "Both, for different jobs. BLE is the always-on control link for commands, notifications, sensor events and compressed voice, idling at tens of microwatts to about 1 mW. Wi-Fi, usually peer-to-peer or joined to the phone, is brought up on demand for bulk media: it draws about 200 to 500 mW active but moves tens of Mbps. Audio for calls and music typically uses Bluetooth audio profiles or LE Audio.",
+       "兩個都要，各做不同的事。BLE 是 always-on 的控制通道，負責指令、通知、感測事件和壓縮過的語音，閒置時只要幾十 µW 到約 1 mW。Wi-Fi 通常是 P2P 或連到手機，需要時才開，用來搬大量媒體：工作時約 200 到 500 mW，但能跑到幾十 Mbps。通話和音樂一般走藍牙音訊 profile 或 LE Audio。"
+      ],
+      "key": [
+       "BLE as always-on control plane, Wi-Fi as on-demand data plane.",
+       "BLE 當 always-on 控制平面，Wi-Fi 當按需開啟的資料平面。"
+      ],
+      "trap": [
+       "Picking one radio for everything without separating control from bulk data.",
+       "只選一種無線，沒有把控制和大量資料分開。"
+      ]
+     },
+     {
+      "q": [
+       "BLE uses far less power. Isn't it more efficient to send everything over BLE?",
+       "BLE 功耗低很多，全部走 BLE 不是更省嗎？"
+      ],
+      "a": [
+       "Lower power is not lower energy. Practical BLE throughput to a phone is about 1 Mbps, and the whole glasses SoC must stay awake for the transfer, so system power is maybe 30 to 40 mW, or about 30 to 40 nJ per bit. Wi-Fi at about 400 mW and 50 to 80 Mbps is about 5 to 8 nJ per bit, several times better, and it finishes quickly so the system can sleep. BLE wins only for small payloads, where Wi-Fi's fixed association cost dominates.",
+       "功率低不等於能量低。實際上 BLE 傳到手機大約 1 Mbps，而且整個眼鏡 SoC 在傳輸期間都得醒著，系統功耗大約 30 到 40 mW，也就是每 bit 約 30 到 40 nJ。Wi-Fi 約 400 mW、50 到 80 Mbps，每 bit 約 5 到 8 nJ，好好幾倍，而且很快傳完系統就能睡。BLE 只有在小資料時才贏，因為那時 Wi-Fi 的固定連線成本佔大宗。"
+      ],
+      "key": [
+       "Compare energy per bit including the host staying awake.",
+       "比每 bit 能量，而且要算主系統醒著的功耗。"
+      ],
+      "trap": [
+       "Comparing radio power in milliwatts without multiplying by transfer time.",
+       "只比射頻幾 mW，沒乘上傳輸時間。"
+      ]
+     },
+     {
+      "q": [
+       "Put numbers on a photo, a one-minute video and the break-even point.",
+       "用數字算一張照片、一分鐘影片，還有兩者的損益平衡點。"
+      ],
+      "a": [
+       "A 3 MB photo is 24 Mbit. Over BLE at 1 Mbps it takes 24 s at about 40 mW, roughly 1 J. Over Wi-Fi, association takes about 1.5 s at 250 mW (0.375 J) plus 0.5 s at 400 mW to transfer (0.2 J), roughly 0.6 J and much faster. A one-minute 1080p clip at 10 Mbps is 600 Mbit: 10 minutes over BLE, impractical, versus about 12 s and 5 J over Wi-Fi. Break-even is where 0.375 J of setup equals 40 nJ per bit, about 9 Mbit or around 1 MB, so small items go over BLE and media is batched for Wi-Fi. Voice at 16 kHz is 256 kbps raw but only 24 to 32 kbps with Opus or LC3, easy for BLE.",
+       "3 MB 照片是 24 Mbit。走 BLE 1 Mbps 要 24 秒，約 40 mW，大約 1 J。走 Wi-Fi，連線約 1.5 秒 × 250 mW（0.375 J），再加傳輸 0.5 秒 × 400 mW（0.2 J），約 0.6 J，而且快很多。一分鐘 1080p 影片以 10 Mbps 算是 600 Mbit：BLE 要 10 分鐘，不實際；Wi-Fi 約 12 秒、5 J。損益平衡點是 0.375 J 的建立成本等於每 bit 40 nJ 的時候，約 9 Mbit，也就是 1 MB 左右；所以小東西走 BLE，媒體批次走 Wi-Fi。語音 16 kHz 原始是 256 kbps，用 Opus 或 LC3 壓到 24 到 32 kbps，BLE 輕鬆傳。"
+      ],
+      "key": [
+       "Include Wi-Fi association energy and find the roughly 1 MB crossover.",
+       "要算進 Wi-Fi 連線的能量，找出約 1 MB 的交叉點。"
+      ],
+      "trap": [
+       "Ignoring the fixed setup cost, which makes Wi-Fi look better than it is for small payloads.",
+       "忽略固定建立成本，讓 Wi-Fi 在小資料時看起來比實際好。"
+      ]
+     },
+     {
+      "q": [
+       "What goes wrong in practice when both radios run on a frame next to the head?",
+       "兩個無線都放在貼著頭的鏡框上，實際會出什麼問題？"
+      ],
+      "a": [
+       "BLE and 2.4 GHz Wi-Fi share the band and often one antenna on a combo chip, so they must time-share through packet traffic arbitration; a Wi-Fi burst can cause audio dropouts. Moving Wi-Fi to 5 GHz separates the bands but loses range and suffers more from head absorption. The head detunes small antennas and SAR limits cap transmit power. On the phone side, joining the glasses' access point can cut the phone's own internet, and mobile OSes restrict background Wi-Fi, which are common user-facing failures. BLE latency is also a trade-off: connection intervals range from 7.5 ms to seconds.",
+       "BLE 和 2.4 GHz Wi-Fi 共用頻段，combo 晶片上常常還共用一根天線，所以要靠 PTA 做分時仲裁；Wi-Fi 一爆量，音訊就可能斷。把 Wi-Fi 移到 5 GHz 可以分開頻段，但距離變短、被頭部吸收更嚴重。頭會讓小天線失諧，SAR 限制也壓住發射功率。手機那端，連上眼鏡的 AP 可能讓手機自己斷網，手機 OS 又限制背景 Wi-Fi，這些都是使用者常碰到的問題。BLE 延遲也是取捨：connection interval 從 7.5 ms 到好幾秒都有。"
+      ],
+      "key": [
+       "Coexistence arbitration, body detuning, SAR and phone-OS behavior are the real limits.",
+       "共存仲裁、人體失諧、SAR 和手機 OS 行為才是真正的限制。"
+      ],
+      "trap": [
+       "Treating the link as a clean lab channel and ignoring the phone side.",
+       "把連線當成實驗室的乾淨通道，忽略手機那一端。"
+      ]
+     },
+     {
+      "q": [
+       "As architect, how would you design the link for the next generation?",
+       "身為架構師，下一代的連線你會怎麼設計？"
+      ],
+      "a": [
+       "Keep BLE as a permanently connected control plane and bring Wi-Fi up as a data plane only for batched transfers, with cached credentials and fast reconnect to shrink the setup cost. Use Wi-Fi 6 or 7 target wake time so the glasses can sleep between scheduled service periods, and LE Audio with LC3 for lower-power voice. Compress harder on device, for example HEVC instead of AVC, to cut bits. Design antenna placement and coexistence from day one, and test with real phones in background states rather than only in the lab.",
+       "BLE 維持永遠連著的控制平面，Wi-Fi 只在批次傳輸時才拉起當資料平面，並快取憑證、快速重連，壓低建立成本。用 Wi-Fi 6 或 7 的 TWT 讓眼鏡在排定的服務時段之間睡覺，用 LE Audio 和 LC3 降低語音功耗。在裝置上壓縮得更狠，例如用 HEVC 取代 AVC，減少 bit 數。天線位置和共存從第一天就設計進去，並且要用真實手機在背景狀態下測，而不是只在實驗室測。"
+      ],
+      "key": [
+       "Control plane on BLE, batched data plane on Wi-Fi with TWT, fewer bits, and coexistence designed in.",
+       "BLE 控制平面、Wi-Fi 批次資料平面加 TWT、減少 bit 數、共存從一開始就設計。"
+      ],
+      "trap": [
+       "Proposing a newer radio standard as the whole answer without changing traffic patterns.",
+       "只說換新的無線標準，卻不改流量模式。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "glasses-mics",
+    "px": "glasses",
+    "part": "g_mics",
+    "title": [
+     "Why do the glasses have several microphones instead of one?",
+     "為什麼眼鏡要放好幾顆麥克風，不能一顆就好？"
+    ],
+    "why": [
+     "It probes whether you understand spatial filtering, its physical limits from array size, and why always-on listening needs a separate low-power path.",
+     "看你懂不懂空間濾波、陣列尺寸帶來的物理限制，以及為什麼 always-on 聆聽需要獨立的低功耗路徑。"
+    ],
+    "wrap": [
+     "Several mics give spatial information: the mouth sits at a fixed spot about 9 cm away, so you can beamform toward it and reject bystanders, which single-channel ML cannot do because talkers share a spectrum. A 2 cm pair has only 58 µs of delay and aliases above about 8.6 kHz, so low-frequency directivity needs well-matched mics; 4 to 5 mics can give 10 to 15 dB against directional noise. Always-on listening must run on a 1.5 to 2 mW DSP island, about 5 percent of the battery, instead of the application processor. Wind, echo and drift are the failure modes, and the direction is neural spatial filters, VPU fusion and local processing.",
+     "多顆麥克風提供空間資訊：嘴巴固定在約 9 cm 外，可以把波束對準它、壓掉旁人，這是單通道 ML 做不到的，因為說話者頻譜都一樣。2 cm 的一對麥克風延遲只有 58 µs，約 8.6 kHz 以上會混疊，低頻指向性需要匹配良好的麥克風；4 到 5 顆對方向性噪音可壓 10 到 15 dB。Always-on 聆聽必須跑在 1.5 到 2 mW 的 DSP 小島上，約佔電池 5%，不能用主處理器。風噪、回音和飄移是失效模式，方向是神經空間濾波、VPU 融合和本機處理。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why do the glasses have several microphones instead of one?",
+       "為什麼眼鏡要放好幾顆麥克風，不能一顆就好？"
+      ],
+      "a": [
+       "With four or five MEMS mics on the frame you can beamform toward the wearer's mouth, which sits at a fixed, known position about 8 to 10 cm away, and suppress sound from other directions. Multiple mics also let you tell the wearer's near-field voice from a bystander's far-field voice, detect wind by low coherence between mics, and record spatial audio for video. One mic can only filter by spectrum and timing, not by direction.",
+       "鏡框上放四到五顆 MEMS 麥克風，就能把波束對準配戴者的嘴巴；嘴巴的位置固定且已知，大約在 8 到 10 cm 外，其他方向的聲音就能壓下去。多顆麥克風還能分辨配戴者的近場聲音和旁人的遠場聲音、用麥克風間的低相關性偵測風噪，也能為影片錄空間音訊。一顆麥克風只能用頻譜和時間特徵濾，沒辦法用方向濾。"
+      ],
+      "key": [
+       "Multiple mics add spatial information; the mouth is a fixed look direction.",
+       "多顆麥克風提供空間資訊，而嘴巴是固定的目標方向。"
+      ],
+      "trap": [
+       "Saying more mics just means louder or redundant pickup.",
+       "說多顆麥克風只是收音比較大聲或是備援。"
+      ]
+     },
+     {
+      "q": [
+       "Modern AI noise suppression is excellent. Isn't one good mic plus a neural network enough?",
+       "現在 AI 降噪很強，一顆好麥克風加神經網路不就夠了？"
+      ],
+      "a": [
+       "Single-channel ML suppression works on stationary or spectrally distinct noise, but another person talking next to you has the same spectrum as the wearer, so it cannot reliably tell whose voice it is. It also creates artifacts at low SNR. Spatial cues need at least two mics, so the robust design is a beamformer first, then an ML post-filter, often fused with a bone-conduction or voice-pickup accelerometer that only senses the wearer.",
+       "單通道 ML 降噪對穩態或頻譜明顯不同的噪音有效，但旁邊有人講話，頻譜跟配戴者一樣，它沒辦法可靠分辨是誰的聲音，低 SNR 時還會產生失真。空間線索至少要兩顆麥克風，所以穩健的做法是先 beamforming、再接 ML 後處理，常常再融合只感測配戴者本人的骨傳導或加速度計 VPU。"
+      ],
+      "key": [
+       "ML cannot separate same-spectrum talkers without spatial cues; combine beamforming and ML.",
+       "沒有空間線索，ML 分不開頻譜相同的說話者；要 beamforming 加 ML。"
+      ],
+      "trap": [
+       "Accepting that software can replace geometry.",
+       "接受「軟體可以取代幾何」這個說法。"
+      ]
+     },
+     {
+      "q": [
+       "Give me the numbers: spacing, delays, gain, and what always-on listening costs.",
+       "給數字：麥克風間距、延遲、增益，還有 always-on 聆聽要多少電。"
+      ],
+      "a": [
+       "Two mics 2 cm apart give a maximum delay of 0.02 / 343 ≈ 58 µs, under 3 samples at 48 kHz, and spatial aliasing above c / 2d ≈ 8.6 kHz. At 300 Hz the wavelength is 1.14 m, so a 2 cm array has little directivity at low frequency unless mics are matched within about 1 dB and a few degrees of phase. Simple two-mic delay-and-sum gives about 3 dB in diffuse noise; adaptive beamforming with 4 to 5 mics can reach roughly 10 to 15 dB against directional interferers. For always-on, one low-power digital mic is about 0.3 to 0.5 mW and a DSP with hardware VAD and wake word about 1 mW, so about 1.5 to 2 mW, or about 30 mWh over 16 h, about 5 percent of a 0.6 Wh battery. Doing it on the 50 mW application processor would need 0.8 Wh, more than the whole battery.",
+       "兩顆麥克風相距 2 cm，最大延遲是 0.02 / 343 ≈ 58 µs，在 48 kHz 下不到 3 個 sample；空間混疊從 c / 2d ≈ 8.6 kHz 開始。300 Hz 的波長是 1.14 m，2 cm 陣列在低頻幾乎沒有指向性，除非麥克風匹配到約 1 dB、相位幾度以內。兩顆麥克風簡單 delay-and-sum 在擴散噪音下約 3 dB；4 到 5 顆做自適應 beamforming，對方向性干擾大約能壓 10 到 15 dB。Always-on 部分，一顆低功耗數位麥克風約 0.3 到 0.5 mW，DSP 加硬體 VAD 和 wake word 約 1 mW，合計約 1.5 到 2 mW，16 小時約 30 mWh，約 0.6 Wh 電池的 5%。如果交給 50 mW 的主處理器，要 0.8 Wh，比整顆電池還多。"
+      ],
+      "key": [
+       "Array size versus wavelength limits low-frequency directivity; always-on must be milliwatts on a DSP island.",
+       "陣列尺寸相對波長限制了低頻指向性；always-on 必須在 DSP 小島上用 mW 等級跑。"
+      ],
+      "trap": [
+       "Claiming large beamforming gains at all frequencies from a centimeter-scale array.",
+       "宣稱公分級陣列在所有頻率都有很大的 beamforming 增益。"
+      ]
+     },
+     {
+      "q": [
+       "What breaks: wind, false wakes, and anything else?",
+       "會壞在哪？風噪、誤喚醒，還有什麼？"
+      ],
+      "a": [
+       "Wind is turbulence at each port, uncorrelated between mics and huge at low frequency, and beamformers amplify uncorrelated noise, so in wind you switch to the most sheltered mic or the voice-pickup sensor, reduce bandwidth, and rely on port mesh design. Wake word is a false-accept versus false-reject trade-off, often targeted around one false wake per day of audio. Speakers sit centimeters from the mics, so echo cancellation is mandatory. Sweat, dust and waterproof membranes attenuate or block ports, and mic mismatch drifts with age, which degrades beam nulls.",
+       "風噪是每個開孔處的亂流，各麥克風之間不相關、低頻能量超大，而 beamformer 反而會放大不相關噪音；所以有風時要切到最遮蔽的那顆麥克風或 VPU、降低頻寬，並靠開孔網布設計。Wake word 是誤接受和誤拒絕的取捨，常見目標大約是每天一次誤喚醒。喇叭離麥克風只有幾公分，回音消除一定要做。汗水、灰塵和防水膜會衰減甚至堵住開孔，麥克風的匹配度也會隨老化飄移，讓 beam 的零點變差。"
+      ],
+      "key": [
+       "Wind defeats beamforming, so you need detection and fallback; echo and mismatch also matter.",
+       "風噪會打敗 beamforming，需要偵測加備援路徑；回音和匹配也很重要。"
+      ],
+      "trap": [
+       "Assuming the beamformer helps in wind, when it usually makes it worse.",
+       "以為 beamformer 對風噪有幫助，其實通常更糟。"
+      ]
+     },
+     {
+      "q": [
+       "Where is this going, and what would you build?",
+       "接下來往哪走？你會怎麼做？"
+      ],
+      "a": [
+       "Neural spatial filters that learn from multichannel input, mic plus VPU fusion, on-device ASR on the NPU so audio need not leave the glasses, and hearing-assist modes that use the array to emphasize the person in front. Always-on power keeps falling with analog-domain VAD and sub-100 µW mic modes. I would build a dedicated always-on audio island with its own SRAM and power domain, add per-unit mic calibration in the factory, and keep wake-word audio local by design for privacy.",
+       "用多通道輸入訓練的神經空間濾波、麥克風加 VPU 融合、在 NPU 上做本機 ASR 讓音訊不用離開眼鏡，以及利用陣列放大正前方說話者的助聽模式。Always-on 功耗也在持續下降，例如類比域 VAD 和 100 µW 以下的麥克風模式。我會做一個專屬的 always-on 音訊小島，有自己的 SRAM 和電源域；工廠做逐台麥克風校正；wake word 的音訊從設計上就留在本機，保護隱私。"
+      ],
+      "key": [
+       "Dedicated low-power audio island, calibration, neural spatial filtering and local processing.",
+       "專屬低功耗音訊小島、校正、神經空間濾波和本機處理。"
+      ],
+      "trap": [
+       "Only saying better AI models, without the power domain or calibration story.",
+       "只說「AI 模型更好」，沒提電源域和校正。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "privacy-led",
+    "px": "glasses",
+    "part": "g_led",
+    "title": [
+     "Why must the capture LED on camera glasses be tied to the hardware?",
+     "為什麼相機眼鏡的錄影指示燈一定要跟硬體綁死？"
+    ],
+    "why": [
+     "It tests threat modeling: whether you can turn a social trust requirement into a hardware interlock that software cannot override.",
+     "考的是威脅建模：你能不能把一個社會信任的需求，轉成軟體無法繞過的硬體互鎖。"
+    ],
+    "wrap": [
+     "The capture LED is a promise to bystanders that no light means no capture, so it must hold even if the main software is compromised. That means a hardware interlock: LED driven from the sensor rail or gated with sensor power by a ROM-based secure controller, sequenced so it lights before the first exposure. It costs only 15 to 30 mW, about 2 to 3 percent of the video pipeline. Physical tampering remains possible, so the threat model targets remote and software attackers, adds cover detection and fails closed if the LED is open. The direction is hardware-wired indicators plus signed content provenance.",
+     "錄影 LED 是對旁人的承諾：燈不亮就沒在拍，所以主軟體被攻破時也必須成立。做法是硬體互鎖：LED 直接從 sensor 電源軌取電，或由跑 ROM 的安全控制器和 sensor 電源一起閘控，並安排時序讓燈在第一次曝光前就亮。它只花 15 到 30 mW，約錄影 pipeline 的 2% 到 3%。物理破壞仍然可能，所以威脅模型鎖定遠端和軟體攻擊者，加上遮蔽偵測，LED 開路時 fail-closed。方向是硬體直連指示燈加上簽章的內容來源證明。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why must the capture LED on camera glasses be tied to the hardware?",
+       "為什麼相機眼鏡的錄影指示燈一定要跟硬體綁死？"
+      ],
+      "a": [
+       "Bystanders cannot see the glasses being raised the way they see a phone, so the LED is the only signal to people who never consented. The promise has to be absolute: no light means no capture. If firmware alone drives the LED, a bug, a malicious update or a compromised app could record silently and the whole product category loses trust, and data-protection regulators and venues have already questioned whether a small LED is enough.",
+       "旁人看得到別人舉起手機，卻看不到眼鏡在拍，所以 LED 是給沒有同意的人唯一的訊號。這個承諾必須是絕對的：燈沒亮就一定沒在拍。如果 LED 只由韌體控制，一個 bug、一次惡意更新或被入侵的 app 就能偷偷錄影，整個產品類別都會失去信任；資料保護主管機關和各種場所也已經在質疑一顆小 LED 夠不夠。"
+      ],
+      "key": [
+       "The LED is a guarantee to non-users, so it must hold even if software is compromised.",
+       "LED 是對非使用者的保證，所以軟體被攻破時也必須成立。"
+      ],
+      "trap": [
+       "Describing the LED as a user notification feature rather than a bystander guarantee.",
+       "把 LED 說成給使用者看的通知功能，而不是給旁人的保證。"
+      ]
+     },
+     {
+      "q": [
+       "Why not just have firmware turn the LED on whenever the camera starts? Code review should be enough.",
+       "為什麼不讓韌體在相機啟動時把燈打開就好？code review 應該就夠了吧？"
+      ],
+      "a": [
+       "No. The application firmware is large and updatable, and any compromise of the main SoC breaks a software-only rule, which is exactly how older laptop webcam lights were shown to be bypassable. The guarantee has to live in a domain the main processor cannot override: derive the LED drive from the camera sensor's power rail or streaming signal, so powering the sensor physically lights the LED, or gate sensor power and LED together through a small secure controller with immutable ROM code.",
+       "不夠。應用韌體很大又能更新，主 SoC 只要被攻破，純軟體的規則就破功了，早期筆電 webcam 指示燈就被證明可以這樣繞過。保證必須放在主處理器無法改寫的地方：讓 LED 的驅動直接來自相機 sensor 的電源軌或串流訊號，sensor 一上電燈就物理性地亮；或用一顆跑不可改 ROM 程式的小型安全控制器，同時控制 sensor 電源和 LED。"
+      ],
+      "key": [
+       "Put the interlock below the main processor: rail-derived or secure-controller gated.",
+       "互鎖要放在主處理器之下：從電源軌取電，或由安全控制器閘控。"
+      ],
+      "trap": [
+       "Trusting code review or signed firmware as sufficient protection.",
+       "以為 code review 或韌體簽章就足夠保護。"
+      ]
+     },
+     {
+      "q": [
+       "Give me numbers: what does the LED cost, and how fast must the interlock be?",
+       "給數字：LED 要花多少電？互鎖要多快？"
+      ],
+      "a": [
+       "A daylight-visible LED at about 5 to 10 mA and about 2.8 V is 15 to 30 mW, only 2 to 3 percent of a roughly 1 W video pipeline, so there is no power excuse to dim it. Timing is the real requirement: a sensor takes tens of milliseconds from power-up to its first exposure, and a hardware path lights the LED in microseconds, so sequence the rails so the LED is on before sensor reset is released. A cover-detection photodiode sampled at about 10 Hz costs well under 1 mW.",
+       "白天看得見的 LED 大約 5 到 10 mA、2.8 V，約 15 到 30 mW，只佔約 1 W 錄影 pipeline 的 2% 到 3%，所以沒有理由為了省電把它調暗。真正的要求在時序：sensor 從上電到第一次曝光要幾十 ms，硬體路徑點亮 LED 只要 µs，所以電源時序要安排成 LED 先亮、再釋放 sensor reset。用光二極體偵測燈有沒有被遮住，以約 10 Hz 取樣，功耗遠低於 1 mW。"
+      ],
+      "key": [
+       "LED power is negligible; the interlock must light it before the first frame.",
+       "LED 功耗可忽略；互鎖必須在第一張 frame 之前把燈點亮。"
+      ],
+      "trap": [
+       "Arguing the LED is dimmed or blinked to save battery.",
+       "辯稱為了省電把燈調暗或閃爍。"
+      ]
+     },
+     {
+      "q": [
+       "What are the limits? Can it still be defeated?",
+       "這做法的極限在哪？還是能被破解嗎？"
+      ],
+      "a": [
+       "Yes, by physical means: tape or paint over the LED, or modifying the hardware. Cover detection helps but translucent tape can fool it, and anyone with a soldering iron can cut a trace, so the realistic threat model is remote and software attackers, not physical modification. A small LED is hard to see in bright sunlight beyond a few meters, and many people do not know what it means. Audio is often not covered because the assistant listens all the time. The LED itself can fail open, so design fail-closed: sense LED current and block capture if it is missing.",
+       "可以，用物理手段：貼膠帶、塗漆，或改硬體。遮蔽偵測有幫助，但半透明膠帶可能騙過它；拿烙鐵割一條線也能破，所以實際的威脅模型是遠端和軟體攻擊者，不是物理改機。小 LED 在大太陽下幾公尺外就很難看到，很多人也不知道它代表什麼。音訊常常沒涵蓋，因為助理一直在聽。LED 本身也可能開路故障，所以要設計成 fail-closed：偵測 LED 電流，沒電流就禁止拍攝。"
+      ],
+      "key": [
+       "State the threat model honestly and make LED failure block capture.",
+       "誠實說明威脅模型，並讓 LED 故障時禁止拍攝。"
+      ],
+      "trap": [
+       "Claiming the design is unbreakable, or forgetting the LED-failure case.",
+       "宣稱這設計無法破解，或忘了 LED 本身故障的情況。"
+      ]
+     },
+     {
+      "q": [
+       "Where should this go, and what would you specify as architect?",
+       "未來該往哪走？你當架構師會怎麼訂規格？"
+      ],
+      "a": [
+       "Laptops moved to hardware-wired camera indicators, and wearables are heading the same way, with regulators watching. Next steps are provenance, signing captures with content credentials such as C2PA so a file can show it was taken on a device with the indicator interlock, plus clearer indicators for audio-only recording. I would write the threat model first, require a hardware interlock with rail sequencing, open-LED detection and cover detection, keep the logic in ROM or hardware, and have it independently reviewed.",
+       "筆電已經改成硬體直連的相機指示燈，穿戴裝置也正在往同一方向走，主管機關也在盯。下一步是來源證明：用 C2PA 之類的 content credentials 為拍攝內容簽章，讓檔案能證明是在有指示燈互鎖的裝置上拍的；另外純錄音也要有更清楚的指示。我會先寫威脅模型，規格要求硬體互鎖加電源時序、LED 開路偵測和遮蔽偵測，邏輯放在 ROM 或硬體裡，並交給獨立團隊審查。"
+      ],
+      "key": [
+       "Hardware interlock plus fail-closed detection plus provenance, driven by an explicit threat model.",
+       "硬體互鎖、fail-closed 偵測加內容來源證明，全部由明確的威脅模型驅動。"
+      ],
+      "trap": [
+       "Focusing only on brighter LEDs instead of the trust chain.",
+       "只想把燈做更亮，而不是建立整條信任鏈。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "radar-4d",
+    "px": "av",
+    "part": "a_radar",
+    "title": [
+     "Robotaxis already have lidar and cameras. Why do they still carry radar?",
+     "Robotaxi 已經有 lidar 和攝影機了，為什麼還要裝雷達？"
+    ],
+    "why": [
+     "It checks whether you see sensors as complementary physics with independent failure modes, and whether you can quantify radar resolution.",
+     "看你是否把感測器當成物理特性互補、失效模式獨立的組合，以及能不能把雷達解析度算出來。"
+    ],
+    "wrap": [
+     "Robotaxis keep radar because 77 GHz waves see through rain and fog, measure radial velocity in one frame via Doppler, and fail independently of cameras and lidar. Legacy radar had 12 virtual channels and no elevation, so it ignored stationary targets; 4D imaging radar with about 192 channels reaches about 1 degree azimuth plus elevation. The numbers: range resolution c/2B of 3.75 cm at 4 GHz, angle about 1.3 degrees or 2.3 m at 100 m versus 17 cm for lidar, velocity about 0.1 m/s. Limits are multipath ghosts, low pedestrian RCS and radial-only velocity, so radar is the all-weather velocity sensor inside a cross-checking fusion design.",
+     "Robotaxi 保留雷達，是因為 77 GHz 能穿透雨霧、靠 Doppler 單一 frame 量出徑向速度，而且失效模式和攝影機、lidar 獨立。舊雷達只有 12 個虛擬通道、沒有仰角，所以忽略靜止物；4D 成像雷達約 192 個通道，水平約 1 度還有仰角。數字上：距離解析度 c/2B 在 4 GHz 下是 3.75 cm，角度約 1.3 度，100 m 處約 2.3 m，lidar 是 17 cm，速度約 0.1 m/s。極限是多路徑鬼影、行人 RCS 小、只有徑向速度，所以雷達是融合架構中互相驗證的全天候速度感測器。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Robotaxis already have lidar and cameras. Why do they still carry radar?",
+       "Robotaxi 已經有 lidar 和攝影機了，為什麼還要裝雷達？"
+      ],
+      "a": [
+       "Radar at 76 to 81 GHz has a wavelength of about 4 mm, so it passes through rain, fog, dust and snow far better than 905 or 1550 nm light, and it works in darkness and glare. It measures radial velocity directly from Doppler in a single frame and reaches 200 to 300 m on vehicles. Because the physics differ, its failure modes are largely independent of camera and lidar, which is exactly what a redundant perception stack needs.",
+       "76 到 81 GHz 的雷達波長約 4 mm，穿透雨、霧、灰塵和雪的能力遠勝 905 或 1550 nm 的光，而且不怕黑暗和逆光。它用 Doppler 在單一 frame 內直接量出徑向速度，對車輛的偵測距離可達 200 到 300 m。因為物理原理不同，它的失效模式和攝影機、lidar 大致獨立，這正是冗餘感知系統需要的。"
+      ],
+      "key": [
+       "Weather penetration, direct Doppler velocity and independent failure modes.",
+       "穿透天候、直接量 Doppler 速度、失效模式獨立。"
+      ],
+      "trap": [
+       "Saying radar is just a cheap legacy sensor for adaptive cruise control.",
+       "說雷達只是 ACC 用的便宜舊感測器。"
+      ]
+     },
+     {
+      "q": [
+       "But radar resolution is poor. Isn't it just a backup? What does 4D imaging radar change?",
+       "可是雷達解析度很差，它不就只是備援嗎？4D 成像雷達改變了什麼？"
+      ],
+      "a": [
+       "Conventional automotive radar has about 3 transmit and 4 receive antennas, 12 virtual channels, giving several degrees of azimuth resolution and no real elevation, so it cannot tell a stopped car from an overhead sign, which is why stationary returns were historically filtered. 4D imaging radar adds elevation and far more virtual channels, for example 12 by 16 equals 192 with cascaded chips, reaching about 1 degree azimuth and about 2 degrees elevation with thousands of points per frame. That makes it a primary detector in bad weather, not just a backup, though it is still coarser than lidar.",
+       "傳統車用雷達大約 3 發 4 收、12 個虛擬通道，水平解析度好幾度、幾乎沒有仰角，分不出停著的車和頭上的路牌，這也是過去要把靜止目標濾掉的原因。4D 成像雷達加入仰角，虛擬通道多很多，例如串接晶片做到 12 × 16 = 192 個，水平約 1 度、仰角約 2 度，每個 frame 有上千個點。這讓它在壞天氣變成主要偵測器，不只是備援，只是解析度仍比 lidar 粗。"
+      ],
+      "key": [
+       "Elevation and virtual-array size turn radar from a filter-stationary sensor into an imaging sensor.",
+       "仰角和虛擬陣列規模讓雷達從「濾掉靜止物」變成能成像的感測器。"
+      ],
+      "trap": [
+       "Not knowing why legacy radar ignored stationary objects.",
+       "不知道舊雷達為什麼會忽略靜止物體。"
+      ]
+     },
+     {
+      "q": [
+       "Give me the resolution arithmetic for range, angle and velocity.",
+       "給我距離、角度和速度解析度的算式。"
+      ],
+      "a": [
+       "Range resolution is c / 2B: 4 GHz of bandwidth gives 3.75 cm, a 1 GHz long-range mode gives 15 cm. Angular resolution is about 2 / N radians for N half-wavelength-spaced virtual elements, so about 86 elements in azimuth gives 2 / 86 ≈ 0.023 rad ≈ 1.3 degrees, which is about 2.3 m cross-range at 100 m, roughly a car width, versus about 17 cm for a 0.1 degree lidar. Velocity resolution is λ / 2T: with λ ≈ 3.9 mm and a 20 ms frame, about 0.1 m/s. Heavy rain at 77 GHz costs on the order of 10 dB/km one way, so a 200 m target loses only about 4 dB round trip, while dense fog can blind lidar beyond about 50 m.",
+       "距離解析度是 c / 2B：頻寬 4 GHz 是 3.75 cm，1 GHz 的長距模式是 15 cm。角度解析度大約是 2 / N 弧度，N 為半波長間距的虛擬陣元數，水平約 86 個就是 2 / 86 ≈ 0.023 rad ≈ 1.3 度，在 100 m 處約 2.3 m，差不多一台車寬；0.1 度的 lidar 只有約 17 cm。速度解析度是 λ / 2T：λ ≈ 3.9 mm、frame 20 ms，約 0.1 m/s。77 GHz 在大雨下單程約 10 dB/km 等級，200 m 目標來回只損失約 4 dB；濃霧則可能讓 lidar 超過約 50 m 就看不到。"
+      ],
+      "key": [
+       "c/2B, 2/N and λ/2T with numbers, and comparing 2.3 m to 17 cm cross-range at 100 m.",
+       "用數字講 c/2B、2/N、λ/2T，並比較 100 m 處 2.3 m 對 17 cm 的橫向解析度。"
+      ],
+      "trap": [
+       "Mixing up range resolution, which is excellent, with angular resolution, which is the weakness.",
+       "把很好的距離解析度和真正弱點的角度解析度混為一談。"
+      ]
+     },
+     {
+      "q": [
+       "What are radar's limits and failure modes in a city?",
+       "雷達在都市裡的極限和失效模式是什麼？"
+      ],
+      "a": [
+       "Multipath from guardrails, tunnels and buildings creates ghost targets, and metal plates or manhole covers cause false braking. Pedestrians have a small radar cross section, roughly minus 10 to 0 dBsm against 10 to 20 dBsm for cars, so they are harder to detect near clutter. Doppler gives only the radial component, so a pedestrian crossing perpendicular shows near zero Doppler. Interference grows as more vehicles carry radar, and a bumper fascia with metallic-flake paint can attenuate the signal. Angular resolution remains about ten times worse than lidar, so classification still leans on fusion.",
+       "護欄、隧道和建築造成多路徑，產生鬼影目標；鐵板或人孔蓋會造成誤煞。行人的雷達截面積小，大約 -10 到 0 dBsm，車輛是 10 到 20 dBsm，所以在雜波旁邊更難偵測。Doppler 只給徑向分量，垂直橫越的行人 Doppler 幾乎是零。裝雷達的車越多，互相干擾越嚴重；保險桿外殼若是含金屬片的烤漆，也會衰減訊號。角度解析度仍比 lidar 差約十倍，分類還是要靠融合。"
+      ],
+      "key": [
+       "Multipath, low RCS, radial-only velocity and interference; fusion is required.",
+       "多路徑、低 RCS、只有徑向速度、互相干擾；一定要融合。"
+      ],
+      "trap": [
+       "Claiming Doppler gives full velocity of every object.",
+       "宣稱 Doppler 能給出每個物體的完整速度向量。"
+      ]
+     },
+     {
+      "q": [
+       "Where is radar heading, and how would you use it as architect?",
+       "雷達往哪走？你當架構師會怎麼用它？"
+      ],
+      "a": [
+       "Robotaxi suites increasingly include several imaging radars around the vehicle. Processing is moving from CFAR point lists to learning on richer radar tensors and early fusion with camera, often with raw-ish data sent to central compute. Interference mitigation and better antenna arrays continue to improve resolution. As architect I would treat radar as the all-weather velocity sensor, require it whenever rain or fog is inside the operating domain, and design fusion so each modality can confirm or veto the others, with explicit handling of ghost targets.",
+       "Robotaxi 的感測套件越來越常在車身周圍放好幾顆成像雷達。處理方式正從 CFAR 點清單，轉向在更完整的雷達 tensor 上做學習並和攝影機早期融合，常把接近原始的資料送到中央運算。干擾抑制和更好的天線陣列也持續提升解析度。我當架構師會把雷達定位成全天候的速度感測器，只要營運範圍包含雨霧就一定要有，並把融合設計成各模態可以互相確認或否決，且明確處理鬼影目標。"
+      ],
+      "key": [
+       "Radar as the all-weather velocity sensor in a fusion design where modalities cross-check.",
+       "把雷達定位為全天候速度感測器，在融合架構中互相交叉檢查。"
+      ],
+      "trap": [
+       "Predicting lidar or cameras will make radar obsolete without addressing weather.",
+       "預測 lidar 或攝影機會讓雷達被淘汰，卻沒處理天候問題。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "av-fallback",
+    "px": "avflow",
+    "part": "a_fallback",
+    "title": [
+     "Why does a robotaxi need a separate fallback computer, plus redundant power and actuation?",
+     "為什麼 robotaxi 要有獨立的 fallback 電腦，連電源和致動器都要備援？"
+    ],
+    "why": [
+     "It tests whether you think in terms of common-cause failures and minimal risk conditions rather than just adding a second chip.",
+     "看你是從共因失效和最小風險狀態來思考，還是只會多放一顆晶片。"
+    ],
+    "wrap": [
+     "With no driver, a robotaxi must reach a minimal risk condition on its own, so the fallback chain of compute, power, sensing and actuation must be independent of the main stack. Two SoCs on one board share power, cooling, harness and software, so they fail together. At 18 m/s a 3 m/s² stop takes 54 m and 6 s; the main stack publishes a safe-stop trajectory every 100 ms and failover is detected in 30 to 50 ms, under a meter. Risks are hidden common causes, MRC choice, split-brain arbitration and latent faults, and the direction is dual power nets, diverse fallback software and regularly exercised failover.",
+     "沒有駕駛，robotaxi 必須自己進入最小風險狀態，所以 fallback 的運算、電源、感測和致動要和主系統獨立。同一塊板子上的兩顆 SoC 共用電源、散熱、線束和軟體，會一起壞。18 m/s 以 3 m/s² 停車要 54 m、6 秒；主系統每 100 ms 發布安全停車軌跡，切換在 30 到 50 ms 內偵測到，車只前進不到 1 m。風險在於隱藏共因、MRC 選擇、split-brain 仲裁和潛伏故障，方向是雙電網、異質 fallback 軟體和定期演練切換。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why does a robotaxi need a separate fallback computer, plus redundant power and actuation?",
+       "為什麼 robotaxi 要有獨立的 fallback 電腦，連電源和致動器都要備援？"
+      ],
+      "a": [
+       "There is no driver to take over. If the main compute, which may draw several hundred watts to over a kilowatt, crashes at 60 km/h, the vehicle must still reach a minimal risk condition, typically pulling over or stopping safely. That requires an independent chain: separate compute, separate power, enough sensing, and separate actuator channels, because a single-point failure anywhere would otherwise leave an uncontrolled vehicle.",
+       "車上沒有駕駛可以接手。如果功耗幾百瓦到一千瓦以上的主運算在時速 60 km 時當機，車子仍然必須進入最小風險狀態（MRC），通常是靠邊或安全停車。這需要一條獨立的鏈：獨立運算、獨立電源、足夠的感測，以及獨立的致動器通道；否則任何一個單點失效，都會變成一台失控的車。"
+      ],
+      "key": [
+       "No human fallback, so the system must reach a minimal risk condition through an independent chain.",
+       "沒有人類備援，系統必須靠獨立的鏈進入最小風險狀態。"
+      ],
+      "trap": [
+       "Saying the car just stops when the computer fails, without asking what commands the stop.",
+       "說電腦壞了車就停，卻沒想到是誰在下停車指令。"
+      ]
+     },
+     {
+      "q": [
+       "The main computer already has two SoCs. Isn't that redundancy enough?",
+       "主電腦本來就有兩顆 SoC，這樣的冗餘還不夠嗎？"
+      ],
+      "a": [
+       "Not by itself. Two SoCs on one board share the power supply, PCB, connectors, cooling, clock, network and usually the same software and model weights, so a rail fault, a coolant leak, a crash that cuts the harness, or a software bug triggered by the same input takes both down together. Real redundancy needs independence: a physically separate unit, its own power feed, separate network paths, and ideally diverse software such as a simpler, verifiable planner.",
+       "光這樣不夠。同一塊板子上的兩顆 SoC 共用電源、PCB、連接器、散熱、時脈、網路，通常還共用同一套軟體和模型權重；一個電源軌故障、冷卻液漏、撞擊切斷線束，或同一個輸入觸發的軟體 bug，都會讓兩顆一起掛。真正的冗餘要獨立：實體分開的單元、自己的電源、分開的網路路徑，最好還有不同的軟體，例如較簡單、可驗證的規劃器。"
+      ],
+      "key": [
+       "Redundancy without independence fails to common-cause faults.",
+       "沒有獨立性的冗餘，擋不住共因失效。"
+      ],
+      "trap": [
+       "Counting chips instead of analyzing shared dependencies.",
+       "只數晶片數量，不分析共用的相依性。"
+      ]
+     },
+     {
+      "q": [
+       "Size it: how far does the car travel, how fast must failover happen, and how much backup power?",
+       "算算看：車子要跑多遠？切換要多快？備援電源要多大？"
+      ],
+      "a": [
+       "At 65 km/h, about 18 m/s, a comfortable 3 m/s² stop takes 6 s and v² / 2a = 324 / 6 = 54 m, and pulling over may take 10 to 20 s. So the main system continuously publishes a safe-stop trajectory, refreshed around every 100 ms, that the fallback can execute. With a 10 ms heartbeat and a timeout of a few missed beats, detection takes about 30 to 50 ms, under 1 m of travel. The fallback might draw 50 to 100 W versus 500 W or more for the main stack; keeping it, hazard lights and remote-assist comms alive for 10 minutes at 200 W needs about 33 Wh on an independent supply.",
+       "時速 65 km 約 18 m/s，以舒適的 3 m/s² 減速停車要 6 秒，距離 v² / 2a = 324 / 6 = 54 m，靠邊停可能要 10 到 20 秒。所以主系統要持續發布一條安全停車軌跡，大約每 100 ms 更新，讓 fallback 可以直接執行。心跳 10 ms、漏掉幾拍就逾時，偵測約 30 到 50 ms，車子只前進不到 1 m。Fallback 大約 50 到 100 W，主系統 500 W 以上；要讓它、警示燈和遠端協助通訊撐 10 分鐘、200 W，獨立電源約需 33 Wh。"
+      ],
+      "key": [
+       "Stopping distance, detection time and a pre-computed safe-stop trajectory sized with numbers.",
+       "用數字算停車距離、偵測時間，並預先計算安全停車軌跡。"
+      ],
+      "trap": [
+       "Assuming the fallback must re-plan from scratch, or ignoring detection latency.",
+       "以為 fallback 要從頭重新規劃，或忽略偵測延遲。"
+      ]
+     },
+     {
+      "q": [
+       "What are the limits and failure modes of this architecture?",
+       "這種架構的極限和失效模式是什麼？"
+      ],
+      "a": [
+       "Hidden common causes: harnesses routed together, a shared ground, one cooling loop, one time source, or the fallback using the same cameras. The fallback has limited perception, so it can only handle simple stops, and stopping in lane on a highway can itself be dangerous, so the choice of MRC matters. The switchover logic is its own single point: who decides the main is bad, and how do you avoid split-brain where both computers command the actuators? Arbitration usually lives in the actuator ECUs. A backup that is never exercised hides latent faults, so it needs periodic self-tests. And all of it adds cost, weight and power.",
+       "隱藏的共因：線束走在一起、共地、同一個冷卻迴路、同一個時間源，或 fallback 用的是同一組攝影機。Fallback 感知能力有限，只能處理簡單的停車；在高速公路車道內停下來本身就可能危險，所以 MRC 怎麼選很重要。切換邏輯本身也是單點：誰判定主系統壞了？怎麼避免兩台電腦同時指揮致動器的 split-brain？仲裁通常放在致動器 ECU。從不啟用的備援會藏著潛伏故障，需要定期自我測試。而且這一切都會增加成本、重量和功耗。"
+      ],
+      "key": [
+       "Hidden common causes, MRC choice, arbitration and latent faults.",
+       "隱藏共因、MRC 的選擇、仲裁和潛伏故障。"
+      ],
+      "trap": [
+       "Assuming the switchover itself cannot fail.",
+       "以為切換機制本身不會壞。"
+      ]
+     },
+     {
+      "q": [
+       "Where is the industry going, and what would you do as architect?",
+       "業界往哪走？你當架構師會怎麼做？"
+      ],
+      "a": [
+       "Safety cases follow ISO 26262 for functional safety, ISO 21448 for performance limits and UL 4600 for autonomous systems. Architectures are moving to zonal E/E with two independent low-voltage power nets, each with its own DC-DC from the high-voltage pack and its own backup battery, lockstep safety-island cores on the main SoCs, and a diverse fallback stack. I would run FMEA and fault-tree analysis specifically for common causes, route left and right harnesses physically apart, keep the fallback's power, network and software independent, and exercise failover regularly in the fleet.",
+       "安全論證遵循 ISO 26262（功能安全）、ISO 21448（性能限制，SOTIF）和 UL 4600（自駕系統）。架構正走向 zonal E/E，兩個獨立的低壓電網，各自有從高壓電池來的 DC-DC 和自己的備援電池；主 SoC 上有 lockstep 的 safety island 核心，再加上異質的 fallback 堆疊。我會針對共因專門做 FMEA 和故障樹分析，左右線束實體分開走，fallback 的電源、網路和軟體都獨立，並在車隊中定期實際演練切換。"
+      ],
+      "key": [
+       "Independent power nets, diverse fallback, common-cause analysis and exercised failover.",
+       "獨立電網、異質 fallback、共因分析，並實際演練切換。"
+      ],
+      "trap": [
+       "Answering only more compute or more sensors.",
+       "只回答「更多運算或更多感測器」。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "dbw",
+    "px": "av",
+    "part": "a_dbw",
+    "title": [
+     "How do you make drive-by-wire steering and braking safe enough for a car with no driver?",
+     "沒有駕駛的車，線控轉向和煞車要怎麼做才夠安全？"
+    ],
+    "why": [
+     "It checks whether you know the difference between fail-safe and fail-operational and can connect fault timing to ISO 26262 metrics.",
+     "看你懂不懂 fail-safe 和 fail-operational 的差別，並能把故障時序連到 ISO 26262 的指標。"
+    ],
+    "wrap": [
+     "In a driverless car, shutting a failed actuator off is not safe while moving, so steering and braking must be fail-operational: dual-wound motors, two ECUs, two power feeds, two buses, and a primary plus secondary brake path, rated ASIL D. Timing is set by detection plus reaction under the fault-tolerant time interval, for example 50 plus 50 ms against a 300 to 500 ms lane departure, with every 100 ms being 1.8 m at 18 m/s, and hardware must meet under 10 FIT, 99 percent single-point and 90 percent latent-fault metrics. Remaining risks are mechanical single points, shared software or power, torque fights and latent faults, and the direction is steer-by-wire, dry brakes and zonal designs built from hazard analysis.",
+     "無人車行進中把壞掉的致動器關掉並不安全，所以轉向和煞車必須 fail-operational：雙繞組馬達、兩顆 ECU、兩路電源、兩條匯流排，加上主次兩條煞車路徑，等級 ASIL D。時序由「偵測 + 反應 < FTTI」決定，例如 50 + 50 ms 對上 300 到 500 ms 的偏出車道，18 m/s 下每 100 ms 是 1.8 m；硬體要達到低於 10 FIT、單點 99%、潛伏 90%。剩下的風險是機械單點、共用軟體或電源、搶扭力和潛伏故障，方向是 steer-by-wire、乾式煞車和從危害分析出發的 zonal 設計。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "How do you make drive-by-wire steering and braking safe enough for a car with no driver?",
+       "沒有駕駛的車，線控轉向和煞車要怎麼做才夠安全？"
+      ],
+      "a": [
+       "Without a human as mechanical backup, losing steering or braking is catastrophic, so the actuators must be fail-operational: no single fault may remove the function. Typical designs use dual-wound steering motors with two ECUs, two power feeds and two communication buses, each channel able to provide reduced but sufficient function. Braking combines a primary electro-hydraulic booster with a secondary stability-control module, with the electric parking brake as a last resort. Loss of steering or braking is usually rated ASIL D.",
+       "沒有人類當機械備援，失去轉向或煞車就是災難，所以致動器必須 fail-operational：任何單一故障都不能讓功能消失。典型設計是雙繞組轉向馬達配兩顆 ECU、兩路電源和兩條通訊匯流排，每個通道都能提供降級但足夠的功能。煞車則是主要的電子液壓助力器，搭配次要的車身穩定模組，電子手煞車當最後手段。失去轉向或煞車通常被評為 ASIL D。"
+      ],
+      "key": [
+       "Fail-operational dual-channel actuation rated ASIL D.",
+       "Fail-operational 的雙通道致動，等級 ASIL D。"
+      ],
+      "trap": [
+       "Describing a single ECU with software redundancy.",
+       "只講一顆 ECU 加軟體冗餘。"
+      ]
+     },
+     {
+      "q": [
+       "Isn't fail-safe enough? If something breaks, just shut it off.",
+       "Fail-safe 不就夠了？壞了就關掉啊。"
+      ],
+      "a": [
+       "The premise only holds when a human exists. In a conventional car, the safe state for an assist fault is assist off, because the driver can still steer the mechanical column. In a driverless car, off is not a safe state while moving: steering off at 60 km/h means an uncontrolled vehicle. So the system must stay operational, at least in a degraded mode, long enough to reach a minimal risk condition, and with full steer-by-wire and no column this is mandatory.",
+       "這個前提只在有人的時候成立。一般車輛輔助系統故障時，安全狀態是「關掉輔助」，因為駕駛還能轉機械轉向柱。無人車在行進中，「關掉」不是安全狀態：時速 60 km 時把轉向關掉就是失控。所以系統必須維持運作，至少在降級模式下撐到進入最小風險狀態；如果是完全沒有轉向柱的 steer-by-wire，這更是必要條件。"
+      ],
+      "key": [
+       "The safe state depends on whether a human fallback exists; driverless needs fail-operational.",
+       "安全狀態取決於有沒有人類備援；無人車需要 fail-operational。"
+      ],
+      "trap": [
+       "Agreeing that shutting down is always safe.",
+       "同意「關掉永遠是安全的」。"
+      ]
+     },
+     {
+      "q": [
+       "Give me the timing and reliability numbers.",
+       "給我時序和可靠度的數字。"
+      ],
+      "a": [
+       "Commands typically run at about 100 Hz, every 10 ms, on top of a perception and planning loop of around 100 ms. An electro-hydraulic booster can build strong braking pressure in roughly 150 to 200 ms; at 18 m/s every 100 ms is 1.8 m. Safety timing must satisfy detection time plus reaction time under the fault-tolerant time interval: if a wrong steering torque causes a lane departure in about 300 to 500 ms, you might allow about 50 ms to detect and 50 ms to switch channels. Each half of a dual-wound motor gives about 50 percent torque, enough at speed but not for full parking torque. ASIL D hardware targets are under 10 FIT, 1e-8 per hour, single-point fault metric at least 99 percent and latent fault metric at least 90 percent.",
+       "指令通常約 100 Hz，每 10 ms 一次，上面是約 100 ms 的感知與規劃迴圈。電子液壓助力器大約 150 到 200 ms 就能建立強煞車壓力；18 m/s 下每 100 ms 就是 1.8 m。安全時序必須滿足「偵測時間 + 反應時間 < FTTI」：如果錯誤的轉向扭力約 300 到 500 ms 就會偏出車道，可能分配約 50 ms 偵測、50 ms 切換通道。雙繞組馬達每一半約提供 50% 扭力，行進中夠用，但不夠原地打方向的全扭力。ASIL D 硬體目標是低於 10 FIT（1e-8 / 小時），單點故障指標至少 99%、潛伏故障指標至少 90%。"
+      ],
+      "key": [
+       "FDTI plus FRTI under FTTI, distance per 100 ms, and the ASIL D metrics.",
+       "FDTI + FRTI < FTTI、每 100 ms 的距離，以及 ASIL D 指標。"
+      ],
+      "trap": [
+       "Saying it should be as fast as possible without a fault-tolerant time interval.",
+       "只說「越快越好」，沒有 FTTI 的概念。"
+      ]
+     },
+     {
+      "q": [
+       "Where does dual-channel actuation still fail?",
+       "雙通道致動還會在哪裡失效？"
+      ],
+      "a": [
+       "Mechanical single points remain: one steering rack, one gear, a shared brake-fluid reservoir, which are handled by design margin and diagonal split circuits rather than duplication. Both ECUs can run the same buggy software, both channels can sit on one 12 V net, and a babbling node can flood a bus. Two healthy controllers can fight each other in a torque fight unless there is clear master and hot-standby arbitration. Backup channels that never act hide latent faults, so they need start-up tests. ASIL decomposition into two ASIL B(D) channels only works if you can actually argue independence.",
+       "機械單點還在：一根轉向齒條、一組齒輪、共用的煞車油壺，這些靠設計餘裕和對角分離迴路處理，而不是複製。兩顆 ECU 可能跑同一套有 bug 的軟體，兩個通道可能接在同一個 12 V 電網，某個節點亂發封包也可能塞爆匯流排。兩個都正常的控制器如果沒有明確的主從和熱備援仲裁，會互相搶扭力。從不動作的備援通道藏著潛伏故障，需要開機自我測試。ASIL D 拆成兩個 ASIL B(D) 通道，只有在真的能論證獨立性時才成立。"
+      ],
+      "key": [
+       "Mechanical single points, common software and power, torque fights, latent faults, and the independence argument.",
+       "機械單點、共用軟體與電源、搶扭力、潛伏故障，以及獨立性論證。"
+      ],
+      "trap": [
+       "Believing two channels automatically mean ASIL D.",
+       "以為兩個通道就自動等於 ASIL D。"
+      ]
+     },
+     {
+      "q": [
+       "Where is drive-by-wire heading, and how would you architect it?",
+       "線控往哪走？你會怎麼設計架構？"
+      ],
+      "a": [
+       "Steer-by-wire without a mechanical column is entering production, and dry electro-mechanical brakes without hydraulic fluid are emerging, both making fail-operational design mandatory. Zonal architectures, 48 V nets and time-sensitive Ethernet are replacing point-to-point wiring. I would start from hazard analysis to get an FTTI per hazard, then design two channels with power from separate DC-DC converters, separate harness routing, diverse monitoring, defined degraded modes with time limits, and periodic tests of the standby path.",
+       "沒有機械轉向柱的 steer-by-wire 正在進入量產，不用煞車油的乾式電子機械煞車也在出現，兩者都讓 fail-operational 設計變成必須。Zonal 架構、48 V 電網和 TSN 乙太網路正在取代點對點配線。我會從 HARA 開始，為每個危害訂出 FTTI，再設計兩個通道：電源來自分開的 DC-DC、線束分開走、異質監控、定義降級模式和時間上限，並定期測試備援路徑。"
+      ],
+      "key": [
+       "Start from hazards and FTTI, then build independent channels with defined degraded modes.",
+       "從危害和 FTTI 出發，建立獨立通道並定義降級模式。"
+      ],
+      "trap": [
+       "Listing technologies without tying them to hazards and timing.",
+       "只列技術名詞，沒連到危害和時序。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "fmcw",
+    "px": "lidar",
+    "part": "l_fmcw",
+    "title": [
+     "What does FMCW lidar give you that pulsed time-of-flight lidar does not?",
+     "FMCW lidar 比脈衝式 ToF lidar 多給了你什麼？"
+    ],
+    "why": [
+     "It tests whether you understand coherent detection physics and can turn chirp parameters into beat frequencies, ADC rates and laser requirements.",
+     "看你懂不懂相干偵測的物理，能不能把 chirp 參數換算成拍頻、ADC 速率和雷射規格。"
+    ],
+    "wrap": [
+     "FMCW lidar chirps a narrow-linewidth laser and mixes the echo with a local copy, so the beat gives range and Doppler gives radial velocity per point in one shot, with coherent detection that largely ignores sunlight and other lidars. It saves the 100 to 300 ms of frame differencing, but only radially. The numbers: c/2B is 15 cm at 1 GHz, a 200 m target beats at about 133 MHz with a 1e14 Hz/s slope, 30 m/s is about 39 MHz of Doppler, and a 400 m round trip needs linewidth under about 240 kHz. The costs are lasers, chirp linearity, limited points per channel and ADC power, so it suits long-range highway use today, with silicon photonics as the cost lever.",
+     "FMCW lidar 對窄線寬雷射做 chirp，再把回波和本地複本混頻，拍頻給距離、Doppler 給每點徑向速度，一次量到，而且相干偵測幾乎不受陽光和其他 lidar 干擾。它省下前後 frame 相減的 100 到 300 ms，但只有徑向分量。數字上：c/2B 在 1 GHz 是 15 cm，斜率 1e14 Hz/s 時 200 m 目標拍頻約 133 MHz，30 m/s 的 Doppler 約 39 MHz，400 m 來回需要線寬低於約 240 kHz。代價是雷射、chirp 線性度、每通道點數有限和 ADC 功耗，所以目前適合高速公路長距離應用，矽光子是降成本的關鍵。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "What does FMCW lidar give you that pulsed time-of-flight lidar does not?",
+       "FMCW lidar 比脈衝式 ToF lidar 多給了你什麼？"
+      ],
+      "a": [
+       "Pulsed lidar fires a nanosecond pulse and times the echo, R = c·t / 2, so 1 ns is 15 cm. FMCW sweeps the frequency of a narrow-linewidth laser, usually at 1550 nm, and mixes the return with a local copy; the beat frequency gives range, and the Doppler shift gives radial velocity for every point in a single measurement. Coherent detection only responds to light matching the local oscillator, so it largely ignores sunlight and other lidars, and it reaches near shot-noise-limited sensitivity with lower peak power.",
+       "脈衝式 lidar 發出 ns 級脈衝、量回波時間，R = c·t / 2，1 ns 就是 15 cm。FMCW 則掃描窄線寬雷射（通常 1550 nm）的頻率，把回波和本地複本混頻；拍頻給出距離，Doppler 頻移給出每個點的徑向速度，一次量測就得到。相干偵測只對和本地振盪器匹配的光有反應，所以幾乎不受陽光和其他 lidar 干擾，而且用較低峰值功率就能接近 shot-noise 極限的靈敏度。"
+      ],
+      "key": [
+       "Per-point radial velocity and interference immunity from coherent detection.",
+       "相干偵測帶來每點徑向速度和抗干擾能力。"
+      ],
+      "trap": [
+       "Saying FMCW just has longer range, without explaining coherence or Doppler.",
+       "只說 FMCW 距離比較遠，沒解釋相干或 Doppler。"
+      ]
+     },
+     {
+      "q": [
+       "Pulsed lidar can get velocity by differencing frames. Why do you need per-point Doppler?",
+       "脈衝式 lidar 用前後 frame 相減也能算速度，為什麼還要每個點的 Doppler？"
+      ],
+      "a": [
+       "Frame differencing needs segmentation and association across frames at 10 to 20 Hz, so a stable velocity takes two or three frames, about 100 to 300 ms, and differencing doubles the noise. Doppler gives instantaneous radial velocity per point in the first frame, which separates a pedestrian stepping out from static background immediately and even shows moving limbs. The correction is that it is only the radial component, so tracking is still needed for tangential motion; Doppler makes velocity earlier and per-point, not a replacement for tracking.",
+       "前後 frame 相減需要分割物體並跨 frame 對應，在 10 到 20 Hz 下要兩三個 frame、約 100 到 300 ms 才有穩定速度，而且相減會讓雜訊加倍。Doppler 在第一個 frame 就給每個點的瞬時徑向速度，行人一踏出來就能跟靜止背景分開，連擺動的手腳都看得出來。要修正的是：它只有徑向分量，切向運動還是要靠追蹤；Doppler 讓速度更早、以點為單位，但不是取代追蹤。"
+      ],
+      "key": [
+       "Doppler saves 100 to 300 ms of latency but only measures the radial component.",
+       "Doppler 省下 100 到 300 ms 延遲，但只量得到徑向分量。"
+      ],
+      "trap": [
+       "Claiming FMCW gives full 3D velocity per point.",
+       "宣稱 FMCW 每個點都有完整 3D 速度。"
+      ]
+     },
+     {
+      "q": [
+       "Work through the numbers: range resolution, beat frequency, Doppler, and laser coherence.",
+       "算給我看：距離解析度、拍頻、Doppler，以及雷射相干度。"
+      ],
+      "a": [
+       "Range resolution is c / 2B: 1 GHz of sweep gives 15 cm, 3 GHz gives 5 cm. With 1 GHz over 10 µs the slope is 1e14 Hz/s, so a target at 200 m gives a beat of 2 · 200 · 1e14 / 3e8 ≈ 133 MHz, which needs an ADC of a few hundred MS/s per channel. Doppler is 2v / λ: at 1550 nm, 1 m/s is about 1.3 MHz and 30 m/s about 39 MHz, so up and down chirps are needed to separate it from range. Coherence length must exceed the 400 m round trip, and L ≈ c / (π·Δν) gives a linewidth under about 240 kHz, so practical designs use lasers under about 100 kHz. A 10 µs dwell means only about 100,000 points per second per channel, so FMCW needs many parallel channels.",
+       "距離解析度是 c / 2B：掃頻 1 GHz 是 15 cm，3 GHz 是 5 cm。1 GHz 在 10 µs 內掃完，斜率是 1e14 Hz/s，200 m 的目標拍頻是 2 · 200 · 1e14 / 3e8 ≈ 133 MHz，每個通道需要幾百 MS/s 的 ADC。Doppler 是 2v / λ：1550 nm 下 1 m/s 約 1.3 MHz、30 m/s 約 39 MHz，所以要用上下 chirp 才能把它和距離分開。相干長度必須大於 400 m 的來回距離，L ≈ c / (π·Δν) 推得線寬要低於約 240 kHz，實務上會用 100 kHz 以下的雷射。每點停留 10 µs，每個通道每秒只有約 10 萬點，所以 FMCW 需要大量平行通道。"
+      ],
+      "key": [
+       "Beat frequency, ADC rate, Doppler scale and coherence-length linewidth from the formulas.",
+       "從公式推出拍頻、ADC 速率、Doppler 量級和相干長度對應的線寬。"
+      ],
+      "trap": [
+       "Giving no numbers, or forgetting the coherence-length requirement.",
+       "沒有數字，或忘了相干長度的要求。"
+      ]
+     },
+     {
+      "q": [
+       "So why isn't everyone using FMCW? What are the limits?",
+       "那為什麼大家不都用 FMCW？極限在哪？"
+      ],
+      "a": [
+       "Narrow-linewidth, linearly chirped lasers are expensive, and chirp nonlinearity smears the beat, so you need predistortion and calibration. Long dwell per point caps the point rate, forcing parallel channels, each with a coherent receiver, a fast ADC and DSP, which costs power. Up and down chirps to resolve range-Doppler ambiguity spend time, and phase noise and speckle degrade weak returns. The 1550 nm components cost more than 905 nm silicon parts, although 1550 nm allows more eye-safe power. Interference immunity is strong, not absolute.",
+       "窄線寬又要線性掃頻的雷射很貴，chirp 的非線性會讓拍頻模糊，需要預失真和校正。每點停留時間長，點速率受限，只好做平行通道，每個通道都要相干接收器、高速 ADC 和 DSP，很耗電。為了分開距離和 Doppler 而做的上下 chirp 也要花時間，相位雜訊和 speckle 會讓弱回波變差。1550 nm 元件比 905 nm 的矽元件貴，不過 1550 nm 能用比較高的人眼安全功率。抗干擾能力很強，但不是絕對免疫。"
+      ],
+      "key": [
+       "Laser cost, chirp linearity, point-rate limits and per-channel ADC/DSP power.",
+       "雷射成本、chirp 線性度、點速率限制和每通道 ADC/DSP 功耗。"
+      ],
+      "trap": [
+       "Saying FMCW is strictly better in every dimension.",
+       "說 FMCW 在每個面向都比較好。"
+      ]
+     },
+     {
+      "q": [
+       "Where is FMCW going, and when would you choose it as architect?",
+       "FMCW 往哪走？你當架構師什麼時候會選它？"
+      ],
+      "a": [
+       "The path to cost is silicon photonics: coherent receivers, splitters and possibly optical phased arrays integrated on chip to make many parallel channels cheap. FMCW is already used in some long-haul trucking programs, where 300 m plus range and early velocity matter at highway speed, while pulsed 905 and 1550 nm units dominate high-volume ADAS on cost. I would choose by operating domain: highway trucking favors FMCW, a cost-sensitive urban robotaxi may do fine with pulsed lidar plus imaging radar for velocity, and I would track photonic-integration maturity before committing.",
+       "降成本的路是矽光子：把相干接收器、分光器，甚至光學相位陣列整合到晶片上，讓大量平行通道變便宜。FMCW 已經用在一些長途卡車自駕計畫，因為高速公路上 300 m 以上的距離和提早知道速度很重要；而大量出貨的 ADAS 因成本仍以 905 和 1550 nm 脈衝式為主。我會依營運範圍選：高速公路卡車偏向 FMCW，成本敏感的都市 robotaxi 用脈衝式 lidar 加成像雷達取得速度可能就夠，並在決定前追蹤光子整合的成熟度。"
+      ],
+      "key": [
+       "Choose by operating domain; silicon photonics is the cost lever.",
+       "依營運範圍選擇；矽光子是降成本的槓桿。"
+      ],
+      "trap": [
+       "Declaring one lidar type the winner regardless of use case.",
+       "不看應用情境就宣布某種 lidar 勝出。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "lidar-scan",
+    "px": "lidar",
+    "part": "l_scan",
+    "title": [
+     "Spinning, MEMS or solid-state flash: how would you choose a lidar scanning architecture?",
+     "機械旋轉、MEMS 還是固態 flash：lidar 的掃描架構要怎麼選？"
+    ],
+    "why": [
+     "It tests whether you can connect scanning mechanism to link budget, field of view and reliability instead of repeating that solid-state is better.",
+     "看你能不能把掃描機制連到 link budget、視野和可靠度，而不是只會說固態比較好。"
+    ],
+    "wrap": [
+     "Spinning lidar gives 360 degrees and long range at the cost of moving parts and size; MEMS is compact with about 120 by 25 degrees but still has a moving mirror; flash has no moving parts but spreads its power over the whole field. Matching a 100 W scanned spot across 8192 pixels would need about 820 kW, so a realistic 4 kW flash gets about 1/200 the irradiance and, since range scales with its square root, about 14 m per pulse, or 20 to 50 m with accumulation. A 128-channel spinner at 10 Hz delivers about 2.3 million points per second but needs motion compensation. The practical answer is per-zone requirements: long-range roof units plus short-range blind-spot sensors, moving toward VCSEL-SPAD electronic scanning and eventually FMCW with phased arrays.",
+     "旋轉式 lidar 有 360 度和長距離，代價是可動件和體積；MEMS 小巧、視野約 120 × 25 度，但鏡子還是會動；flash 沒有可動件，卻把功率攤到整個視野。要讓 8192 個像素都達到 100 W 掃描光點的照度，需要約 820 kW，實際 4 kW 的 flash 只有約 1/200 照度，距離和平方根成正比，單發約 14 m，累積後約 20 到 50 m。128 通道旋轉式在 10 Hz 下約每秒 230 萬點，但需要運動補償。實務做法是依區域訂需求：車頂長距離加周圍短距補盲，並往 VCSEL-SPAD 電子掃描、最終往 FMCW 加相位陣列發展。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Spinning, MEMS or solid-state flash: how would you choose a lidar scanning architecture?",
+       "機械旋轉、MEMS 還是固態 flash：lidar 的掃描架構要怎麼選？"
+      ],
+      "a": [
+       "Spinning lidar rotates 32 to 128 laser channels for a 360 degree horizontal view with long range, proven on robotaxi roofs, but it has bearings and motors, is bulky and costly. MEMS steers the beam with a millimeter-scale mirror, giving a compact unit with roughly 120 by 25 degrees of view, but the mirror still moves and is sensitive to shock and temperature. Flash illuminates the whole scene at once with no moving parts, but range is short, so it suits blind-spot sensing. Optical phased arrays steer electronically and are still emerging, and many automotive units use rotating polygon or hybrid designs in a fixed housing.",
+       "機械旋轉式讓 32 到 128 個雷射通道一起轉，水平 360 度、距離長，在 robotaxi 車頂上已經驗證過，但有軸承和馬達，體積大又貴。MEMS 用毫米級的微鏡偏轉光束，體積小，視野大約 120 × 25 度，但鏡子還是會動，對衝擊和溫度敏感。Flash 一次照亮整個場景、沒有可動件，但距離短，適合補盲。光學相位陣列（OPA）用電子方式掃描，還在發展中；很多車用產品則是在固定外殼裡用旋轉多面鏡或混合式設計。"
+      ],
+      "key": [
+       "Each architecture trades field of view, range, size and moving parts differently.",
+       "每種架構在視野、距離、體積和可動件之間取捨不同。"
+      ],
+      "trap": [
+       "Listing types without the trade-off each one makes.",
+       "只列出種類，沒講各自的取捨。"
+      ]
+     },
+     {
+      "q": [
+       "Solid-state has no moving parts, so isn't it always more reliable? Why not use flash everywhere?",
+       "固態沒有可動件，不就一定比較可靠？為什麼不全部用 flash？"
+      ],
+      "a": [
+       "Two corrections. First, solid-state in marketing often includes MEMS, which does have a moving micro-mirror. Second, reliability is not the only requirement: flash must light the entire field of view in every shot, so each pixel gets only a small share of the laser power, limiting range to tens of meters at low reflectivity. That is fine for near-field coverage but not for detecting a dark object at 200 m on a highway. Spinning and polygon units have also accumulated long field life in fleets.",
+       "有兩點要修正。第一，行銷上的「固態」常常把 MEMS 也算進去，但 MEMS 其實有會動的微鏡。第二，可靠度不是唯一需求：flash 每一發都要照亮整個視野，每個像素只分到一小部分雷射功率，對低反射率目標的距離只有幾十公尺。這對近場覆蓋沒問題，但在高速公路上偵測 200 m 外的暗色物體就不行。旋轉式和多面鏡式產品在車隊中也已累積很長的實際使用壽命。"
+      ],
+      "key": [
+       "Flash spreads power across the whole field, trading range for no moving parts.",
+       "Flash 把功率攤到整個視野，用距離換掉可動件。"
+      ],
+      "trap": [
+       "Equating no moving parts with being better for all jobs.",
+       "把「沒有可動件」等同於「什麼都比較好」。"
+      ]
+     },
+     {
+      "q": [
+       "Quantify the flash range penalty and the point rate of a spinning unit.",
+       "量化 flash 的距離損失，再算一下旋轉式的點速率。"
+      ],
+      "a": [
+       "A scanning beam might use about 100 W peak into a 0.1 by 0.1 degree spot. A flash unit with 128 by 64 = 8192 pixels would need 8192 × 100 W ≈ 820 kW of peak power for the same irradiance per pixel, which is impossible. With a realistic peak of about 4 kW it delivers roughly 1/200 of the irradiance per pixel. For extended targets the return falls as 1/R², so range scales with the square root of irradiance: 200 m / √200 ≈ 14 m from a single pulse, and accumulating many pulses brings it to roughly 20 to 50 m. A 128-channel spinning lidar at 0.2 degree horizontal steps has 1800 points per revolution per channel; at 10 Hz that is 128 × 1800 × 10 ≈ 2.3 million points per second.",
+       "掃描式光束大約用 100 W 峰值打進 0.1 × 0.1 度的光點。128 × 64 = 8192 像素的 flash 要達到每像素相同照度，需要 8192 × 100 W ≈ 820 kW 峰值功率，不可能。實際約 4 kW 峰值，每像素照度只有約 1/200。對面積型目標，回波隨 1/R² 衰減，所以距離和照度的平方根成正比：200 m / √200 ≈ 14 m（單發），累積多發之後大約到 20 到 50 m。128 通道的旋轉式 lidar 以水平 0.2 度步進，每通道每圈 1800 點；10 Hz 下就是 128 × 1800 × 10 ≈ 230 萬點/秒。"
+      ],
+      "key": [
+       "Peak power per pixel and range scaling with the square root of irradiance.",
+       "每像素峰值功率，以及距離隨照度平方根縮放。"
+      ],
+      "trap": [
+       "Claiming flash has the same range if you just use a bigger laser.",
+       "說 flash 只要換大雷射就能有一樣的距離。"
+      ]
+     },
+     {
+      "q": [
+       "What are the failure modes and limits of each approach?",
+       "每種做法的失效模式和極限是什麼？"
+      ],
+      "a": [
+       "Spinning: bearing and motor wear, rooftop exposure, size and cost, and a rolling-shutter effect because one rotation takes 100 ms, so points need ego-motion compensation. MEMS: a mirror of a few millimeters limits receive aperture and therefore range, resonant frequency drifts with temperature, and automotive shock and vibration can excite or damage it, while a wider field means larger mirror angles. Flash: short range, sunlight background and crosstalk. OPA: side lobes, optical loss and beam divergence. All of them need window cleaning and heating, because a dirty or iced window blinds any lidar.",
+       "旋轉式：軸承和馬達磨耗、車頂曝曬、體積和成本，而且轉一圈要 100 ms，有類似 rolling shutter 的效應，點雲要做自車運動補償。MEMS：幾毫米的鏡子限制了接收孔徑，也就限制了距離；共振頻率隨溫度飄移，車用的衝擊和振動可能激發或損壞它，視野越寬鏡子擺角越大。Flash：距離短、受陽光背景和串擾影響。OPA：旁瓣、光學損耗和光束發散。全部都需要窗口清潔和加熱，因為窗口髒了或結冰，任何 lidar 都會瞎。"
+      ],
+      "key": [
+       "Name the specific failure mechanism per architecture, including motion distortion and window contamination.",
+       "說出每種架構具體的失效機制，包括運動失真和窗口髒污。"
+      ],
+      "trap": [
+       "Saying spinning lidar just wears out, without other trade-offs.",
+       "只說旋轉式會磨損，沒有其他取捨。"
+      ]
+     },
+     {
+      "q": [
+       "Where is the industry going, and how would you specify a sensor suite?",
+       "業界往哪走？你會怎麼訂感測器套件的規格？"
+      ],
+      "a": [
+       "Robotaxis typically mount a long-range spinning or hybrid unit on the roof plus several short-range blind-spot lidars around the body. Consumer ADAS uses forward-facing hybrid solid-state units with a 1D mechanical axis and many VCSEL-SPAD channels behind the windshield or on the roof. Addressable VCSEL and SPAD arrays are making electronic scanning cheaper, and FMCW with optical phased arrays is the long-term bet. I would specify per zone, range at 10 percent reflectivity, angular resolution, field of view and frame rate, then pick the architecture per zone, validated for automotive vibration, temperature and cleaning.",
+       "Robotaxi 一般在車頂放一顆長距離旋轉式或混合式，車身周圍再放幾顆短距補盲 lidar。消費車的 ADAS 則用前向的混合固態式，一個機械軸搭配大量 VCSEL-SPAD 通道，裝在擋風玻璃後或車頂。可定址的 VCSEL 和 SPAD 陣列讓電子掃描變便宜，FMCW 加 OPA 則是長期押注。我會依區域訂規格：10% 反射率下的距離、角解析度、視野和 frame rate，再為每個區域選架構，並通過車規振動、溫度和清潔驗證。"
+      ],
+      "key": [
+       "Specify requirements per zone, then mix architectures.",
+       "依區域訂需求，再混搭不同架構。"
+      ],
+      "trap": [
+       "Choosing a single lidar type for the whole vehicle.",
+       "整台車只選一種 lidar。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "hamr",
+    "px": "hdd",
+    "part": "h_head",
+    "title": [
+     "Why do hard drives need HAMR or MAMR at all? Why not just keep shrinking the bits?",
+     "硬碟為什麼需要 HAMR 或 MAMR？繼續把 bit 做小不就好了？"
+    ],
+    "why": [
+     "Tests whether you understand the magnetic recording trilemma (SNR, thermal stability, writability) and can judge a new technology by its physics and its reliability, not its marketing.",
+     "看你懂不懂磁記錄的三難困境（SNR、熱穩定性、可寫性），並能從物理和可靠度判斷新技術，而不是背行銷名詞。"
+    ],
+    "wrap": [
+     "HDDs need energy assist because of the trilemma: smaller grains for SNR fall below the KuV of about 60 kT stability limit, and high-Ku media like FePt need around 7 T to switch while heads top out near 2.4 T. HAMR heats the spot to about 450 degrees C for a nanosecond so it can be written; MAMR helps with a microwave oscillator but with less headroom. At 1.5 Tb per square inch a 3.5-inch platter holds about 3 TB, so ten platters give about 30 TB. The reliability risk is the near-field transducer and head-disk interface, tied to write workload. Long term the limit is IOPS per TB and rebuild time, so HDDs belong in a capacity tier behind flash.",
+     "硬碟需要能量輔助是因為三難：為了 SNR 縮小晶粒，就跌破 KuV 約 60 kT 的穩定門檻；改用 FePt 這種高 Ku 介質，又需要約 7 T 才翻得動，但磁頭上限約 2.4 T。HAMR 把寫入點加熱到約 450°C、約 1 ns 讓它可寫；MAMR 用微波振盪器輔助，但天花板比較低。1.5 Tb/in² 時一片 3.5 吋碟約 3 TB，10 片約 30 TB。可靠度風險在 NFT 和磁頭碟片介面，跟寫入量有關。長期的限制是每 TB IOPS 和重建時間，所以 HDD 應該放在快閃後面當容量層。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why do hard drives need HAMR or MAMR at all? Why not just keep shrinking the bits?",
+       "硬碟為什麼需要 HAMR 或 MAMR？繼續把 bit 做小不就好了？"
+      ],
+      "a": [
+       "Each bit is stored in a group of magnetic grains, and SNR depends on having enough grains per bit, so smaller bits need smaller grains. But a grain only stays magnetized if its anisotropy energy KuV is about 60 times kT or more; below that, thermal energy flips it within years, which is the superparamagnetic limit. You can keep small grains stable by using a higher-Ku material such as FePt, but then the coercivity is far beyond what any write head can produce. HAMR heats the spot with a laser so the medium becomes writable for a nanosecond, then cools it into a stable state; MAMR uses a microwave field to help switching instead.",
+       "每個 bit 是由一群磁性晶粒組成，SNR 取決於每個 bit 有多少晶粒，所以 bit 要變小，晶粒就得變小。但晶粒要保持磁化，異向性能量 KuV 大約要是 kT 的 60 倍以上；低於這個值，熱擾動幾年內就會把它翻掉，這就是超順磁極限（superparamagnetic limit）。可以改用 Ku 很高的材料（例如 FePt）讓小晶粒也穩定，但它的矯頑力遠超過任何寫入磁頭能產生的磁場。HAMR 用雷射把寫入點加熱，讓介質在約 1 ns 內變得可寫，冷卻後就鎖住；MAMR 則是用微波場幫忙翻轉。"
+      ],
+      "key": [
+       "Name the trilemma: small grains for SNR, high Ku for stability, and then the head cannot write; energy assist breaks the deadlock.",
+       "講出三難：小晶粒換 SNR、高 Ku 換穩定，結果磁頭寫不動；能量輔助就是用來打破這個僵局。"
+      ],
+      "trap": [
+       "Saying HAMR just makes bits smaller without explaining why plain perpendicular recording cannot.",
+       "只說「HAMR 讓 bit 更小」，卻講不出為什麼傳統 PMR 做不到，會被認為只是背名詞。"
+      ]
+     },
+     {
+      "q": [
+       "Isn't a stronger write head enough? Or isn't MAMR the easier path since it has no laser?",
+       "那把寫入磁頭做強一點不行嗎？或者 MAMR 沒有雷射，不是比較簡單？"
+      ],
+      "a": [
+       "A stronger head is capped by materials: the best pole material, FeCo, saturates around 2.4 T, while FePt anisotropy fields are around 7 T or more, so no conventional head can switch it at room temperature. MAMR is easier to manufacture because it adds a spin-torque oscillator in the write gap instead of a laser, and variants like energy-assisted PMR shipped first. But its assist is smaller, a few tens of percent in effective field, so its density headroom is closer to an incremental step. HAMR is harder but can use media with roughly ten times the anisotropy, which is why its roadmap goes much further.",
+       "磁頭強度被材料卡住：最好的磁極材料 FeCo 飽和磁通約 2.4 T，而 FePt 的異向性磁場約 7 T 以上，常溫下傳統磁頭根本翻不動。MAMR 在寫入間隙放一顆自旋力矩振盪器（STO），不用雷射，量產比較容易，類似的 energy-assisted PMR 也比較早出貨。但它的輔助比較小，有效磁場大概只提升幾十個百分比，密度空間比較像漸進式改良。HAMR 難做，但可以用異向性大約高 10 倍的介質，所以它的路線圖能走得更遠。"
+      ],
+      "key": [
+       "Quantify the head limit (about 2.4 T) versus media need (about 7 T) and position MAMR as lower risk but lower headroom.",
+       "用數字對比磁頭上限（約 2.4 T）與介質需求（約 7 T），並把 MAMR 定位成風險低、但天花板也低。"
+      ],
+      "trap": [
+       "Treating MAMR and HAMR as interchangeable, or claiming a better coil solves it.",
+       "把 MAMR 和 HAMR 當成可以互換，或以為線圈做好一點就能解決。"
+      ]
+     },
+     {
+      "q": [
+       "Give me a number: how does areal density turn into drive capacity?",
+       "給個數字：面密度怎麼換算成整顆硬碟的容量？"
+      ],
+      "a": [
+       "A 3.5-inch platter records from roughly 0.8 to 1.8 inch radius, so one surface is about pi times (1.8 squared minus 0.8 squared), about 8 square inches. At 1.5 Tb per square inch that is about 12 Tb, or 1.5 TB raw per surface and 3 TB per platter; after servo, ECC and spare overhead, roughly 2.5 to 3 TB usable. Ten platters gives about 30 TB, which matches current HAMR products. At 1 Tb per square inch each bit is about 645 square nanometers, roughly 25 by 26 nm, holding only about ten 8 nm grains, which shows how little room is left.",
+       "3.5 吋碟片的記錄區大約從半徑 0.8 吋到 1.8 吋，單面面積約 π ×（1.8² − 0.8²）≈ 8 平方吋。以 1.5 Tb/in² 計算約 12 Tb，也就是單面原始約 1.5 TB、每片約 3 TB；扣掉 servo、ECC、備用區後大約剩 2.5 到 3 TB 可用。10 片碟就是約 30 TB，跟目前的 HAMR 產品對得上。1 Tb/in² 時每個 bit 約 645 nm²，大約 25 × 26 nm，裡面只放得下約 10 顆 8 nm 晶粒，可見剩下的空間有多小。"
+      ],
+      "key": [
+       "Do the annulus area times density times platter count, and convert bit area into grains per bit.",
+       "用環形面積 × 面密度 × 碟片數算出容量，再把 bit 面積換算成每 bit 幾顆晶粒。"
+      ],
+      "trap": [
+       "Quoting a capacity without being able to derive it, or forgetting format overhead.",
+       "只報容量數字卻推不出來，或忘了扣格式化 overhead。"
+      ]
+     },
+     {
+      "q": [
+       "So what is the catch? How reliable is a laser flying a few nanometers over the disk?",
+       "那代價是什麼？一顆雷射在離碟片幾奈米的地方飛，可靠度怎麼樣？"
+      ],
+      "a": [
+       "The weak spot is not the laser diode itself but the near-field transducer, a tiny plasmonic antenna that focuses light to a spot of a few tens of nanometers and gets very hot itself. It can deform or recess over time, and the heated medium, around 400 to 450 degrees C at the spot, can outgas or pick up contamination at the head-disk interface. The laser is on only during writes, so reliability is specified by write workload, and vendors now ship HAMR drives with the same MTBF and around 550 TB per year workload ratings as conventional drives. The failure modes to watch are gradual write-quality degradation and head wear rather than sudden laser death, so monitoring and head-level health metrics matter.",
+       "弱點其實不是雷射二極體本身，而是近場轉換器（NFT），它是一個把光聚焦到幾十奈米的電漿子天線，自己也會很燙。長時間下它可能變形或後縮，而被加熱到約 400 到 450°C 的介質也可能在磁頭與碟片介面產生出氣或污染。雷射只在寫入時開，所以可靠度跟寫入量綁在一起；廠商現在出貨的 HAMR 硬碟，MTBF 和約 550 TB/年的工作負載規格都跟傳統硬碟一樣。要注意的失效模式是寫入品質慢慢劣化和磁頭磨耗，不是雷射突然掛掉，所以監控與磁頭層級的健康指標很重要。"
+      ],
+      "key": [
+       "Identify the NFT and head-disk interface as the reliability risk, tied to write workload.",
+       "指出 NFT 和磁頭碟片介面才是可靠度風險，而且跟寫入量有關。"
+      ],
+      "trap": [
+       "Saying the laser will burn out or, the opposite, that it is no different from a normal drive, without naming the mechanism.",
+       "說「雷射會燒掉」或反過來說「跟一般硬碟一樣」，卻講不出實際機制。"
+      ]
+     },
+     {
+      "q": [
+       "Where does this go next, and how would you position HDDs against QLC SSDs as an architect?",
+       "接下來會往哪走？如果你是架構師，HDD 跟 QLC SSD 要怎麼分工？"
+      ],
+      "a": [
+       "HAMR roadmaps target 4 to 5 Tb per square inch, roughly 50 TB and beyond, and heated-dot recording on patterned media is the longer-term path toward around 10 Tb per square inch. The HDD's argument is cost per TB, still several times cheaper than QLC, plus decent TB per watt at idle-heavy duty. Its weakness is IOPS per TB: a drive still does about 150 to 200 random IOPS whether it is 10 TB or 50 TB, so bigger drives get colder per TB and rebuild times stretch to days. As an architect I would put HDDs in a cold and warm capacity tier behind flash, with erasure coding across failure domains, and size for rebuild time and IOPS per TB, not just raw capacity.",
+       "HAMR 路線圖目標是 4 到 5 Tb/in²，大約 50 TB 以上；更長期是在圖案化介質上做 heated-dot recording，往約 10 Tb/in² 走。HDD 的優勢是每 TB 成本，仍比 QLC 便宜好幾倍，而且以閒置為主的負載下每瓦 TB 也不錯。弱點是每 TB 的 IOPS：不管 10 TB 還是 50 TB，一顆碟還是只有約 150 到 200 random IOPS，容量越大每 TB 就越「冷」，重建時間也拉長到好幾天。我會把 HDD 放在快閃後面的冷／溫容量層，跨故障域做 erasure coding，規劃時看重建時間和每 TB IOPS，而不是只看原始容量。"
+      ],
+      "key": [
+       "Bring in IOPS per TB and rebuild time as the real limit on ever-larger drives.",
+       "提出每 TB IOPS 和重建時間，才是硬碟越做越大的真正限制。"
+      ],
+      "trap": [
+       "Predicting SSDs will simply kill HDDs, ignoring cost per TB, or ignoring that bigger drives get slower per TB.",
+       "直接說 SSD 會取代 HDD，忽略每 TB 成本，或沒想到大容量碟每 TB 效能更差。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "helium",
+    "px": "hdd",
+    "part": "h_seal",
+    "title": [
+     "Why are high-capacity hard drives filled with helium?",
+     "為什麼大容量硬碟裡面要灌氦氣？"
+    ],
+    "why": [
+     "Checks whether you can connect gas properties to drag, flutter, power and platter count, and whether you think about the seal as a lifetime reliability item.",
+     "看你能不能把氣體性質連到阻力、碟片顫動、功耗和碟片數，並且把密封當成整個壽命期的可靠度問題來看。"
+    ],
+    "wrap": [
+     "Helium is about one seventh the density of air, so drag and turbulence drop, cutting spindle power by roughly 20 percent and reducing flutter so platters can be thinner and tracks tighter, going from 5 to 6 platters in air to 10 or more. You cannot use vacuum because the head flies on a gas bearing about 1 to 2 nm high. A laser-welded seal leaking about 1e-8 atm·cc/s loses under 1 percent of gas per year, so normal permeation is not the problem; seal defects are, and they show up as rising errors as fly height changes. Monitor the helium SMART trend, and treat sealing as the platform that makes HAMR and dual actuators work.",
+     "氦氣密度約是空氣的 1/7，阻力和亂流下降，主軸功耗省約 20%，碟片顫動變小，所以碟片可以更薄、磁軌更窄，從空氣的 5 到 6 片變成 10 片以上。不能抽真空，因為磁頭是靠約 1 到 2 nm 高的氣墊飛行。雷射焊接密封約 1e-8 atm·cc/s 的洩漏率，一年漏不到 1%，所以正常滲透不是問題，密封缺陷才是，會隨飛行高度改變表現為錯誤增加。要監控氦氣 SMART 趨勢，並把密封當成讓 HAMR 和雙讀寫臂可行的平台。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why are high-capacity hard drives filled with helium?",
+       "為什麼大容量硬碟裡面要灌氦氣？"
+      ],
+      "a": [
+       "Helium is about one seventh the density of air, so the spinning platters and the arm see much less aerodynamic drag and turbulence. Less drag means lower spindle power, and less turbulence means less disk flutter and arm buffeting, so the servo can hold tighter tracks. Because flutter is lower, platters can be made thinner and spaced closer, fitting more platters in the same 1-inch-high 3.5-inch form factor. Helium also conducts heat several times better than air, so the drive runs a few degrees cooler.",
+       "氦氣密度約只有空氣的 1/7，旋轉的碟片和讀寫臂受到的空氣阻力和亂流都小很多。阻力小，主軸馬達功耗就低；亂流小，碟片顫動（flutter）和讀寫臂晃動就少，servo 可以把磁軌追得更緊。因為顫動變小，碟片可以做得更薄、間距更近，同樣 1 吋高的 3.5 吋外殼裡可以塞更多片。氦氣的導熱也比空氣好好幾倍，所以硬碟溫度會低幾度。"
+      ],
+      "key": [
+       "Low density gives less drag and flutter, which gives power savings, tighter tracks and more, thinner platters.",
+       "低密度帶來低阻力、低顫動，進而換到省電、更窄的磁軌，以及更多、更薄的碟片。"
+      ],
+      "trap": [
+       "Saying helium is for cooling only, or that it is just to keep dust out.",
+       "只說氦氣是為了散熱，或只是為了防塵，沒抓到重點。"
+      ]
+     },
+     {
+      "q": [
+       "If less gas is better, why not pull a vacuum instead?",
+       "既然氣體越少越好，那為什麼不乾脆抽真空？"
+      ],
+      "a": [
+       "The premise is wrong: the head needs gas. The slider flies on a gas bearing only about 1 to 2 nanometers of clearance at the read element, and that bearing is what keeps it from crashing into the platter at about 100 km/h relative speed. In vacuum there is no lift and also no convection, so heat from the spindle and heads could not leave the stack. Helium is the sweet spot: an inert, low-density gas that still forms a bearing, though the slider's air-bearing surface has to be redesigned because helium's mean free path is about three times longer than air's.",
+       "這個前提錯了：磁頭需要氣體。滑塊（slider）是靠氣體軸承飛行的，讀取元件處的間隙只有約 1 到 2 nm，就是這層氣墊讓它在約時速 100 公里的相對速度下不會撞上碟片。真空就沒有升力，也沒有對流，主軸和磁頭的熱散不出去。氦氣剛好是平衡點：惰性、密度低，但仍能形成氣墊；只是因為氦氣的平均自由徑約是空氣的 3 倍，滑塊的氣墊面要重新設計。"
+      ],
+      "key": [
+       "Correct the premise: the flying head depends on a gas bearing, so the goal is a light inert gas, not no gas.",
+       "修正前提：飛行磁頭靠氣體軸承，所以要的是輕的惰性氣體，不是沒有氣體。"
+      ],
+      "trap": [
+       "Agreeing that vacuum would be better shows you do not know how the head flies.",
+       "附和「真空更好」，代表不知道磁頭是怎麼飛的。"
+      ]
+     },
+     {
+      "q": [
+       "Put numbers on it: platters, power, and how fast does the helium leak?",
+       "給數字：碟片數、功耗，還有氦氣漏得多快？"
+      ],
+      "a": [
+       "Air-filled 3.5-inch drives topped out around 5 to 6 platters; helium drives went to 7, then 8, 9, and now 10 or more with thinner substrates. Early helium drives cut idle power by roughly 20 to 25 percent, for example from about 7.5 W to about 5.5 W, and with more capacity per drive the watts per TB improved far more. For the leak, assume a laser-welded seal with a leak rate around 1e-8 atm·cc/s: over a year of about 3.2e7 seconds that is about 0.3 cc, against roughly 50 cc of internal gas, or under 1 percent per year. That is why vendors can spec helium retention well beyond the 5-year warranty.",
+       "充空氣的 3.5 吋硬碟大約只能塞 5 到 6 片；氦氣硬碟從 7 片、8 片、9 片，到現在搭配更薄的基板可以做到 10 片以上。早期氦氣碟的閒置功耗大約降 20% 到 25%，例如從約 7.5 W 降到約 5.5 W；再加上單顆容量變大，每 TB 的瓦數改善更多。漏氣的部分，假設雷射焊接密封的洩漏率約 1e-8 atm·cc/s：一年約 3.2e7 秒，約漏 0.3 cc；內部氣體約 50 cc，一年不到 1%。所以廠商可以把氦氣保持時間規格訂得遠超過 5 年保固。"
+      ],
+      "key": [
+       "Convert leak rate to percent per year and connect platter count and power to watts per TB.",
+       "把洩漏率換算成每年百分比，並把碟片數和功耗連到每 TB 瓦數。"
+      ],
+      "trap": [
+       "Saying helium leaks through everything so the drive dies quickly, without estimating it.",
+       "說「氦氣什麼都漏得出去，硬碟很快就掛」，卻沒有實際估算。"
+      ]
+     },
+     {
+      "q": [
+       "What actually fails, and how would you notice in a fleet?",
+       "實際上會怎麼壞？在一整個機群裡你怎麼發現？"
+      ],
+      "a": [
+       "The risk is a seal defect or damage, such as a cracked weld or a stressed connector feedthrough, rather than normal permeation. As helium is replaced by air, the gas bearing changes, fly height and flutter go up, and you see rising error rates, retries and eventually head-disk contact. Drives expose a helium level SMART attribute, so fleet monitoring should alert on a falling trend before errors appear. Helium drives also cannot be opened for data recovery outside very specialized labs, and their sealed design makes them insensitive to altitude, unlike air drives that are usually limited to about 3,000 m.",
+       "風險在密封缺陷或受損，例如焊道裂開、連接器 feedthrough 受力，而不是正常的滲透。氦氣被空氣取代後，氣墊特性改變，飛行高度和顫動都變大，會看到錯誤率、重試次數上升，最後磁頭碰到碟片。硬碟有氦氣濃度的 SMART 屬性，機群監控應該在錯誤出現前就對下降趨勢告警。氦氣碟也幾乎無法開蓋救資料，除非是很專業的實驗室；另外因為是密封的，它不怕高海拔，不像充空氣的硬碟通常限制在約 3,000 m 以下。"
+      ],
+      "key": [
+       "Link leak to fly-height change and error rate, and use the helium SMART trend as an early warning.",
+       "把漏氣連到飛行高度變化和錯誤率，並用氦氣 SMART 趨勢當作早期預警。"
+      ],
+      "trap": [
+       "Only watching reallocated sectors, which react after the damage is already done.",
+       "只看 reallocated sector，那是傷害已經發生之後才會動的指標。"
+      ]
+     },
+     {
+      "q": [
+       "Where does sealed-drive design go from here?",
+       "密封硬碟接下來會怎麼發展？"
+      ],
+      "a": [
+       "Helium is now the baseline for every high-capacity drive, so the gains come from combining it with other levers: thinner glass or aluminum substrates for 10 to 11 platters, HAMR or energy-assisted heads for density, and dual actuators to restore IOPS per TB. Sealing also enables tighter control of the internal environment, which matters for HAMR because contamination at the hot head-disk interface is a key wear mechanism. As an architect, I would treat helium drives as standard, buy on TB per watt and cost per TB, and make sure fleet telemetry includes helium level and head health, not only the classic SMART counters.",
+       "現在高容量硬碟全都是氦氣，所以進步來自跟其他手段結合：更薄的玻璃或鋁基板做到 10 到 11 片、HAMR 或能量輔助磁頭提升密度、雙讀寫臂（dual actuator）把每 TB IOPS 拉回來。密封也讓內部環境更好控制，這對 HAMR 很重要，因為高溫的磁頭碟片介面上的污染是主要磨耗機制。如果我是架構師，會把氦氣碟當標準配備，採購時看每瓦 TB 和每 TB 成本，並確保機群遙測有收氦氣濃度和磁頭健康度，而不是只有傳統 SMART 計數。"
+      ],
+      "key": [
+       "Helium is a platform that enables HAMR, more platters and dual actuators, not a standalone feature.",
+       "氦氣是一個平台，讓 HAMR、更多碟片、雙讀寫臂成為可能，而不是單獨的賣點。"
+      ],
+      "trap": [
+       "Talking about helium as a new feature as if it were still optional in high-capacity drives.",
+       "把氦氣講成新功能，好像大容量硬碟還可以選擇不用。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "hdd-vib",
+    "px": "hdd",
+    "part": "h_rv",
+    "title": [
+     "Why do hard drives slow down when you pack 60 or 100 of them into one JBOD?",
+     "為什麼一個 JBOD 塞 60 顆或 100 顆硬碟，效能會掉？"
+    ],
+    "why": [
+     "Tests whether you can reason from track pitch and servo bandwidth to real throughput loss, and whether you know that chassis, fans and neighbors are part of the storage system.",
+     "看你能不能從磁軌間距和 servo 頻寬推到實際的吞吐量損失，以及知不知道機箱、風扇和隔壁的硬碟都是儲存系統的一部分。"
+    ],
+    "wrap": [
+     "Tracks are about 50 nm apart and the head must stay within a few nanometers, so seek torque from neighboring drives and fan or acoustic energy push heads off track, and each write fault costs a full 8.3 ms revolution. A 20 rad/s² disturbance at 100 Hz moves the head about 2.3 µm, and even 40 dB of servo rejection leaves half a track, so drives need RV accelerometers with feed-forward. The damage shows up as tail latency and RAID timeouts, not averages. Design it as one vibration budget across drives, chassis and fans, qualify RV-rated drives, and monitor per-slot latency.",
+     "磁軌間距約 50 nm，磁頭偏差要在幾 nm 內，所以隔壁硬碟的尋軌力矩、風扇或聲波都會把磁頭推離磁軌，每次寫入停寫就損失一整圈 8.3 ms。100 Hz、20 rad/s² 的擾動會讓磁頭移動約 2.3 µm，就算 servo 抑制 40 dB 還剩半條磁軌，所以需要 RV 加速度計加前饋。傷害會表現在尾延遲和 RAID timeout，而不是平均值。要把硬碟、機箱、風扇當成同一份振動預算設計，只用有 RV 規格的硬碟，並按槽位監控延遲。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why do hard drives slow down when you pack 60 or 100 of them into one JBOD?",
+       "為什麼一個 JBOD 塞 60 顆或 100 顆硬碟，效能會掉？"
+      ],
+      "a": [
+       "Modern tracks are only about 50 nm apart, and the head must stay within roughly 10 percent of that, a few nanometers, to write safely. In a dense JBOD every drive's actuator seek produces a reaction torque that rocks the chassis, and many drives seeking at once add up to rotational vibration that pushes heads off track. When the off-track error exceeds the write-fault threshold the drive must stop writing and wait for the sector to come around again, about 8.3 ms at 7200 rpm. The famous demo of someone shouting at a disk array and seeing latency spikes is exactly this: acoustic energy coupling into the servo.",
+       "現在的磁軌間距只有約 50 nm，磁頭要安全寫入必須偏差在約 10% 以內，也就是幾 nm。在高密度 JBOD 裡，每顆硬碟尋軌時讀寫臂的反作用力矩都會晃動機箱，很多顆同時尋軌就疊加成旋轉振動（RV），把磁頭推離磁軌。偏軌超過寫入保護門檻時，硬碟必須停寫，等那個 sector 轉回來，7200 rpm 下約 8.3 ms。那個有名的「對著磁碟陣列大吼、延遲就飆高」的影片，就是聲波能量耦合進 servo 的結果。"
+      ],
+      "key": [
+       "Connect nanometer track pitch, write-fault inhibit and lost revolutions to throughput.",
+       "把奈米級磁軌間距、寫入保護停寫、損失一圈的時間連到吞吐量。"
+      ],
+      "trap": [
+       "Blaming it on heat or on the backplane bandwidth instead of mechanical vibration.",
+       "把原因歸咎於溫度或背板頻寬，而不是機械振動。"
+      ]
+     },
+     {
+      "q": [
+       "Isn't it enough to bolt the drives in tightly, or put them on rubber grommets?",
+       "把硬碟鎖緊一點，或墊橡膠減震不就好了？"
+      ],
+      "a": [
+       "Neither alone fixes it. Rigid mounting couples every drive's seek torque straight into its neighbors, and rubber isolation can move the resonance down into the 100 to 500 Hz band where the servo has less gain, sometimes amplifying the problem. The working answer is at three levels: a stiff, damped chassis with tuned drive carriers, fan speeds and blade-pass frequencies kept away from servo-sensitive bands, and drives with RV sensors. Those are a pair of linear accelerometers on the drive PCB whose difference gives rotational acceleration, fed forward into the servo to cancel the disturbance before it shows up as position error.",
+       "單靠任何一種都不夠。鎖死會把每顆硬碟的尋軌力矩直接傳給隔壁；橡膠隔振則可能把共振頻率往下移到 100 到 500 Hz，那裡 servo 增益比較小，有時反而放大問題。實際做法分三層：剛性夠、有阻尼的機箱加上調校過的硬碟托架；風扇轉速和葉片通過頻率避開 servo 敏感頻段；以及有 RV sensor 的硬碟。RV sensor 是硬碟 PCB 上的兩顆線性加速度計，相減得到旋轉加速度，以前饋（feed-forward）方式送進 servo，在它變成位置誤差前就抵銷掉。"
+      ],
+      "key": [
+       "Explain RV feed-forward from differential accelerometers and that isolation can shift resonance into a worse band.",
+       "講出差動加速度計的 RV 前饋，以及隔振可能把共振移到更糟的頻段。"
+      ],
+      "trap": [
+       "Assuming more damping is always better without thinking about frequency.",
+       "以為阻尼越多越好，沒有考慮頻率。"
+      ]
+     },
+     {
+      "q": [
+       "Estimate how much vibration it takes to knock a head off track.",
+       "估算一下，要多大的振動才會把磁頭推離磁軌？"
+      ],
+      "a": [
+       "Displacement from a sinusoidal acceleration is a divided by (2 pi f) squared. For rotational vibration of 20 rad/s² at 100 Hz, the angle is 20 / (628)², about 5e-5 rad, and at a 45 mm arm radius that is about 2.3 µm, roughly 45 track pitches. The servo loop might reject about 40 dB, or 100 times, at 100 Hz, leaving about 23 nm, which is still about half a track, so without feed-forward the drive would write-fault constantly. Enterprise drives are specified to hold throughput at roughly 12 to 21 rad/s², while desktop drives can lose 30 to 50 percent of throughput at a fraction of that. If 20 percent of writes each lose one 8.3 ms revolution, a sequential stream that averaged about 1 ms per operation slows several times over.",
+       "正弦加速度造成的位移是 a /（2πf）²。以 100 Hz、20 rad/s² 的旋轉振動計算，角度 = 20 / 628² ≈ 5e-5 rad，乘上約 45 mm 的讀寫臂半徑約 2.3 µm，大約是 45 條磁軌。servo 迴路在 100 Hz 大概只能抑制約 40 dB（100 倍），剩約 23 nm，還是半條磁軌，所以沒有前饋的話硬碟會一直寫入保護停寫。企業級硬碟大約規格在 12 到 21 rad/s² 下維持吞吐量，桌上型硬碟在幾分之一的振動下就可能掉 30% 到 50%。如果 20% 的寫入各損失一圈 8.3 ms，原本每筆約 1 ms 的循序寫入就會慢好幾倍。"
+      ],
+      "key": [
+       "Use a/(2 pi f)² and loop rejection to show why nanometer tracking needs feed-forward.",
+       "用 a /（2πf）² 和迴路抑制量說明奈米級追軌為什麼需要前饋。"
+      ],
+      "trap": [
+       "Saying it just slows down a bit without connecting it to revolution time and fault rate.",
+       "只說「會慢一點」，沒有連到一圈的時間和停寫比例。"
+      ]
+     },
+     {
+      "q": [
+       "What are the failure modes in production, and why do they get missed?",
+       "在實際環境裡會出什麼問題？為什麼常常沒被發現？"
+      ],
+      "a": [
+       "The first symptom is tail latency, not average throughput: p99 and p99.9 jump while averages look fine, so dashboards miss it. Worse, a drive stuck in long retries can exceed the RAID controller's timeout and get kicked out of the array, triggering a rebuild that adds even more seek load and vibration, which is why NAS and enterprise drives limit error recovery time to about 7 seconds. Common real causes are desktop drives without RV sensors in dense enclosures, fan curve changes after a firmware update, a failed fan making the others spin up, and a loose carrier. Diagnosis needs per-drive latency histograms correlated with slot position and fan RPM.",
+       "第一個症狀是尾延遲，不是平均吞吐量：平均看起來正常，但 p99、p99.9 飆高，儀表板看不出來。更糟的是，硬碟卡在長時間重試可能超過 RAID 控制器的 timeout 被踢出陣列，觸發重建，又帶來更多尋軌和振動；這也是 NAS 和企業級硬碟要把錯誤恢復時間限制在約 7 秒的原因。常見的真實原因有：高密度機箱裡用了沒有 RV sensor 的桌上型硬碟、韌體更新後風扇曲線變了、一顆風扇壞掉讓其他風扇拉高轉速、托架鬆脫。診斷要看每顆硬碟的延遲直方圖，並跟槽位和風扇轉速做關聯。"
+      ],
+      "key": [
+       "Point to tail latency, RAID timeouts and rebuild feedback loops, and correlate with slot and fan data.",
+       "指出尾延遲、RAID timeout 和重建造成的惡性循環，並跟槽位、風扇資料做關聯。"
+      ],
+      "trap": [
+       "Looking only at SMART or average MB/s and declaring the drives healthy.",
+       "只看 SMART 或平均 MB/s 就說硬碟沒問題。"
+      ]
+     },
+     {
+      "q": [
+       "As drives keep getting denser, what would you design for?",
+       "硬碟密度繼續提升，你會怎麼設計？"
+      ],
+      "a": [
+       "Track pitch keeps shrinking, so drives add dual-stage actuation, with piezo micro-actuators at the head that raise servo bandwidth well into the kilohertz range, plus better RV feed-forward. Multi-actuator drives split the stack into two independently moving arms, which also changes the vibration picture inside the drive. At the system level I would co-design chassis stiffness, drive carriers and fan control as one vibration budget, validate with all drives seeking at once plus fans at maximum, and qualify only RV-rated drives for dense enclosures. Operationally, I would monitor tail latency per slot so a vibration problem shows up as a pattern before it shows up as array failures.",
+       "磁軌間距持續縮小，所以硬碟加上雙段式致動：在磁頭端放壓電微致動器，把 servo 頻寬拉高到 kHz 等級，並改善 RV 前饋。多讀寫臂硬碟把碟片組分成兩組獨立動作的手臂，也讓硬碟內部的振動狀況不同。系統層面，我會把機箱剛性、硬碟托架和風扇控制當成同一份振動預算一起設計，用「全部硬碟同時尋軌加上風扇全速」做驗證，並且高密度機箱只認證有 RV 規格的硬碟。維運上，按槽位監控尾延遲，讓振動問題在變成陣列故障之前就以模式形式浮現。"
+      ],
+      "key": [
+       "Treat vibration as a system budget across drive, chassis and fans, validated at worst case.",
+       "把振動當成橫跨硬碟、機箱、風扇的系統預算，並以最壞情況驗證。"
+      ],
+      "trap": [
+       "Saying SSDs will replace HDDs so it does not matter, which dodges the design question.",
+       "說「反正會被 SSD 取代，所以不重要」，等於迴避設計問題。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "smr",
+    "px": "hdd",
+    "part": "h_platter",
+    "title": [
+     "What is SMR, and why do some people refuse to put SMR drives in their arrays?",
+     "SMR 是什麼？為什麼有人堅持不把 SMR 硬碟放進陣列？"
+    ],
+    "why": [
+     "Checks whether you understand that density tricks move complexity into the write path, and whether you can match a media type to a workload instead of to a spec sheet.",
+     "看你懂不懂密度技巧會把複雜度搬到寫入路徑，以及能不能依工作負載選媒體，而不是只看規格表。"
+    ],
+    "wrap": [
+     "SMR overlaps tracks like roof shingles for about 10 to 20 percent more capacity, but zones of around 256 MB must be written sequentially. A random 4 KB overwrite can mean rewriting about 128 MB, over a second instead of 10 ms, so drive-managed SMR hides it with a media cache that fills in minutes under sustained writes. That makes RAID and ZFS rebuilds the worst case, especially when the host does not even know the drive is shingled. At scale, use host-managed SMR with ZBC zones behind an append-only, log-structured layer, the same model as ZNS SSDs.",
+     "SMR 讓磁軌像屋瓦一樣重疊，多出約 10% 到 20% 容量，但約 256 MB 的 zone 必須循序寫入。隨機 4 KB 覆寫可能要重寫約 128 MB，花一秒以上而不是 10 ms，所以 drive-managed SMR 用 media cache 擋，但持續寫入幾分鐘就滿。因此 RAID 和 ZFS 重建是最壞情況，尤其主機根本不知道它是疊瓦式。大規模使用要用 host-managed SMR，透過 ZBC zone 放在 append-only、log-structured 的儲存層後面，跟 ZNS SSD 同一套模型。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "What is SMR, and why do some people refuse to put SMR drives in their arrays?",
+       "SMR 是什麼？為什麼有人堅持不把 SMR 硬碟放進陣列？"
+      ],
+      "a": [
+       "Shingled magnetic recording overlaps each new track partly on top of the previous one, like roof shingles. The write head can stay wide and strong while the read head only needs the narrow remaining strip, which buys roughly 10 to 20 percent more capacity on the same media. The cost is that you cannot rewrite a track in the middle without damaging the next one, so tracks are grouped into bands or zones, typically around 256 MB, that must be written sequentially. Any random overwrite means rewriting the rest of the zone, which is why random-write workloads behave very differently.",
+       "疊瓦式磁記錄（SMR）讓每條新磁軌部分疊在上一條上面，就像屋瓦一樣。寫入磁頭可以維持寬而強，讀取磁頭只需要讀剩下的那條窄帶，同樣的碟片大約多 10% 到 20% 容量。代價是不能直接改寫中間某一條磁軌，否則會蓋到下一條，所以磁軌被分成 band 或 zone，通常約 256 MB，必須循序寫入。任何隨機覆寫都代表要把這個 zone 後面的內容全部重寫，所以隨機寫入的行為會差很多。"
+      ],
+      "key": [
+       "Overlapping tracks give capacity but force sequential writes within zones.",
+       "磁軌重疊換到容量，但 zone 內必須循序寫入。"
+      ],
+      "trap": [
+       "Saying SMR is just a cheaper, slower drive without explaining the sequential-write constraint.",
+       "只說「SMR 就是便宜、比較慢的硬碟」，沒講出循序寫入的限制。"
+      ]
+     },
+     {
+      "q": [
+       "Isn't that just like SSD write amplification? The firmware hides it with a translation layer, right?",
+       "這不就跟 SSD 的寫入放大一樣嗎？韌體用轉換層藏起來不就好了？"
+      ],
+      "a": [
+       "Partly right. Drive-managed SMR does run an SSD-like translation layer: random writes land in a media cache region, often a few tens of GB of conventional tracks, and are later folded into zones during idle time. The difference is that an SSD has dozens of parallel dies and microsecond operations, while an HDD has one actuator and millisecond seeks, so garbage collection costs seconds of mechanical work and competes directly with host I/O. Worse, a drive-managed SMR drive looks like a normal drive to the host, so the software has no idea when it is about to hit the cliff.",
+       "對一半。Drive-managed SMR 確實有類似 SSD 的轉換層：隨機寫入先寫進 media cache，通常是幾十 GB 的傳統磁軌，等閒置時再整理進 zone。差別是 SSD 有幾十顆可平行的 die、操作是微秒級，HDD 只有一組讀寫臂、尋軌是毫秒級，所以垃圾回收要花好幾秒的機械動作，而且直接跟主機 I/O 搶資源。更麻煩的是，drive-managed SMR 對主機來說看起來跟一般硬碟一樣，軟體完全不知道什麼時候會撞到懸崖。"
+      ],
+      "key": [
+       "Acknowledge the FTL analogy but point out single-actuator mechanics and the hidden cliff.",
+       "承認跟 FTL 類似，但指出單一讀寫臂的機械限制，以及看不見的效能懸崖。"
+      ],
+      "trap": [
+       "Saying it is exactly the same as SSDs, ignoring that HDDs have no parallelism to hide background work.",
+       "說「跟 SSD 一模一樣」，忽略 HDD 沒有平行度可以掩蓋背景工作。"
+      ]
+     },
+     {
+      "q": [
+       "Put a number on the worst case for a random 4 KB overwrite.",
+       "用數字講一下，隨機 4 KB 覆寫最壞情況是多少？"
+      ],
+      "a": [
+       "Take a 256 MB zone and a 4 KB update at a random position: on average you must read and rewrite about half the zone, 128 MB. At about 200 MB/s that is roughly 0.6 s to read plus 0.6 s to write, around 1.3 s for one 4 KB write, versus about 10 ms on a conventional drive, so about 100 times slower, and an amplification of 128 MB / 4 KB, about 32,000 times. The media cache hides this until it fills: at a sustained 50 MB/s of random writes, a 20 GB cache fills in under 7 minutes, and then throughput can collapse to a few MB/s while the drive cleans.",
+       "假設 zone 是 256 MB，在隨機位置更新 4 KB：平均要讀出並重寫半個 zone，約 128 MB。以約 200 MB/s 計算，讀約 0.6 s、寫約 0.6 s，一筆 4 KB 寫入大約 1.3 s，傳統硬碟約 10 ms，所以慢約 100 倍，放大倍率是 128 MB / 4 KB ≈ 32,000 倍。media cache 可以先擋住，直到它滿：持續 50 MB/s 的隨機寫入，20 GB 的 cache 不到 7 分鐘就滿，之後硬碟一邊清理，吞吐量可能掉到只剩幾 MB/s。"
+      ],
+      "key": [
+       "Compute half-zone rewrite cost and cache fill time to show where the cliff is.",
+       "算出半個 zone 的重寫成本和 cache 填滿時間，說明懸崖在哪裡。"
+      ],
+      "trap": [
+       "Giving only a vague slower number without zone size or cache size.",
+       "只說「會變慢」，沒有用 zone 大小或 cache 大小去估。"
+      ]
+     },
+     {
+      "q": [
+       "So when is SMR a really bad idea?",
+       "那什麼時候用 SMR 是真的很糟？"
+      ],
+      "a": [
+       "The classic disaster is a RAID or ZFS rebuild with drive-managed SMR: the resilver writes a lot of data in a pattern that is not purely sequential, the cache fills, latency jumps to seconds, and the controller or filesystem times the drive out, so the rebuild takes days or fails. This happened publicly when drive-managed SMR appeared in NAS-branded drives without being disclosed. Databases, VM images and anything with in-place overwrites are also bad fits. The common thread is sustained random or semi-random writes with no idle time for cleaning, and a host that does not know the drive is shingled.",
+       "最經典的災難是 RAID 或 ZFS 用 drive-managed SMR 重建：resilver 會寫大量不完全循序的資料，cache 滿了以後延遲跳到好幾秒，控制器或檔案系統把硬碟判定 timeout，重建拖好幾天甚至失敗。曾經就有 NAS 系列硬碟在沒有公開標示的情況下改用 drive-managed SMR，鬧得很大。資料庫、VM 映像檔、任何會原地覆寫的應用也都不適合。共同點是持續的隨機或半隨機寫入、沒有閒置時間可以清理，而且主機不知道硬碟是疊瓦式的。"
+      ],
+      "key": [
+       "Name rebuild and resilver as the killer case and the hidden nature of drive-managed SMR as the root cause.",
+       "點出重建和 resilver 是致命情境，根本原因是 drive-managed SMR 對主機隱藏。"
+      ],
+      "trap": [
+       "Saying SMR is fine as long as you have enough cache, ignoring sustained writes.",
+       "說「cache 夠大就沒事」，忽略持續寫入的情況。"
+      ]
+     },
+     {
+      "q": [
+       "Then how do the large cloud providers use SMR at scale?",
+       "那大型雲端業者是怎麼大規模用 SMR 的？"
+      ],
+      "a": [
+       "They use host-managed SMR, where the drive exposes zones through the ZBC and ZAC command sets with a write pointer per zone and rejects non-sequential writes. The host software, typically a log-structured object store or a zoned filesystem, appends data and does its own garbage collection with full knowledge of what is live, so the drive never does hidden rewrites. The same zoned model is used by ZNS SSDs, so investing in zone-aware software pays off for both media. As an architect I would use host-managed SMR only behind an append-only storage layer, never expose it as a general block device, and keep drive-managed SMR out of any RAID or rebuild-heavy role.",
+       "他們用 host-managed SMR：硬碟透過 ZBC／ZAC 指令集把 zone 暴露出來，每個 zone 有 write pointer，不循序的寫入會被拒絕。主機端的軟體，通常是 log-structured 的物件儲存或 zoned 檔案系統，只做附加寫入，並在完全知道哪些資料還有效的情況下自己做垃圾回收，所以硬碟不會偷偷重寫。ZNS SSD 也是同樣的 zone 模型，所以投資 zone-aware 的軟體，兩種媒體都受益。如果我是架構師，只會把 host-managed SMR 放在 append-only 的儲存層後面，絕不當一般 block device 用，drive-managed SMR 則完全不放在 RAID 或重建頻繁的角色。"
+      ],
+      "key": [
+       "Host-managed zones move the garbage collection to software that knows which data is live; the same model covers ZNS SSDs.",
+       "Host-managed zone 把垃圾回收移到知道哪些資料有效的軟體上，而且同一套模型也適用 ZNS SSD。"
+      ],
+      "trap": [
+       "Saying cloud providers just accept the slowdown, without knowing about host-managed zones.",
+       "說雲端業者就是忍受變慢，不知道有 host-managed zone 這回事。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "qlc",
+    "px": "ssd",
+    "part": "s_nand",
+    "title": [
+     "TLC or QLC: why would anyone pick QLC flash for a server?",
+     "TLC 還是 QLC？為什麼會有人在伺服器上選 QLC？"
+    ],
+    "why": [
+     "Tests whether you can turn P/E cycles into DWPD for a real workload and know the QLC failure modes beyond the endurance headline.",
+     "看你能不能把 P/E cycle 換算成實際工作負載的 DWPD，並知道 QLC 在耐久度數字之外的失效模式。"
+    ],
+    "wrap": [
+     "QLC stores 4 bits in 16 voltage levels, so margin halves: about 1,000 P/E cycles versus about 3,000 for TLC, slower writes, and more disturb. But endurance must be compared with real writes: a 30 TB QLC at 1,000 cycles gives about 0.22 DWPD with random writes at WAF 2.5 and about 0.55 sequential, which covers most read-heavy tiers. Watch the SLC cache cliff, read-retry tail latency and large indirection units. QLC wins for object, data lake and AI dataset tiers and replacing warm HDDs, ideally behind a write tier with data placement keeping WAF near 1.",
+     "QLC 用 16 個電壓狀態存 4 bit，餘裕減半：P/E 約 1,000 次（TLC 約 3,000）、寫入慢、干擾多。但耐久度要跟實際寫入量比：30 TB QLC、1,000 次 P/E，隨機寫入 WAF 2.5 約 0.22 DWPD，循序約 0.55，已涵蓋大部分讀取為主的層。要注意 SLC cache 懸崖、read-retry 尾延遲和大 IU。QLC 在物件儲存、data lake、AI 資料集和取代溫資料 HDD 上會贏，最好前面放寫入層，再用資料擺放讓 WAF 接近 1。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "TLC or QLC: why would anyone pick QLC flash for a server?",
+       "TLC 還是 QLC？為什麼會有人在伺服器上選 QLC？"
+      ],
+      "a": [
+       "QLC stores 4 bits per cell, so it needs 16 distinguishable voltage levels instead of TLC's 8, giving about 33 percent more bits per cell and the highest capacity per die and per rack unit. The cost is halved voltage margin between states: fewer program/erase cycles, roughly 1,000 versus about 3,000 for TLC, slower programming, and more sensitivity to retention loss and disturb. People pick it for read-heavy, capacity-driven workloads where cost per TB and TB per watt matter more than write endurance.",
+       "QLC 每個 cell 存 4 bit，需要分辨 16 個電壓狀態，TLC 是 8 個，所以每個 cell 多約 33% 的 bit，每顆 die、每 U 機架的容量都最高。代價是狀態之間的電壓餘裕減半：P/E cycle 比較少，大約 1,000 次對 TLC 的約 3,000 次，寫入比較慢，對資料保存衰退和干擾也更敏感。會選它的情境是以讀為主、容量導向的工作負載，每 TB 成本和每瓦 TB 比寫入耐久度重要。"
+      ],
+      "key": [
+       "16 levels means half the margin: more capacity, fewer cycles, slower writes.",
+       "16 個電壓狀態代表餘裕減半：容量更大、P/E 更少、寫入更慢。"
+      ],
+      "trap": [
+       "Saying QLC is just cheaper and worse, without the voltage-level reasoning or the use case.",
+       "只說「QLC 就是便宜但比較爛」，沒有電壓狀態的推理，也沒有使用情境。"
+      ]
+     },
+     {
+      "q": [
+       "But 1,000 P/E cycles sounds far too low for a datacenter. Isn't QLC going to wear out?",
+       "但 1,000 次 P/E 聽起來對資料中心太少了吧？QLC 不會很快寫爛嗎？"
+      ],
+      "a": [
+       "The premise is too strong. Endurance has to be compared with the actual write rate, and fleet data consistently shows most datacenter drives write well under 0.3 drive writes per day; many read-heavy tiers are under 0.1. A large drive also spreads its cycles over many terabytes, so total bytes written can be enormous even at 1,000 cycles. The real question is whether the workload's writes are small and random, which raises write amplification, or large and sequential, which keeps it near 1.",
+       "這個前提講得太重了。耐久度要跟實際寫入量比，機群數據一再顯示大部分資料中心的硬碟每天寫入遠低於 0.3 DWPD，很多讀取為主的層甚至低於 0.1。大容量硬碟的 cycle 也分攤在幾十 TB 上，所以就算只有 1,000 次，總寫入量還是非常大。真正的問題是工作負載的寫入是小筆隨機（會拉高寫入放大），還是大筆循序（寫入放大接近 1）。"
+      ],
+      "key": [
+       "Compare endurance with measured DWPD and point to write amplification as the real variable.",
+       "把耐久度跟實測 DWPD 比，並指出寫入放大才是真正的變數。"
+      ],
+      "trap": [
+       "Agreeing QLC is unusable for servers without asking what the workload writes.",
+       "直接同意 QLC 不能用在伺服器，沒有先問工作負載寫多少。"
+      ]
+     },
+     {
+      "q": [
+       "Do the math: what DWPD does a 30 TB QLC drive support over five years?",
+       "算給我看：一顆 30 TB 的 QLC 五年能撐多少 DWPD？"
+      ],
+      "a": [
+       "Take 30.72 TB at 1,000 P/E cycles. Raw write budget is about 30.72 PB. With random small writes and a write amplification of about 2.5, host writes are about 12.3 PB; five years is about 1,826 days, so 12,288 TB / (1,826 × 30.72 TB) ≈ 0.22 DWPD. With large sequential writes and WAF near 1, the same drive supports about 0.55 DWPD. That is why QLC datasheets often quote a lower random and a much higher sequential endurance, and why 0.2 to 0.5 DWPD covers most read-heavy object and AI dataset tiers.",
+       "假設 30.72 TB、1,000 次 P/E。原始寫入預算約 30.72 PB。如果是小筆隨機寫入、寫入放大約 2.5，主機可寫約 12.3 PB；五年約 1,826 天，所以 12,288 TB /（1,826 × 30.72 TB）≈ 0.22 DWPD。如果是大筆循序寫入、WAF 接近 1，同一顆大約可以撐 0.55 DWPD。所以 QLC 的規格書常會分成較低的隨機耐久度和高很多的循序耐久度，而 0.2 到 0.5 DWPD 已經涵蓋大部分讀取為主的物件儲存和 AI 資料集層。"
+      ],
+      "key": [
+       "Capacity times cycles divided by WAF, then divided by days and capacity, showing WAF changes the answer by 2 to 3 times.",
+       "容量 × P/E ÷ WAF，再除以天數和容量，並指出 WAF 會讓答案差 2 到 3 倍。"
+      ],
+      "trap": [
+       "Forgetting write amplification and claiming 1 DWPD from raw cycles.",
+       "忘了寫入放大，直接用原始 P/E 算出 1 DWPD。"
+      ]
+     },
+     {
+      "q": [
+       "What else bites you with QLC besides endurance?",
+       "除了耐久度，QLC 還有什麼會咬你一口？"
+      ],
+      "a": [
+       "First the SLC cache cliff: client QLC writes into a dynamic SLC cache at several GB/s, and when that cache, perhaps a couple hundred GB on a mostly empty 2 TB drive and much less when full, runs out, direct-to-QLC writes drop to roughly 100 to 300 MB/s, sometimes below a hard drive while it folds data. Second, read disturb and retention: with tight margins, repeated reads of hot data and high temperature shift neighboring cells, so the controller does more read-retry and background refresh, which raises tail latency. Third, large QLC drives often use a 16 KB or larger indirection unit to shrink the mapping table, so 4 KB random writes become read-modify-write and hurt WAF further.",
+       "第一是 SLC cache 懸崖：消費級 QLC 先以好幾 GB/s 寫進動態 SLC cache，等 cache 用完（一顆幾乎空的 2 TB 可能有一兩百 GB，快滿時少很多），直寫 QLC 會掉到約 100 到 300 MB/s，在搬資料（folding）時甚至比硬碟還慢。第二是讀取干擾和資料保存：餘裕很窄，熱資料反覆讀取和高溫都會讓鄰近 cell 偏移，控制器要做更多 read-retry 和背景 refresh，尾延遲就變高。第三，大容量 QLC 常用 16 KB 以上的 indirection unit 來縮小對照表，4 KB 隨機寫入就變成 read-modify-write，寫入放大更糟。"
+      ],
+      "key": [
+       "Name the SLC cache cliff, read disturb with read-retry tail latency, and large-IU write penalty.",
+       "講出 SLC cache 懸崖、讀取干擾造成 read-retry 尾延遲，以及大 IU 的寫入懲罰。"
+      ],
+      "trap": [
+       "Testing QLC with a short benchmark that never leaves the SLC cache and declaring it fast.",
+       "用很短的 benchmark 測，完全沒超出 SLC cache，就宣稱 QLC 很快。"
+      ]
+     },
+     {
+      "q": [
+       "So where does QLC win, and where is NAND going?",
+       "那 QLC 在哪裡會贏？NAND 之後會往哪走？"
+      ],
+      "a": [
+       "QLC wins where reads dominate and density matters: object storage, data lakes, AI training datasets, content delivery, and replacing the warm HDD tier. A 61 or 122 TB drive at about 20 to 25 W replaces several HDDs with far more IOPS and less rack space. The direction is more layers and possibly 5-bit PLC for colder data, plus host cooperation through flexible data placement and zoned namespaces to keep WAF near 1 so endurance stops being the constraint. As an architect I would measure the real DWPD and write size, put a TLC or SCM write tier in front, and let QLC absorb large, sequential, mostly-read data.",
+       "QLC 在讀取為主、重視密度的地方會贏：物件儲存、data lake、AI 訓練資料集、內容分發，以及取代溫資料的 HDD 層。一顆 61 或 122 TB、約 20 到 25 W 的 SSD，可以取代好幾顆 HDD，IOPS 高很多、機架空間省很多。發展方向是更多層數、可能用 5 bit 的 PLC 放更冷的資料，再加上主機配合的 FDP（flexible data placement）和 ZNS，讓 WAF 接近 1，耐久度就不再是瓶頸。如果我是架構師，會先量實際 DWPD 和寫入大小，前面放一層 TLC 或 SCM 吸收寫入，讓 QLC 承接大筆、循序、以讀為主的資料。"
+      ],
+      "key": [
+       "Pair QLC with a write-absorbing tier and data placement so WAF stays near 1.",
+       "讓 QLC 搭配吸收寫入的前層和資料擺放機制，讓 WAF 接近 1。"
+      ],
+      "trap": [
+       "Recommending QLC everywhere or nowhere instead of tiering by workload.",
+       "建議全面用 QLC 或完全不用，而不是依工作負載分層。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "dramless",
+    "px": "ssd",
+    "part": "s_dram",
+    "title": [
+     "Why do some SSDs have a DRAM chip and others do not? What does the DRAM actually do?",
+     "為什麼有些 SSD 有 DRAM、有些沒有？那顆 DRAM 到底在做什麼？"
+    ],
+    "why": [
+     "Checks whether you know the flash translation layer's mapping table is the real reason for SSD DRAM, and can size it and predict when a DRAM-less design hurts.",
+     "看你知不知道 SSD 的 DRAM 主要是為了 FTL 對照表，能不能估出它的大小，並預測 DRAM-less 設計什麼時候會吃虧。"
+    ],
+    "wrap": [
+     "SSD DRAM mainly caches the FTL map, about 4 bytes per 4 KB page, roughly 1 GB per TB, not user data. DRAM-less drives keep a small map cache in SRAM and use NVMe HMB to borrow about 64 MB of host memory, which covers about 64 GB of span, so small working sets run at full speed while random access across a full 2 TB drive adds a NAND map read and can nearly halve QD1 IOPS. HMB may be unavailable and must be treated as volatile, and enterprise needs DRAM plus power-loss protection. Very large drives shrink the map with 16 KB or larger indirection units, so match the unit to your write size.",
+     "SSD 上的 DRAM 主要是快取 FTL 對照表，每 4 KB page 約 4 byte，每 TB 約 1 GB，不是放使用者資料。DRAM-less 在 SRAM 放一小部分對照表，再用 NVMe HMB 借約 64 MB 主機記憶體，涵蓋約 64 GB 範圍，所以小工作集跑全速，但整顆 2 TB 的隨機存取要多一次 NAND 讀對照表，QD1 IOPS 可能砍半。HMB 可能沒有、要當成會消失的記憶體，企業級則要 DRAM 加斷電保護。超大容量 SSD 用 16 KB 以上的 indirection unit 縮小對照表，所以要讓 IU 跟寫入大小匹配。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why do some SSDs have a DRAM chip and others do not? What does the DRAM actually do?",
+       "為什麼有些 SSD 有 DRAM、有些沒有？那顆 DRAM 到底在做什麼？"
+      ],
+      "a": [
+       "NAND cannot be overwritten in place, so the controller's flash translation layer keeps a map from every logical block address to its current physical page. Looking up that map on every read and updating it on every write has to be fast, so the main job of SSD DRAM is caching the mapping table, not user data. A DRAM-less SSD keeps only a small part of the map in controller SRAM and fetches the rest from NAND when needed, which saves cost, power and board area. The penalty shows up when accesses jump across a large span of the drive and the needed map entries are not cached.",
+       "NAND 不能原地覆寫，所以控制器的 FTL 要維護一張表，記錄每個邏輯區塊位址（LBA）目前對應到哪個實體 page。每次讀都要查表、每次寫都要更新，必須很快，所以 SSD 上 DRAM 的主要工作是快取對照表，不是放使用者資料。DRAM-less SSD 只在控制器的 SRAM 裡放一小部分對照表，其餘需要時再從 NAND 讀，省下成本、功耗和板子面積。代價出現在存取範圍跨越硬碟很大一段、需要的對照表項目又不在快取裡的時候。"
+      ],
+      "key": [
+       "DRAM caches the FTL logical-to-physical map; that is what DRAM-less drives give up.",
+       "DRAM 快取的是 FTL 的邏輯對實體對照表，DRAM-less 放棄的就是這個。"
+      ],
+      "trap": [
+       "Saying the DRAM is a write cache for user data like on a RAID card.",
+       "說 DRAM 是像 RAID 卡那樣的使用者資料寫入快取。"
+      ]
+     },
+     {
+      "q": [
+       "So if a DRAM-less drive loses power it does not lose cached data, but isn't it just much slower across the board?",
+       "所以 DRAM-less 斷電不會掉快取資料，但它是不是全面都慢很多？"
+      ],
+      "a": [
+       "Not across the board. Sequential transfers and random I/O within a small working set, which is most client use, hit the cached part of the map and run near full speed. NVMe added Host Memory Buffer so a DRAM-less drive can borrow a slice of system memory over PCIe, commonly up to about 64 MB, to cache more of the map. The slowdown is concentrated in random reads and writes spread over the whole drive, where each miss costs an extra NAND read for the map page. Also note that DRAM-based client drives usually do not have power-loss capacitors either, so DRAM itself is not a data-safety feature.",
+       "不是全面都慢。循序傳輸，以及工作集不大的隨機 I/O（大多數消費者用途都是），會命中已快取的那部分對照表，速度接近全速。NVMe 加了 Host Memory Buffer（HMB），讓 DRAM-less SSD 可以透過 PCIe 借一塊系統記憶體，常見上限約 64 MB，來快取更多對照表。變慢主要集中在分散在整顆硬碟的隨機讀寫，每次 miss 都要多一次 NAND 讀取去拿對照表那一頁。另外，有 DRAM 的消費級 SSD 通常也沒有斷電保護電容，所以 DRAM 本身不是資料安全功能。"
+      ],
+      "key": [
+       "The penalty depends on working-set span versus cached map, and HMB extends the cache using host memory.",
+       "懲罰取決於工作集跨度和已快取的對照表大小，HMB 用主機記憶體擴大快取。"
+      ],
+      "trap": [
+       "Claiming DRAM-less is uniformly slow, or that DRAM protects data on power loss.",
+       "說 DRAM-less 全面都慢，或說有 DRAM 就能在斷電時保護資料。"
+      ]
+     },
+     {
+      "q": [
+       "Size it: how big is the map, and what does HMB cover on a 2 TB drive?",
+       "估一下：對照表多大？2 TB 的硬碟 HMB 能涵蓋多少？"
+      ],
+      "a": [
+       "With a 4 KB mapping granularity and a 4-byte entry, the map is 4 / 4096, about 1/1000 of capacity, so roughly 1 GB per 1 TB, and a 2 TB drive needs about 2 GB. A 64 MB HMB caches 64 MB / 4 B × 4 KB ≈ 64 GB of LBA span, about 3 percent of the drive. For uniformly random 4 KB reads across all 2 TB, almost every read misses and adds a map fetch of roughly 50 to 70 µs, so latency goes from about 70 µs to about 120 to 140 µs and queue-depth-1 IOPS nearly halves. For a 30 GB game or OS working set, the hit rate is close to 100 percent and there is little difference.",
+       "以 4 KB 對照粒度、每筆 4 byte 計算，對照表是容量的 4 / 4096，約 1/1000，也就是每 1 TB 約 1 GB，2 TB 需要約 2 GB。64 MB 的 HMB 能涵蓋 64 MB / 4 B × 4 KB ≈ 64 GB 的 LBA 範圍，約整顆的 3%。如果是均勻分布在整個 2 TB 的 4 KB 隨機讀，幾乎每筆都 miss，要多一次約 50 到 70 µs 的對照表讀取，延遲從約 70 µs 變成約 120 到 140 µs，QD1 IOPS 差不多砍半。如果工作集只有 30 GB 的遊戲或作業系統，命中率接近 100%，幾乎沒差。"
+      ],
+      "key": [
+       "Derive 1 GB per TB from entry size over page size, then compute HMB coverage and the extra NAND read on a miss.",
+       "從每筆大小 ÷ page 大小推出每 TB 約 1 GB，再算 HMB 涵蓋範圍和 miss 時多一次 NAND 讀取。"
+      ],
+      "trap": [
+       "Quoting 1 GB per TB as a rule of thumb without knowing where it comes from.",
+       "只會背「每 TB 1 GB」，不知道怎麼來的。"
+      ]
+     },
+     {
+      "q": [
+       "Where does DRAM-less or HMB break down?",
+       "DRAM-less 或 HMB 在哪些情況會出問題？"
+      ],
+      "a": [
+       "HMB depends on the host: some boot environments, older OSes, hypervisors with device passthrough, or power policies do not grant it, and then the drive falls back to its small SRAM cache. The controller must also treat HMB as untrusted, volatile host memory, so it keeps only clean cached map pages there and must survive the host reclaiming it, which adds firmware complexity. Sustained random writes are worse than reads because map updates must be persisted to NAND more often, adding write amplification. And in servers, enterprise drives need DRAM plus power-loss capacitors to flush map and in-flight data, so DRAM-less is a client and boot-drive design, not a datacenter one.",
+       "HMB 要靠主機配合：有些開機環境、舊作業系統、做 device passthrough 的 hypervisor，或某些電源策略不會提供 HMB，這時就退回很小的 SRAM 快取。控制器也必須把 HMB 當成不可信、會消失的主機記憶體，只能放乾淨的對照表快取，主機收回時也要能正常運作，韌體因此更複雜。持續隨機寫比讀更糟，因為對照表更新要更頻繁地寫回 NAND，增加寫入放大。伺服器上，企業級 SSD 需要 DRAM 加斷電保護電容來把對照表和進行中的資料寫回，所以 DRAM-less 是消費級和開機碟的設計，不是資料中心的設計。"
+      ],
+      "key": [
+       "HMB availability, volatility and write-path map persistence are the limits; enterprise needs DRAM plus PLP.",
+       "限制在於 HMB 是否可用、會消失，以及寫入路徑的對照表持久化；企業級要 DRAM 加 PLP。"
+      ],
+      "trap": [
+       "Assuming HMB is always there and as good as on-board DRAM.",
+       "以為 HMB 一定有，而且跟板上 DRAM 一樣好。"
+      ]
+     },
+     {
+      "q": [
+       "Enterprise drives are now 61 and 122 TB. Do they carry 122 GB of DRAM?",
+       "企業級 SSD 現在有 61、122 TB，難道要放 122 GB 的 DRAM？"
+      ],
+      "a": [
+       "No, that would be costly and power hungry, so large drives raise the indirection unit to 16 KB or more, which cuts the map to about 256 MB per TB or less, roughly 30 GB for 122 TB at 16 KB, and less at larger units. The trade-off is that writes smaller than the unit become read-modify-write, so these drives want large, aligned writes, which fits the QLC capacity workloads they target. The longer-term direction is to move placement knowledge to the host through zoned namespaces or flexible data placement so the device map can be coarse. As an architect I would pick DRAM-less with HMB for client and boot devices, and for big enterprise drives check the indirection unit against the application's write size.",
+       "不會，那太貴也太耗電。大容量 SSD 會把 indirection unit 拉大到 16 KB 以上，對照表就降到每 TB 約 256 MB 以下，122 TB 用 16 KB 大約 30 GB，用更大的單位還會更少。代價是小於這個單位的寫入會變成 read-modify-write，所以這類硬碟要的是大筆、對齊的寫入，剛好符合它們鎖定的 QLC 容量型工作負載。更長期的方向是透過 ZNS 或 FDP 把資料擺放的知識交給主機，讓裝置端的對照表可以更粗。如果我是架構師，消費端和開機碟選 DRAM-less 加 HMB，大型企業級硬碟則要拿 indirection unit 去對照應用程式的寫入大小。"
+      ],
+      "key": [
+       "Scale the map with a larger indirection unit and match it to write size; move placement to the host long term.",
+       "用更大的 indirection unit 縮小對照表，並跟寫入大小匹配；長期把資料擺放交給主機。"
+      ],
+      "trap": [
+       "Assuming DRAM scales linearly with capacity forever, or not knowing the IU trade-off.",
+       "以為 DRAM 會跟容量一直線性增加，或不知道 IU 的取捨。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "ufs-nvme",
+    "px": "edge",
+    "part": "e_ufs",
+    "title": [
+     "For an automotive or edge box, why would you choose UFS instead of an NVMe SSD?",
+     "車用或邊緣運算盒，為什麼會選 UFS 而不是 NVMe SSD？"
+    ],
+    "why": [
+     "Tests whether you choose storage by environment, boot, power and write profile rather than peak bandwidth, and can estimate wear for continuous logging.",
+     "看你是不是依環境、開機、功耗和寫入特性選儲存，而不是只看峰值頻寬，以及能不能估算連續記錄的磨耗。"
+    ],
+    "wrap": [
+     "UFS wins in cars and edge boxes for its soldered BGA package, automotive temperature grades, direct boot support and very low idle power; NVMe wins for multi-VM sharing and very high sustained logging. Wear is the trap: 10 MB/s to 256 GB is about 3.4 drive writes a day, and TLC at 3,000 cycles with WAF 3 lasts about 300 days, so reduce logging, write large blocks, or use pSLC. Heat accelerates retention loss, drives throttle, and power cuts and cold boot must be handled. I would split storage by role and criticality and report wear telemetry to the fleet backend.",
+     "UFS 在車用和邊緣盒勝出的原因是焊接 BGA 封裝、車規溫度等級、可直接開機和極低閒置功耗；NVMe 則在多 VM 共用和超高持續記錄量時勝出。磨耗是陷阱：10 MB/s 寫到 256 GB 約每天 3.4 次全碟寫入，TLC 3,000 次 P/E、WAF 3 大約撐 300 天，所以要減少記錄、改大筆寫入或用 pSLC。高溫加速資料流失、硬碟會降速，斷電和冷開機都要處理。我會依角色和關鍵性拆分儲存，並把磨耗遙測回報到車廠後台。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "For an automotive or edge box, why would you choose UFS instead of an NVMe SSD?",
+       "車用或邊緣運算盒，為什麼會選 UFS 而不是 NVMe SSD？"
+      ],
+      "a": [
+       "UFS is a soldered BGA package with a MIPI M-PHY link, built for phones, so it is small, low power, and widely available in automotive temperature grades such as AEC-Q100 Grade 2, about −40 to 105 degrees C ambient. Most automotive and mobile SoCs can boot directly from UFS boot LUNs, and the link drops into a hibernate state at very low power within microseconds. A board with soldered storage also survives vibration better than an M.2 socket. NVMe brings more bandwidth and better multi-queue scaling, but traditionally at higher power and with a socketed form factor.",
+       "UFS 是焊在板上的 BGA 封裝，走 MIPI M-PHY 介面，原本為手機設計，所以體積小、功耗低，而且很容易買到車規溫度等級，例如 AEC-Q100 Grade 2，環境溫度約 −40 到 105°C。大部分車用和行動 SoC 都能直接從 UFS 的 boot LUN 開機，介面在微秒級就能進入極低功耗的 hibernate 狀態。焊死的儲存在振動環境下也比 M.2 插槽可靠。NVMe 頻寬更大、多佇列擴展更好，但傳統上功耗較高，而且是插槽式。"
+      ],
+      "key": [
+       "Choose on temperature grade, soldered package, boot support and idle power, not just bandwidth.",
+       "依溫度等級、焊接封裝、開機支援和閒置功耗選擇，而不是只看頻寬。"
+      ],
+      "trap": [
+       "Saying UFS is chosen only because it is cheaper.",
+       "只說「因為 UFS 比較便宜」。"
+      ]
+     },
+     {
+      "q": [
+       "But NVMe is much faster. Isn't faster always better for a car's central computer?",
+       "可是 NVMe 快很多，車用中央電腦不是越快越好嗎？"
+      ],
+      "a": [
+       "Faster is better only if the workload needs it. UFS 4.0 already reaches around 4 GB/s sequential read over two lanes, while PCIe Gen4 x4 NVMe reaches about 7 GB/s, and an infotainment or ADAS logging box rarely sustains either. Where NVMe genuinely wins is multiple VMs sharing storage, with namespaces and many hardware queues, and very high sustained logging from many cameras and lidar, which is why automotive-grade BGA NVMe parts now exist for central compute. So the decision is per role: UFS for the IVI and boot domain, NVMe for a high-bandwidth data recorder or multi-tenant central computer.",
+       "只有工作負載需要時，快才有意義。UFS 4.0 用兩條 lane 就有約 4 GB/s 的循序讀取，PCIe Gen4 x4 的 NVMe 約 7 GB/s，而資訊娛樂或 ADAS 記錄盒很少能長時間吃滿任何一個。NVMe 真正贏的地方是多個 VM 共用儲存（有 namespace 和很多硬體佇列），以及大量攝影機和光達的超高持續記錄量，所以現在也有車規 BGA NVMe 給中央運算用。所以要依角色決定：IVI 和開機域用 UFS，高頻寬資料記錄器或多租戶中央電腦用 NVMe。"
+      ],
+      "key": [
+       "Match the interface to the role: NVMe for multi-VM and very high logging bandwidth, UFS elsewhere.",
+       "依角色選介面：多 VM 和超高記錄頻寬用 NVMe，其他用 UFS。"
+      ],
+      "trap": [
+       "Picking by peak benchmark numbers without asking what the workload sustains.",
+       "只看峰值 benchmark 選，沒問工作負載持續需要多少。"
+      ]
+     },
+     {
+      "q": [
+       "Estimate wear: a box logs 10 MB/s continuously to a 256 GB device. How long does it last?",
+       "估算磨耗：一台盒子連續以 10 MB/s 記錄到 256 GB 的儲存，能撐多久？"
+      ],
+      "a": [
+       "10 MB/s × 86,400 s is about 864 GB per day, about 3.4 full-drive writes per day. Automotive TLC might be rated around 3,000 P/E cycles; with write amplification of about 3 for a small-write log, effective budget is about 1,000 drive writes, so roughly 1,000 / 3.4 ≈ 300 days. That fails a 10 to 15 year vehicle life by far. The fixes are to log far less (ring buffers in RAM, trigger-based saving), write large sequential chunks to lower WAF, or carve a pseudo-SLC region, which trades about two thirds of the capacity for roughly 10 times or more the cycles.",
+       "10 MB/s × 86,400 s ≈ 每天 864 GB，大約每天寫滿 3.4 次。車規 TLC 大約 3,000 次 P/E；記錄檔多是小筆寫入，寫入放大約 3，有效預算約 1,000 次全碟寫入，所以約 1,000 / 3.4 ≈ 300 天。離 10 到 15 年的車輛壽命差太遠。解法是大幅減少記錄量（在 RAM 做 ring buffer、事件觸發才存）、改成大筆循序寫入降低 WAF，或切一塊 pseudo-SLC 區，用約三分之二的容量換大約 10 倍以上的 P/E 次數。"
+      ],
+      "key": [
+       "Convert MB/s to drive writes per day and compare with cycles over WAF against vehicle lifetime.",
+       "把 MB/s 換成每天全碟寫入次數，再跟 P/E ÷ WAF 和車輛壽命比較。"
+      ],
+      "trap": [
+       "Assuming flash wear is not an issue because the capacity looks large.",
+       "看容量很大就以為不會有磨耗問題。"
+      ]
+     },
+     {
+      "q": [
+       "What fails at automotive temperatures and power conditions?",
+       "在車用的溫度和電源條件下，會怎麼壞？"
+      ],
+      "a": [
+       "Heat attacks retention: charge loss in NAND roughly doubles for every 10 or so degrees C, so data written at 25 degrees and stored in a cabin at 85 degrees can lose margin in months instead of years, which requires background refresh and ECC headroom. At high ambient, NVMe parts in particular throttle, and a throttled drive can stall a logging pipeline. Cranking and sudden power cuts can interrupt writes, so the device needs power-loss handling and the file system must be fail-safe. Cold start at −40 degrees also matters for boot timing, for example a rear camera image is required within about 2 seconds of selecting reverse.",
+       "高溫會打擊資料保存：NAND 的電荷流失大約每升高 10°C 左右就加倍，25°C 寫入、放在 85°C 車廂裡的資料，可能幾個月就失去餘裕，而不是幾年，所以需要背景 refresh 和 ECC 餘量。高環境溫度下，尤其是 NVMe，會降速（throttle），降速的硬碟可能卡住記錄管線。發動引擎時的電壓下陷和突然斷電會打斷寫入，所以元件要有斷電處理、檔案系統要能防斷電。−40°C 冷開機也影響開機時間，例如倒車後約 2 秒內就必須出現倒車影像。"
+      ],
+      "key": [
+       "Name retention acceleration with temperature, throttling, power interruptions and cold boot timing.",
+       "講出溫度加速資料流失、熱降速、電源中斷，以及冷開機的時間要求。"
+      ],
+      "trap": [
+       "Only checking the operating temperature range and ignoring retention and power-fail behavior.",
+       "只看工作溫度範圍，忽略資料保存和斷電行為。"
+      ]
+     },
+     {
+      "q": [
+       "As cars move to zonal architecture with a central computer, what storage design would you pick?",
+       "車子往 zonal 架構和中央電腦走，你會怎麼設計儲存？"
+      ],
+      "a": [
+       "I would split by role and criticality. A small, highly reliable boot and safety image, often in NOR flash or a protected UFS LUN with A/B partitions for over-the-air updates. The main OS and apps on automotive UFS or BGA NVMe, partitioned per VM, with NVMe preferred when several guests share the device. A separate, wear-budgeted data recorder with pSLC or high-endurance media for logs and event data. I would also require health telemetry, such as wear level, spare blocks and temperature, to be reported to the vehicle backend so storage wear-out becomes a predicted maintenance item and not a field recall.",
+       "我會依角色和關鍵性拆開。小而高可靠的開機與安全映像，常放在 NOR flash 或受保護的 UFS LUN，用 A/B 分區支援 OTA 更新。主作業系統和應用程式放在車規 UFS 或 BGA NVMe，依 VM 分割，多個 guest 共用時偏好 NVMe。另外放一個有寫入預算的資料記錄器，用 pSLC 或高耐久媒體存 log 和事件資料。我也會要求把健康遙測，例如磨耗程度、剩餘備用區塊、溫度，回報到車廠後台，讓儲存磨耗變成可預測的保養項目，而不是召回。"
+      ],
+      "key": [
+       "Partition storage by criticality and write profile, and make wear a monitored fleet metric.",
+       "依關鍵性和寫入特性切分儲存，並把磨耗變成機群監控指標。"
+      ],
+      "trap": [
+       "Proposing a single big NVMe for everything with no wear budget or update strategy.",
+       "提出一顆大 NVMe 包辦一切，沒有寫入預算，也沒有更新策略。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "lockstep",
+    "px": "edge",
+    "part": "e_safety",
+    "title": [
+     "Why does an automotive SoC need a separate safety island with lockstep cores?",
+     "為什麼車用 SoC 還要另外放一個 lockstep 核心的 safety island？"
+    ],
+    "why": [
+     "Checks whether you understand random hardware faults, diagnostic coverage and ASIL metrics well enough to explain why big compute alone cannot carry the safety case.",
+     "看你懂不懂隨機硬體故障、診斷覆蓋率和 ASIL 指標，能不能說明為什麼光靠大顆運算核心撐不起安全論證。"
+    ],
+    "wrap": [
+     "Lockstep runs two cores a couple of cycles apart and compares every cycle, catching random hardware faults within nanoseconds, and the safety island uses it, with its own clock and power, to supervise the big SoC and own the safe state. ASIL decomposition needs proven independence and does not waive the ASIL D metrics of 99 percent single-point and 90 percent latent coverage. The arithmetic: a big SoC at 1,000 to 2,000 FIT leaves 10 to 20 FIT even at 99 percent coverage, above the 10 FIT budget, while a lockstep core leaves under 0.5. Lockstep misses common cause and systematic faults, and at L3 and above you need fail-operational, independent channels.",
+     "Lockstep 讓兩顆核心錯開幾個週期執行、每週期比對，在幾奈秒內抓到隨機硬體故障；safety island 用它加上獨立的時脈和電源，監督大 SoC 並負責安全狀態。ASIL decomposition 需要證明獨立性，也不會免除 ASIL D 的 99% single-point 和 90% latent 指標。算一下：大 SoC 1,000 到 2,000 FIT，就算 99% 覆蓋率還剩 10 到 20 FIT，超過 10 FIT 預算；lockstep 核心剩不到 0.5。Lockstep 防不了共因和系統性故障，L3 以上更需要 fail-operational 的獨立通道。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why does an automotive SoC need a separate safety island with lockstep cores?",
+       "為什麼車用 SoC 還要另外放一個 lockstep 核心的 safety island？"
+      ],
+      "a": [
+       "ISO 26262 requires that random hardware faults in safety functions be detected and handled within a fault tolerant time interval. Lockstep runs two identical cores on the same instructions, usually offset by a couple of clock cycles, and a checker compares their outputs every cycle, so a transient or permanent fault in one core is caught within nanoseconds. The safety island is a small, lockstep-protected domain with its own clock, power monitoring and watchdogs that supervises the big application cores and GPU, and can drive the system to a safe state if they misbehave. The big cores give performance; the island gives a credible safety argument.",
+       "ISO 26262 要求安全功能中的隨機硬體故障，必須在 fault tolerant time interval（FTTI）內被偵測並處理。Lockstep 讓兩顆一樣的核心執行相同指令，通常錯開幾個時脈週期，由比較器每個週期比對輸出，所以一顆核心的暫態或永久故障在幾奈秒內就會被抓到。Safety island 是一個小型、有 lockstep 保護的區域，有自己的時脈、電源監控和看門狗，負責監督大顆應用核心和 GPU，它們異常時能把系統帶到安全狀態。大核心負責效能，safety island 負責一個站得住腳的安全論證。"
+      ],
+      "key": [
+       "Lockstep gives cycle-level detection of random hardware faults; the island supervises the big SoC and owns the safe state.",
+       "Lockstep 提供週期級的隨機硬體故障偵測；island 監督大 SoC 並負責安全狀態。"
+      ],
+      "trap": [
+       "Saying lockstep is for redundancy so the car keeps working, which confuses detection with fail-operational.",
+       "說 lockstep 是為了備援讓車子繼續跑，把「偵測」和「fail-operational」搞混了。"
+      ]
+     },
+     {
+      "q": [
+       "Why not just run the safety code on the big SoC and use ASIL decomposition: two ASIL B channels make ASIL D, right?",
+       "為什麼不直接把安全程式跑在大 SoC 上，再用 ASIL decomposition：兩個 ASIL B 就等於 ASIL D，不是嗎？"
+      ],
+      "a": [
+       "That premise is only partly right. Decomposition such as ASIL D into B(D) plus B(D) is allowed only for redundant requirements implemented by sufficiently independent elements, with no common cause failures and freedom from interference demonstrated. Two software tasks on the same SoC share clocks, power, caches, interconnect and the OS, so their independence is very hard to argue. The hardware metrics for the item, single-point fault metric of at least 99 percent and latent fault metric of at least 90 percent for ASIL D, still have to be met. A separate, lockstep island with its own clock and supply is the practical way to get that independence.",
+       "這個前提只對一部分。像 ASIL D 拆成 B(D) + B(D) 這種 decomposition，只能用在由足夠獨立的元件實作的冗餘需求上，而且要證明沒有共因失效（common cause failure）、有 freedom from interference。同一顆 SoC 上的兩個軟體任務共用時脈、電源、快取、匯流排和作業系統，獨立性非常難論證。而且整個 item 的硬體指標還是要達標：ASIL D 需要 single-point fault metric 至少 99%、latent fault metric 至少 90%。一個有獨立時脈和電源的 lockstep island，才是取得這種獨立性的務實做法。"
+      ],
+      "key": [
+       "Decomposition needs proven independence and does not waive the hardware metrics; shared silicon kills independence.",
+       "Decomposition 需要證明獨立性，也不會免除硬體指標；共用同一塊矽就很難獨立。"
+      ],
+      "trap": [
+       "Treating decomposition as arithmetic, B plus B equals D, without independence or common cause analysis.",
+       "把 decomposition 當加法，B 加 B 等於 D，沒有談獨立性和共因分析。"
+      ]
+     },
+     {
+      "q": [
+       "Give me FIT numbers: why can't the big SoC meet ASIL D by itself?",
+       "給 FIT 數字：為什麼大 SoC 自己做不到 ASIL D？"
+      ],
+      "a": [
+       "ASIL D targets a probabilistic metric for hardware failure below about 10 FIT, 10 failures per billion hours, for the whole safety goal. A large SoC's safety-relevant logic and SRAM might have a raw failure rate on the order of 1,000 to 2,000 FIT. Even 99 percent diagnostic coverage leaves 10 to 20 FIT, already at or above the whole budget, and software self-test libraries on application cores typically reach well below 99 percent coverage, run only every few tens of milliseconds. A lockstep Cortex-R class core might be around 50 FIT raw with better than 99 percent coverage, leaving under 0.5 FIT, so the safety function fits easily.",
+       "ASIL D 要求整個安全目標的硬體失效機率指標（PMHF）低於約 10 FIT，也就是每十億小時 10 次。大 SoC 跟安全相關的邏輯和 SRAM，原始失效率可能在 1,000 到 2,000 FIT 這個等級。就算診斷覆蓋率 99%，還剩 10 到 20 FIT，已經等於或超過整個預算；而應用核心上的軟體自我測試庫（STL）覆蓋率通常遠低於 99%，而且每幾十毫秒才跑一次。一顆 lockstep 的 Cortex-R 等級核心原始大約 50 FIT，覆蓋率超過 99%，剩下不到 0.5 FIT，安全功能就很容易放得下。"
+      ],
+      "key": [
+       "Residual FIT = raw FIT × (1 − coverage); a big SoC's residual alone exceeds the 10 FIT budget.",
+       "殘餘 FIT = 原始 FIT ×（1 − 覆蓋率）；大 SoC 光殘餘值就超過 10 FIT 預算。"
+      ],
+      "trap": [
+       "Saying the big SoC is not certified, without being able to explain the coverage arithmetic.",
+       "只說「大 SoC 沒認證」，講不出覆蓋率的計算。"
+      ]
+     },
+     {
+      "q": [
+       "What does lockstep not protect against?",
+       "Lockstep 防不到什麼？"
+      ],
+      "a": [
+       "Lockstep catches faults that hit one core and not the other, so common cause faults are its weakness: a clock glitch, a supply droop or a radiation event affecting both cores the same way can produce identical wrong outputs. Designers mitigate this with the cycle delay for time diversity, physical separation, sometimes flipped or rotated layouts, and independent voltage and clock monitors. It also does nothing for systematic faults: a design bug or a software bug runs identically on both cores. And it costs roughly twice the core area and power for no extra throughput, which is why you keep the lockstep domain small.",
+       "Lockstep 抓的是只影響一顆核心、不影響另一顆的故障，所以共因故障是它的弱點：時脈突波、電源下陷或輻射事件同時以相同方式影響兩顆核心，就可能產生一模一樣的錯誤輸出。設計上用週期延遲取得時間多樣性、實體分開擺放、有時把佈局翻轉或旋轉，再加上獨立的電壓和時脈監控來降低風險。它對系統性故障也沒用：設計 bug 或軟體 bug 在兩顆核心上會一模一樣地執行。而且它要付出約兩倍的核心面積和功耗，卻沒有多一點效能，所以 lockstep 區域要盡量小。"
+      ],
+      "key": [
+       "Name common cause faults and systematic bugs as the gaps, and the 2x cost with zero throughput gain.",
+       "講出共因故障和系統性 bug 是缺口，以及兩倍成本、零效能增益。"
+      ],
+      "trap": [
+       "Claiming lockstep makes the system fully safe, including against software bugs.",
+       "說 lockstep 能讓系統完全安全，連軟體 bug 都能防。"
+      ]
+     },
+     {
+      "q": [
+       "For an L3 or higher system, what would you architect?",
+       "如果是 L3 以上的系統，你會怎麼設計架構？"
+      ],
+      "a": [
+       "At L3 and above the driver is not an immediate fallback, so the system must be fail-operational, not just fail-safe: detecting a fault is not enough, something has to keep driving long enough for a minimal risk maneuver. I would use two independent compute channels, potentially different SoCs, with separate power and network paths, each with its own lockstep safety island running monitoring, arbitration and the fallback trajectory. Newer cores support split-lock, so a cluster can run as lockstep for safety tasks or split for performance, which helps mixed-criticality designs under a safety-certified hypervisor. On top of that I would plan for SOTIF and AI-specific safety work, because lockstep only covers hardware faults, not perception errors.",
+       "L3 以上駕駛不再是立即的後援，所以系統必須 fail-operational，而不只是 fail-safe：偵測到故障還不夠，必須有東西繼續開，撐到完成最小風險操作（minimal risk maneuver）。我會用兩個獨立的運算通道，可能是不同的 SoC，電源和網路路徑分開，各自有 lockstep safety island 負責監控、仲裁和後備軌跡。新的核心支援 split-lock，一組核心可以在 lockstep 模式跑安全任務，或拆開跑效能任務，搭配通過安全認證的 hypervisor 很適合混合關鍵度設計。此外還要做 SOTIF 和 AI 相關的安全工作，因為 lockstep 只涵蓋硬體故障，不涵蓋感知錯誤。"
+      ],
+      "key": [
+       "Move from fail-safe to fail-operational with independent channels, and remember lockstep does not cover perception or specification errors.",
+       "從 fail-safe 走向 fail-operational，用獨立通道；並記得 lockstep 不涵蓋感知或規格錯誤。"
+      ],
+      "trap": [
+       "Simply adding more lockstep cores and calling it L4-ready.",
+       "只是多加幾顆 lockstep 核心，就說可以支援 L4。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "vref",
+    "px": "mcu",
+    "part": "m_ref",
+    "title": [
+     "Why put a precision external voltage reference next to a 24-bit ADC? The MCU already has one.",
+     "為什麼 24-bit ADC 旁邊要放一顆精密外部參考電壓？MCU 不是已經有內建的嗎？"
+    ],
+    "why": [
+     "Tests whether you separate resolution from accuracy and can budget reference error, tempco and noise into effective bits.",
+     "看你能不能分清楚解析度和準確度，並把參考電壓的誤差、溫漂和雜訊換算成有效位元。"
+    ],
+    "wrap": [
+     "An ADC measures relative to its reference, so reference error and drift become gain error, and resolution is not accuracy. An internal reference at 50 ppm per degree C over 30 degrees drifts 0.15 percent, about 10 bits, while a 2 ppm per degree C external one stays near 14 bits; 5 µV rms on 2.5 V limits ENOB to about 18.6 bits at full scale. Factory calibration only removes initial error. Ratiometric bridges cancel reference drift for that sensor, but buffering, filtering, leads and board stress still matter. Build an error budget, go ratiometric where you can, and verify over temperature and after assembly.",
+     "ADC 量的是相對參考電壓的比例，所以參考電壓的誤差和漂移就是增益誤差，解析度不等於準確度。內建參考 50 ppm/°C、30°C 變化會漂 0.15%，大約 10 bit；2 ppm/°C 的外部參考約維持在 14 bit；2.5 V 上 5 µV rms 雜訊會讓滿刻度 ENOB 限制在約 18.6 bit。出廠校正只消初始誤差。比例式電橋能抵銷該感測器的參考漂移，但 buffer、濾波、導線和板子應力還是有影響。建立誤差預算、能比例式就比例式，並在溫度變化和組裝後實測驗證。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why put a precision external voltage reference next to a 24-bit ADC? The MCU already has one.",
+       "為什麼 24-bit ADC 旁邊要放一顆精密外部參考電壓？MCU 不是已經有內建的嗎？"
+      ],
+      "a": [
+       "An ADC measures the input as a fraction of its reference, so any error or drift in the reference shows up directly as gain error in every reading. A typical MCU internal reference might be specified at around 1 percent initial accuracy and tens of ppm per degree C, with noise of tens of microvolts, which is fine for a 12-bit ADC but nowhere near the scale of a 24-bit converter. A precision external reference offers about 0.02 to 0.05 percent initial accuracy, a few ppm per degree C, and microvolt-level noise. Without it you have 24 bits of resolution but maybe 10 bits of absolute accuracy.",
+       "ADC 量的是輸入相對於參考電壓的比例，所以參考電壓的任何誤差或漂移，都會直接變成每次讀值的增益誤差。MCU 內建參考電壓的規格通常是初始誤差約 1%、溫漂幾十 ppm/°C、雜訊幾十 µV，給 12-bit ADC 用沒問題，但跟 24-bit 轉換器的等級差很遠。精密外部參考電壓的初始誤差約 0.02% 到 0.05%、溫漂幾 ppm/°C、雜訊在 µV 等級。沒有它，你有 24 bit 的解析度，但絕對準確度可能只有 10 bit。"
+      ],
+      "key": [
+       "The reference sets gain accuracy directly; its error and drift cap absolute accuracy regardless of ADC bits.",
+       "參考電壓直接決定增益準確度；不管 ADC 幾 bit，它的誤差和漂移就是絕對準確度的上限。"
+      ],
+      "trap": [
+       "Assuming 24-bit means 24-bit accurate measurements.",
+       "以為 24-bit 就代表量測準到 24 bit。"
+      ]
+     },
+     {
+      "q": [
+       "Isn't 24 bits precise enough anyway? We can calibrate the internal reference once at the factory.",
+       "24 bit 不是已經很精準了嗎？出廠時把內建參考電壓校正一次不就好？"
+      ],
+      "a": [
+       "The premise mixes up resolution and accuracy. A one-time calibration removes the initial error, but not temperature drift, noise, thermal hysteresis or long-term aging, which are exactly where internal references are weak. Also, a 24-bit sigma-delta ADC rarely delivers 24 effective bits; at low data rates you might get 20 to 22 noise-free bits, and the reference noise can be the thing that limits it at full-scale inputs. So calibration helps, but you still need a reference whose drift and noise are smaller than your error budget across the operating temperature range.",
+       "這個前提把解析度和準確度搞混了。出廠校正一次可以消掉初始誤差，但消不掉溫漂、雜訊、熱遲滯和長期老化，而這些剛好是內建參考電壓的弱點。另外，24-bit 的 sigma-delta ADC 很少真的有 24 個有效位元；低資料速率下大概有 20 到 22 個 noise-free bit，而在接近滿刻度的輸入時，限制它的往往就是參考電壓雜訊。所以校正有幫助，但還是需要一顆在整個工作溫度範圍內，漂移和雜訊都小於誤差預算的參考電壓。"
+      ],
+      "key": [
+       "Calibration fixes only initial error; drift, noise, hysteresis and aging remain and dominate.",
+       "校正只能修初始誤差；溫漂、雜訊、遲滯和老化還在，而且是主要誤差。"
+      ],
+      "trap": [
+       "Believing a single-point calibration solves all reference errors.",
+       "以為單點校正就能解決所有參考電壓誤差。"
+      ]
+     },
+     {
+      "q": [
+       "Put numbers on it: tempco and noise in terms of effective bits.",
+       "用數字講：溫漂和雜訊換算成有效位元是多少？"
+      ],
+      "a": [
+       "With a 50 ppm per degree C internal reference over a 30 degree C swing, drift is 1,500 ppm, 0.15 percent, about 1 part in 670, so roughly 9 to 10 bits of absolute accuracy. A 2 ppm per degree C external reference over the same swing drifts 60 ppm, about 1 part in 16,000, or 14 bits. For noise, a 2.5 V reference with 5 µV rms noise is 2 ppm, which at a full-scale input limits SNR to about 20 log(1/2e-6) ≈ 114 dB, and ENOB = (114 − 1.76) / 6.02 ≈ 18.6 bits. For reference, one LSB of a 24-bit ADC over 5 V is about 0.3 µV, which shows how far below the nominal resolution the real limits sit.",
+       "內建參考電壓 50 ppm/°C、溫度變化 30°C，漂移 1,500 ppm，也就是 0.15%，約 1/670，絕對準確度大概 9 到 10 bit。外部參考電壓 2 ppm/°C、同樣 30°C，漂移 60 ppm，約 1/16,000，大約 14 bit。雜訊部分，2.5 V 參考電壓有 5 µV rms 雜訊就是 2 ppm，在滿刻度輸入時會把 SNR 限制在約 20 log(1/2e-6) ≈ 114 dB，ENOB =（114 − 1.76）/ 6.02 ≈ 18.6 bit。對照一下，5 V 範圍下 24-bit ADC 的 1 LSB 約 0.3 µV，可見實際限制離標稱解析度有多遠。"
+      ],
+      "key": [
+       "Convert ppm to bits and reference noise to SNR and ENOB with the 6.02N + 1.76 formula.",
+       "把 ppm 換成 bit，把參考電壓雜訊換成 SNR 和 ENOB，用 6.02N + 1.76 公式。"
+      ],
+      "trap": [
+       "Not knowing how to convert ppm or microvolts into bits.",
+       "不會把 ppm 或 µV 換算成 bit。"
+      ]
+     },
+     {
+      "q": [
+       "Can't we avoid the reference problem entirely with a ratiometric measurement? What are the limits?",
+       "能不能用比例式量測（ratiometric）完全避開參考電壓的問題？有什麼限制？"
+      ],
+      "a": [
+       "For bridge sensors like load cells and RTDs driven by a current or voltage you control, yes, largely: if the same voltage excites the bridge and serves as the ADC reference, drift in that voltage cancels because the bridge output scales with it. A load cell at 2 mV/V with 5 V excitation gives 10 mV full scale, and the ratio stays correct even if the 5 V moves by 1 percent. The limits are that it only cancels for that sensor, not for other absolute signals on the same ADC; excitation noise does not cancel perfectly if the reference input is filtered differently; and lead resistance and thermocouple effects at connections add offsets. Practical issues also bite in non-ratiometric designs: sigma-delta ADCs draw charge from the reference pin, so it needs a low-impedance buffer and decoupling, and PCB stress after reflow can shift a reference by tens of ppm.",
+       "對荷重元（load cell）、RTD 這類由你控制的電壓或電流激發的橋式感測器，大致可以：如果同一個電壓既用來激發電橋、又當 ADC 參考，這個電壓的漂移會抵銷，因為電橋輸出跟著它等比例變化。2 mV/V 的荷重元用 5 V 激發，滿刻度 10 mV，就算 5 V 漂了 1%，比例還是對的。限制是：它只對那個感測器抵銷，同一顆 ADC 上的其他絕對量訊號沒用；如果參考輸入和訊號路徑的濾波不同，激發電壓雜訊不會完全抵銷；導線電阻和接點的熱電偶效應會加入 offset。非比例式設計也有實務問題：sigma-delta ADC 會從參考腳抽電荷，需要低阻抗 buffer 和去耦電容；回焊後的 PCB 應力也可能讓參考電壓偏移幾十 ppm。"
+      ],
+      "key": [
+       "Ratiometric cancels reference drift for that sensor only; filtering, leads and thermal EMFs still matter, and reference drive and stress are real issues.",
+       "比例式只對該感測器抵銷參考漂移；濾波、導線、熱電動勢仍然有影響，參考驅動和應力也是真問題。"
+      ],
+      "trap": [
+       "Saying ratiometric removes all error sources, or not knowing what it is.",
+       "說比例式能消掉所有誤差，或根本不知道什麼是比例式量測。"
+      ]
+     },
+     {
+      "q": [
+       "If you owned this measurement design, how would you approach it?",
+       "如果這個量測設計由你負責，你會怎麼做？"
+      ],
+      "a": [
+       "I would start from the required end accuracy and temperature range and build an error budget: initial error, tempco, noise, hysteresis, long-term drift, ADC gain and offset, and front-end errors, then decide where calibration removes terms. If the sensor can be ratiometric I would do that first, because it removes the largest term for free. For absolute measurements I would choose a reference with drift and noise well under the budget, buffer it properly, place it away from heat sources and board flex, and add on-board temperature sensing for digital compensation. Many newer precision ADCs integrate references around a few ppm per degree C and self-calibration, which can be enough, but I would still verify over temperature and after reflow and burn-in rather than trust the datasheet typicals.",
+       "我會從要求的最終準確度和溫度範圍開始，建立誤差預算：初始誤差、溫漂、雜訊、遲滯、長期漂移、ADC 增益和 offset、前端誤差，再決定哪些項目可以靠校正消掉。如果感測器能做比例式，我會先做，因為它免費消掉最大的一項。絕對量測則選漂移和雜訊遠小於預算的參考電壓，好好加 buffer，遠離熱源和板子容易彎曲的地方，再加一顆板上溫度感測器做數位補償。很多新的精密 ADC 已經整合了幾 ppm/°C 的參考電壓和自我校正，可能就夠用，但我還是會在不同溫度、回焊後和 burn-in 後實測驗證，而不是相信規格書的 typical 值。"
+      ],
+      "key": [
+       "Drive it from an error budget, use ratiometric where possible, and verify over temperature and after assembly.",
+       "從誤差預算出發，能比例式就比例式，並在不同溫度和組裝後實際驗證。"
+      ],
+      "trap": [
+       "Just picking the most expensive reference without a budget.",
+       "沒有誤差預算，直接挑最貴的參考電壓。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "xtal",
+    "px": "mcu",
+    "part": "m_xtal",
+    "title": [
+     "Why does this MCU board have an external crystal when the chip has an internal RC oscillator?",
+     "MCU 已經有內建 RC 振盪器，為什麼板子上還要放一顆外部石英晶體？"
+    ],
+    "why": [
+     "Checks whether you can turn clock accuracy in ppm into interface margins and time drift, and know the classic crystal circuit failures.",
+     "看你能不能把以 ppm 表示的時脈準確度換算成介面餘裕和時間漂移，並知道石英電路的經典失效。"
+    ],
+    "wrap": [
+     "An internal RC is about ±1 percent and drifts with temperature; a crystal is about ±20 ppm, a thousand times better. UART tolerates about 5 percent total so RC often works, but USB needs ±2,500 ppm full-speed or ±500 ppm high-speed, so you need a crystal or SOF trimming. For time, 20 ppm is about 1.7 s per day while 1 percent is 14 minutes per day, and a 32 kHz crystal adds about 21 ppm at 0 degrees C. The classic failures are wrong load caps, which must include about 4 pF stray, weak start-up margin at cold, and not handling slow start. Write a clock budget per function and discipline time from the network.",
+     "內建 RC 約 ±1%，還會隨溫度漂；晶體約 ±20 ppm，好上一千倍。UART 兩端加起來可容忍約 5%，所以 RC 常常可以，但 USB full-speed 要 ±2,500 ppm、high-speed 要 ±500 ppm，就需要晶體或用 SOF 修調。計時方面，20 ppm 每天約 1.7 秒，1% 每天 14 分鐘，32 kHz 晶體在 0°C 還多約 21 ppm。經典失效是負載電容算錯（要含約 4 pF 雜散）、低溫起振餘裕不足，以及沒處理慢起振。依功能寫時脈預算，並用網路校時。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why does this MCU board have an external crystal when the chip has an internal RC oscillator?",
+       "MCU 已經有內建 RC 振盪器，為什麼板子上還要放一顆外部石英晶體？"
+      ],
+      "a": [
+       "An internal RC oscillator is factory-trimmed to roughly ±1 percent at room temperature and drifts a further one to a few percent over temperature and supply, while a quartz crystal is typically ±10 to ±20 ppm initial plus some tens of ppm over temperature, about a thousand times better. Some interfaces need that accuracy, notably USB, and anything that keeps time, such as an RTC, logging timestamps or a radio, needs it too. The RC oscillator still has advantages: it starts in microseconds and needs no external parts, so many designs boot on RC and switch to the crystal once it is stable.",
+       "內建 RC 振盪器出廠修調後在室溫大約 ±1%，隨溫度和電壓再漂移 1% 到幾 %；石英晶體通常初始 ±10 到 ±20 ppm，加上溫度變化幾十 ppm，大約好上一千倍。有些介面需要這種準確度，特別是 USB；任何要計時的東西，例如 RTC、記錄時間戳、無線電，也都需要。RC 振盪器還是有優點：微秒級就能起振、不需要外部零件，所以很多設計先用 RC 開機，等晶體穩定再切過去。"
+      ],
+      "key": [
+       "Crystal is ppm-level, RC is percent-level; pick by interface and timekeeping needs, often using both.",
+       "晶體是 ppm 等級，RC 是 % 等級；依介面和計時需求選，常常兩個都用。"
+      ],
+      "trap": [
+       "Saying the crystal is just more stable without any numbers or use case.",
+       "只說「晶體比較穩」，沒有數字也沒有使用情境。"
+      ]
+     },
+     {
+      "q": [
+       "Our UART works fine on the RC oscillator. Isn't 1 percent good enough for everything?",
+       "我們的 UART 用 RC 跑得好好的，1% 不是什麼都夠用了嗎？"
+      ],
+      "a": [
+       "For UART, usually yes at room temperature, but not everywhere. A UART resynchronizes on each start bit and samples mid-bit, so over a 10-bit frame the accumulated error must stay under about half a bit, roughly 5 percent total between both ends; in practice you budget about ±2 percent per side. An RC at 1 percent passes at 25 degrees C but can approach the limit at temperature extremes, especially if the other side is also off or the baud rate divisor adds error. USB is a different league: full-speed needs ±0.25 percent, 2,500 ppm, and high-speed needs ±500 ppm, so plain RC fails unless the chip trims it against the host's 1 ms start-of-frame packets.",
+       "UART 在室溫下通常可以，但不是到處都行。UART 每個 start bit 都會重新同步，在 bit 中間取樣，所以一個 10-bit 的 frame 累積誤差要小於約半個 bit，兩端加起來約 5%；實務上每一端抓約 ±2%。RC 1% 在 25°C 沒問題，但在溫度極端時可能逼近極限，尤其對方也有偏差、或 baud rate 除頻本身就有誤差時。USB 是完全不同的等級：full-speed 要 ±0.25%，也就是 2,500 ppm；high-speed 要 ±500 ppm。所以單純的 RC 不行，除非晶片能用主機每 1 ms 的 SOF 封包去修調它。"
+      ],
+      "key": [
+       "Derive the UART half-bit budget and contrast it with USB's 2,500 and 500 ppm limits.",
+       "推出 UART 的半個 bit 預算，並對照 USB 的 2,500 ppm 和 500 ppm 限制。"
+      ],
+      "trap": [
+       "Generalizing from it works on my desk at room temperature.",
+       "從「在我桌上室溫下可以動」就推論到所有情況。"
+      ]
+     },
+     {
+      "q": [
+       "How much does a timestamp drift per day with each option?",
+       "兩種方案，時間戳每天各會漂多少？"
+      ],
+      "a": [
+       "A day is 86,400 seconds, so 1 ppm is about 0.086 s per day. A 20 ppm crystal drifts about 1.7 s per day, about 10 minutes per year. A 1 percent RC drifts 864 s per day, about 14 minutes every day, useless for timekeeping. A 32.768 kHz tuning-fork watch crystal has a parabolic tempco of about −0.034 ppm per degree C squared around 25 degrees C, so at 0 degrees C it is about −0.034 × 25², about −21 ppm, another 1.8 s per day, which is why outdoor devices need temperature compensation or periodic time sync.",
+       "一天 86,400 秒，所以 1 ppm 約每天 0.086 秒。20 ppm 的晶體每天漂約 1.7 秒，一年約 10 分鐘。1% 的 RC 每天漂 864 秒，大約每天 14 分鐘，完全不能拿來計時。32.768 kHz 音叉型手錶晶體的溫度特性是拋物線，以 25°C 為中心約 −0.034 ppm/°C²，所以 0°C 時約 −0.034 × 25² ≈ −21 ppm，每天又多漂約 1.8 秒，這就是戶外裝置需要溫度補償或定期校時的原因。"
+      ],
+      "key": [
+       "ppm times 86,400 gives seconds per day; include the 32 kHz parabolic tempco.",
+       "ppm × 86,400 就是每天漂幾秒；別忘了 32 kHz 晶體的拋物線溫度特性。"
+      ],
+      "trap": [
+       "Not being able to convert ppm into seconds per day.",
+       "不會把 ppm 換算成每天幾秒。"
+      ]
+     },
+     {
+      "q": [
+       "What goes wrong with crystal circuits in practice?",
+       "實務上石英電路常出什麼問題？"
+      ],
+      "a": [
+       "The classic mistake is load capacitance. The crystal is specified for a load CL, and the circuit sees C1·C2/(C1+C2) plus stray capacitance of about 3 to 5 pF; for CL of 12 pF with 4 pF stray you need about 16 pF on each side, not 12 pF each and not 24 pF. A wrong load pulls the frequency by roughly 10 to 20 ppm per pF. The second failure is start-up margin: the oscillator's gain must comfortably exceed the crystal's loss, a common guideline is at least about five times the critical transconductance, otherwise boards start at room temperature but fail cold, with aging, or when flux residue and humidity add leakage, especially with low-power 32 kHz drivers. Third, crystals start slowly, milliseconds for MHz parts and up to a second or more for 32 kHz, so firmware must wait on a ready flag with a timeout and fall back to RC.",
+       "最經典的錯誤是負載電容。晶體規格有指定負載 CL，電路看到的是 C1·C2 /（C1 + C2）再加上約 3 到 5 pF 的雜散電容；CL 12 pF、雜散 4 pF 的話，每邊要約 16 pF，不是各放 12 pF，也不是 24 pF。負載不對，頻率大約每 pF 會被拉 10 到 20 ppm。第二是起振餘裕：振盪器的增益要明顯大於晶體的損耗，常見的準則是至少約 5 倍的臨界轉導；否則板子室溫能起振，但在低溫、老化後，或助焊劑殘留加上濕氣造成漏電時就起不來，低功耗的 32 kHz 驅動特別容易。第三，晶體起振慢，MHz 等級要幾 ms，32 kHz 可能到一秒以上，所以韌體要等 ready flag、設 timeout，並能退回 RC。"
+      ],
+      "key": [
+       "Compute load caps including stray, require gain margin, and handle slow start with timeout and fallback.",
+       "算負載電容時要含雜散、要有增益餘裕，並用 timeout 和 fallback 處理慢起振。"
+      ],
+      "trap": [
+       "Copying load capacitor values from another design, or never testing start-up at cold.",
+       "從別的設計照抄負載電容值，或從來沒在低溫測過起振。"
+      ]
+     },
+     {
+      "q": [
+       "Where are clocks heading, and how would you decide for a new product?",
+       "時脈元件之後會往哪走？新產品你會怎麼決定？"
+      ],
+      "a": [
+       "Crystal-less designs keep growing: many MCUs trim an internal 48 MHz RC from USB start-of-frame packets, and MEMS oscillators offer shock resistance, small size and guaranteed start-up, though often at higher power and jitter than a good crystal. For timekeeping, the trend is to stop depending on the local oscillator alone and discipline it from the network, through NTP, PTP or GNSS, with the local crystal or TCXO only holding over between syncs. As an architect I would write a clock budget per function: interface tolerances such as USB, CAN or radio, holdover drift for timestamps, start-up time and power. Then I would pick the cheapest source that meets it, often RC for boot, a crystal or MEMS for interfaces, and a 32 kHz crystal plus network sync for time.",
+       "無晶體設計越來越多：很多 MCU 用 USB 的 SOF 封包去修調內建 48 MHz RC；MEMS 振盪器則有耐衝擊、體積小、保證起振的優點，不過功耗和 jitter 常比好的晶體高。計時方面，趨勢是不再單靠本地振盪器，而是用網路校準，例如 NTP、PTP 或 GNSS，本地晶體或 TCXO 只負責兩次同步之間的保持（holdover）。如果我是架構師，會依功能寫時脈預算：介面容差（USB、CAN、無線電）、時間戳的保持漂移、起振時間和功耗。然後挑能滿足的最便宜方案：通常開機用 RC、介面用晶體或 MEMS、計時用 32 kHz 晶體加網路校時。"
+      ],
+      "key": [
+       "Write a per-function clock budget and combine RC, crystal or MEMS, and network time discipline.",
+       "依功能寫時脈預算，組合 RC、晶體或 MEMS，以及網路校時。"
+      ],
+      "trap": [
+       "Saying always use a crystal to be safe, ignoring cost, start-up and crystal-less options.",
+       "說「保險起見一律用晶體」，忽略成本、起振時間和無晶體方案。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "tlb-shootdown",
+    "title": [
+     "Why can a simple munmap or mprotect take tens of microseconds on a 64-core server?",
+     "為什麼在 64 核心的伺服器上，一個簡單的 munmap 或 mprotect 會花到幾十 us？"
+    ],
+    "why": [
+     "It tests whether you know that page-table changes must be made coherent across every core's TLB, and that on x86 this is done in software with IPIs.",
+     "看你知不知道改 page table 之後，每顆核心的 TLB 都要同步失效，而且在 x86 上這是靠軟體發 IPI 完成的。"
+    ],
+    "wrap": [
+     "Changing a mapping forces every core that might cache it to drop the stale TLB entry; on x86 that is IPIs plus waiting for the slowest ack. A 64-thread service doing 100K munmaps a second can burn about 15% of the box. Batch flushes, keep the allocator from unmapping in hot paths, watch the TLB line in /proc/interrupts, and expect hardware broadcast invalidation to take over.",
+     "改映射會逼每顆可能快取它的核心丟掉過期 TLB entry；在 x86 上就是發 IPI、等最慢的 ack。64 thread 的服務每秒 munmap 十萬次可以燒掉整台約 15%。要批次 flush、別讓 allocator 在熱路徑 unmap、盯 /proc/interrupts 的 TLB 行，未來會由硬體廣播失效接手。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why can a simple munmap or mprotect take tens of microseconds on a 64-core server?",
+       "為什麼在 64 核心的伺服器上，一個簡單的 munmap 或 mprotect 會花到幾十 us？"
+      ],
+      "a": [
+       "Removing or downgrading a mapping means any core that cached the old translation in its TLB could still use it, which is a correctness and security bug. x86 has no hardware broadcast invalidate in most deployed parts, so the kernel sends an IPI to every CPU in the process's mm_cpumask, each target runs INVLPG or a full flush in its interrupt handler, and the initiator spins until all of them acknowledge. One IPI round trip is a few microseconds, and the initiator waits for the slowest responder, so with dozens of targets the munmap call itself becomes 10-50 us.",
+       "把映射拿掉或降權限之後，任何還在 TLB 裡快取舊轉換的核心都可能繼續用它，這是正確性兼安全性問題。大多數已部署的 x86 沒有硬體廣播失效，所以 kernel 要對這個 process 的 mm_cpumask 裡每顆 CPU 發 IPI，對方在中斷處理裡做 INVLPG 或整個 flush，發起端要一直 spin 等全部 ack。一次 IPI 來回就要幾 us，而且發起端要等最慢的那顆，目標一多，munmap 本身就變成 10-50 us。"
+      ],
+      "key": [
+       "Stale TLB entries on other cores must be invalidated synchronously; on x86 that means IPIs and waiting for the slowest ack.",
+       "其他核心上過期的 TLB entry 必須同步失效；在 x86 上就是發 IPI、等最慢的 ack。"
+      ],
+      "trap": [
+       "Saying munmap is slow because it frees memory or touches the disk misses the cross-core TLB coherence cost entirely.",
+       "回答「因為要釋放記憶體或寫磁碟所以慢」，完全沒講到跨核心 TLB 一致性的成本。"
+      ]
+     },
+     {
+      "q": [
+       "Surely it only interrupts cores running that process? And doesn't PCID make this go away?",
+       "應該只會打斷正在跑這個 process 的核心吧？而且有 PCID 不就沒這問題了？"
+      ],
+      "a": [
+       "Partly right: only CPUs in mm_cpumask are targeted, so a single-threaded process causes almost no IPIs, but a 64-thread service has threads on every core, so it hits all of them. PCID actually makes the problem harder, not easier: tagged entries survive context switches, so a CPU that ran the process a while ago may still hold stale translations; Linux handles idle or switched-away CPUs lazily with a per-mm TLB generation counter and flushes them when they next switch in, instead of interrupting them. PCID saves flushes on context switch, but it does not remove the need for shootdowns.",
+       "部分正確：只會打 mm_cpumask 裡的 CPU，所以單執行緒的 process 幾乎沒有 IPI，但 64 個 thread 的服務每顆核心上都有它的 thread，就會全部打到。PCID 其實讓問題更麻煩：有標記的 entry 在 context switch 之後還在，所以一顆之前跑過這個 process 的 CPU 可能還留著過期轉換；Linux 用每個 mm 的 TLB generation 計數，對 idle 或已切走的 CPU 延後處理，等它下次切回來再 flush，而不是去打斷它。PCID 省的是 context switch 時的 flush，不會讓 shootdown 消失。"
+      ],
+      "key": [
+       "Shootdown scope is the set of CPUs that may cache the mm; many-threaded processes hit every core, and PCID widens rather than removes the problem.",
+       "shootdown 範圍是可能快取這個 mm 的 CPU 集合；多執行緒 process 會打到所有核心，PCID 只是讓範圍更難追，不是解掉問題。"
+      ],
+      "trap": [
+       "Claiming PCID or ASID eliminates shootdowns confuses context-switch flush avoidance with cross-core invalidation.",
+       "說 PCID 或 ASID 可以消除 shootdown，是把「避免 context switch flush」跟「跨核心失效」搞混了。"
+      ]
+     },
+     {
+      "q": [
+       "Give me a number: what does this cost a 64-thread service whose allocator calls munmap 100,000 times a second?",
+       "給我個數字：一個 64 thread 的服務，allocator 每秒呼叫 munmap 十萬次，代價是多少？"
+      ],
+      "a": [
+       "Each shootdown interrupts about 63 remote cores, and each interrupt costs roughly 1-2 us of entry, flush, ack and pipeline disruption, call it 1.5 us. That is 100,000 x 63 x 1.5 us = 9.45 core-seconds per second, so about 9-10 of the 64 cores, roughly 15%, are burned servicing IPIs. The initiators add another 100,000 x ~8 us = 0.8 core of waiting, and every flush also forces refill page walks on the victims. You see it as a high TLB line in /proc/interrupts and as tlb:tlb_flush events in perf.",
+       "每次 shootdown 大約打斷 63 顆遠端核心，每次中斷含進入、flush、ack 和管線擾動大約 1-2 us，取 1.5 us。算起來 100,000 x 63 x 1.5 us = 每秒 9.45 個核心秒，也就是 64 顆裡有 9-10 顆、約 15% 在處理 IPI。發起端還要再加 100,000 x 約 8 us = 0.8 顆核心在等待，而且每次 flush 都讓被打斷的核心之後要重新 page walk。在 /proc/interrupts 的 TLB 那一行和 perf 的 tlb:tlb_flush event 都看得到。"
+      ],
+      "key": [
+       "Multiplies rate x remote cores x per-IPI cost and lands on a double-digit percentage of the machine.",
+       "用頻率 x 遠端核心數 x 每次 IPI 成本算出來，得到佔整台機器兩位數百分比的結論。"
+      ],
+      "trap": [
+       "Only counting the initiator's few microseconds understates the cost by roughly 10x, because the victims pay most of it.",
+       "只算發起端那幾 us 會低估大約 10 倍，因為大部分代價是被打斷的核心在付。"
+      ]
+     },
+     {
+      "q": [
+       "So how do you reduce it, and what are the trade-offs or failure modes?",
+       "那要怎麼降低？有什麼取捨或失效模式？"
+      ],
+      "a": [
+       "Batch: the kernel's mmu_gather defers frees and issues one flush per range, and above about 33 pages (tlb_single_page_flush_ceiling) it does one full flush instead of per-page INVLPG. In user space, configure the allocator to retain memory (jemalloc dirty or muzzy decay, tcmalloc release rate) instead of munmap or MADV_DONTNEED on every free, at the cost of higher RSS. Huge pages mean fewer entries, but splitting or compacting a huge page triggers its own shootdown. The nasty failure mode is one slow responder: a CPU with interrupts disabled, or in a VM a descheduled vCPU, can stall the initiator for milliseconds, which is why KVM has paravirtual TLB flush that skips preempted vCPUs.",
+       "批次化：kernel 的 mmu_gather 會延後釋放、對整段範圍只發一次 flush，超過約 33 頁（tlb_single_page_flush_ceiling）就直接整個 flush，不逐頁 INVLPG。在 user space，讓 allocator 保留記憶體（jemalloc 的 dirty/muzzy decay、tcmalloc 的 release rate），不要每次 free 都 munmap 或 MADV_DONTNEED，代價是 RSS 變高。huge page 讓 entry 變少，但 split 或 compaction 一個 huge page 本身也會觸發 shootdown。最麻煩的失效模式是單一慢回應者：某顆 CPU 關著中斷，或在 VM 裡某個 vCPU 被排程走，就能讓發起端卡好幾 ms，所以 KVM 才有跳過被搶占 vCPU 的 paravirtual TLB flush。"
+      ],
+      "key": [
+       "Names batching, allocator retention vs RSS, and the slow-responder or preempted-vCPU stall.",
+       "講出批次化、allocator 保留記憶體與 RSS 的取捨，以及慢回應者或被搶占 vCPU 造成的卡頓。"
+      ],
+      "trap": [
+       "Answering 'just use huge pages' ignores that the shootdown rate comes from unmapping frequency, not page count.",
+       "只回答「用 huge page 就好」，忽略了 shootdown 頻率來自 unmap 的次數，不是頁面數量。"
+      ]
+     },
+     {
+      "q": [
+       "Where is the hardware going, and what would you do as the architect of a large multithreaded service?",
+       "硬體往哪個方向走？如果你是大型多執行緒服務的架構師會怎麼做？"
+      ],
+      "a": [
+       "Hardware is moving invalidation out of software: Arm has long had broadcast TLBI instructions in the inner-shareable domain with no IPIs, AMD added INVLPGB and TLBSYNC from Zen 3, and Intel has announced Remote Action Request for the same purpose, with Linux support landing for these paths. Core counts keep rising, so the IPI fan-out cost grows linearly while broadcast keeps it roughly flat. As an architect I would keep munmap, mprotect and madvise out of hot paths, set allocator retention policies explicitly, use long-lived huge-page buffers for I/O, and add the TLB IPI rate from /proc/interrupts to the standard dashboards so regressions are visible.",
+       "硬體正把失效從軟體移走：Arm 早就有 inner-shareable 範圍的廣播 TLBI 指令，不需要 IPI；AMD 從 Zen 3 加了 INVLPGB 和 TLBSYNC；Intel 也公布了 Remote Action Request 做同樣的事，Linux 也陸續支援這些路徑。核心數持續增加，IPI 扇出成本是線性成長，廣播則大致持平。作為架構師，我會把 munmap、mprotect、madvise 移出熱路徑，明確設定 allocator 的保留策略，I/O 用長期存在的 huge page buffer，並把 /proc/interrupts 裡的 TLB IPI 頻率放進標準 dashboard，讓 regression 看得見。"
+      ],
+      "key": [
+       "Knows broadcast invalidation (Arm TLBI IS, AMD INVLPGB, Intel RAR) and turns it into concrete design and monitoring rules.",
+       "知道硬體廣播失效（Arm TLBI IS、AMD INVLPGB、Intel RAR），並落實成具體的設計和監控規則。"
+      ],
+      "trap": [
+       "Saying 'buy more cores' makes it worse, because IPI fan-out grows with core count.",
+       "說「加更多核心」反而更糟，因為 IPI 扇出會隨核心數成長。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "numa",
+    "title": [
+     "We moved a service to a 2-socket server with twice the cores and it got 40% slower per request. What happened?",
+     "我們把服務搬到核心數多一倍的雙路伺服器，結果每個 request 慢了 40%，發生什麼事？"
+    ],
+    "why": [
+     "It checks whether you think about where memory physically lives relative to the core and device using it, not just total cores and GB.",
+     "看你會不會考慮記憶體實際位在哪，跟使用它的核心和裝置距離多遠，而不是只看總核心數和 GB 數。"
+    ],
+    "wrap": [
+     "On a 2-socket box, remote DRAM is about 1.5x the latency of local and the link has a fraction of the bandwidth, so a memory-bound service with bad first-touch placement can easily lose 40%. Confirm with numastat, fix with first-touch, per-socket sharding or one instance per node, keep NIC, GPU and IRQs on the same node, and expect CXL tiers to make this matter more.",
+     "雙路機器上遠端 DRAM 延遲約是本地 1.5 倍，連結頻寬也只有一部分，所以 first-touch 放錯的 memory-bound 服務慢 40% 很正常。用 numastat 驗證，用 first-touch、依 socket 分片或每 node 一個 instance 修正，網卡、GPU、IRQ 放同一個 node，而 CXL 分層會讓這件事更重要。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "We moved a service to a 2-socket server with twice the cores and it got 40% slower per request. What happened?",
+       "我們把服務搬到核心數多一倍的雙路伺服器，結果每個 request 慢了 40%，發生什麼事？"
+      ],
+      "a": [
+       "The prime suspect is NUMA: each socket has its own memory controllers, so a local DRAM access is about 80-90 ns but a remote one over UPI or Infinity Fabric is about 130-150 ns, with less bandwidth. Linux allocates on first touch, so if one init thread on socket 0 allocated and zeroed the big tables, every worker on socket 1 reads them remotely. Shared, frequently written cache lines also bounce between sockets at roughly twice the intra-socket cost. I would confirm with numactl --hardware for the distance matrix and numastat -p for where the process's pages actually are.",
+       "頭號嫌疑是 NUMA：每個 socket 有自己的記憶體控制器，本地 DRAM 存取約 80-90 ns，跨 UPI 或 Infinity Fabric 的遠端存取約 130-150 ns，而且頻寬更少。Linux 預設 first-touch 配置，如果是 socket 0 上的某個初始化 thread 把大表配置並清零，socket 1 上的每個 worker 讀它都是遠端存取。頻繁寫入的共享 cache line 在 socket 之間彈跳，代價也大約是 socket 內的兩倍。我會用 numactl --hardware 看距離矩陣，用 numastat -p 看這個 process 的頁面實際落在哪。"
+      ],
+      "key": [
+       "Identifies remote memory latency and bandwidth plus first-touch placement as the cause, and how to confirm it.",
+       "指出遠端記憶體延遲與頻寬加上 first-touch 配置是原因，並說明怎麼驗證。"
+      ],
+      "trap": [
+       "Blaming 'more cores means more lock contention' without checking memory placement misses the most common cause.",
+       "沒檢查記憶體位置就怪「核心多了 lock 競爭變多」，錯過了最常見的原因。"
+      ]
+     },
+     {
+      "q": [
+       "Can't we just turn on interleave and be done with it?",
+       "那直接開 interleave 不就解決了？"
+      ],
+      "a": [
+       "Interleave spreads pages round-robin across nodes, so each thread sees about 50% remote accesses: it removes the worst case and balances controller bandwidth, which is good for a large shared read-mostly structure with no natural owner. But it is a compromise, worse than proper locality. Better is to make the thread that will use the data touch it first, partition data per socket, or simply run one instance per socket with numactl --cpunodebind=0 --membind=0. Kernel automatic NUMA balancing can migrate pages toward their users, but it works by injecting hinting page faults, which adds overhead and lags behind changing access patterns.",
+       "interleave 把頁面輪流放到各個 node，每個 thread 大約一半是遠端存取：它消除最壞情況、平衡各控制器頻寬，適合沒有明確擁有者、以讀為主的大型共享結構。但它是折衷，比真正的本地化差。更好的做法是讓將來使用資料的 thread 先 touch 它、資料依 socket 分區，或乾脆每個 socket 跑一個 instance，用 numactl --cpunodebind=0 --membind=0。kernel 的自動 NUMA balancing 會把頁面搬向使用者，但它是靠注入 hinting page fault 運作，有額外開銷，而且跟不上變動的存取模式。"
+      ],
+      "key": [
+       "Interleave averages to ~50% remote; locality via first-touch, partitioning, or per-socket instances is better.",
+       "interleave 平均約 50% 遠端；用 first-touch、資料分區或每 socket 一個 instance 做到本地化更好。"
+      ],
+      "trap": [
+       "Treating interleave as the fix rather than a fallback for data that truly has no owner.",
+       "把 interleave 當成解法，而不是只給真正沒有擁有者的資料用的備案。"
+      ]
+     },
+     {
+      "q": [
+       "Can NUMA alone plausibly explain 40%? Show me the arithmetic.",
+       "光是 NUMA 真的能解釋 40% 嗎？算給我看。"
+      ],
+      "a": [
+       "Yes for a memory-bound service. Suppose 70% of request time is stalls on DRAM misses and 30% is compute. Going from 90 ns local to 140 ns remote is 1.55x per miss, so time becomes 0.3 + 0.7 x 1.55 = 1.385, about 39% slower if nearly all misses turn remote. Bandwidth can make it worse: a socket with 8 channels of DDR5-4800 has about 307 GB/s locally, while the inter-socket links carry well under half that, so a bandwidth-heavy job pulling everything across the link can saturate it. If the service were only 20% memory-stall bound, the same placement error would cost about 11%, so the 40% figure itself tells you this workload is memory-bound.",
+       "對 memory-bound 的服務來說可以。假設 request 時間 70% 是等 DRAM miss、30% 是運算。本地 90 ns 變遠端 140 ns，每次 miss 是 1.55 倍，所以時間變成 0.3 + 0.7 x 1.55 = 1.385，如果幾乎所有 miss 都變遠端就慢約 39%。頻寬還可能更糟：一個 socket 8 通道 DDR5-4800 本地約 307 GB/s，跨 socket 連結遠低於一半，頻寬重的工作全部跨連結拉資料就會把它塞滿。如果服務只有 20% 是記憶體停頓，同樣的配置錯誤只會慢約 11%，所以 40% 這個數字本身就告訴你這是 memory-bound 的工作。"
+      ],
+      "key": [
+       "Uses stall fraction x remote/local ratio to reproduce ~40%, and notes the result depends on how memory-bound the code is.",
+       "用停頓比例 x 遠端本地延遲比算出約 40%，並指出結果取決於程式有多 memory-bound。"
+      ],
+      "trap": [
+       "Saying remote is 1.5x slower so everything is 1.5x slower ignores the compute fraction that does not change.",
+       "說「遠端慢 1.5 倍所以整體慢 1.5 倍」，忽略了不受影響的運算部分。"
+      ]
+     },
+     {
+      "q": [
+       "What about the GPUs and the NIC, and what goes wrong when you pin everything hard?",
+       "那 GPU 和網卡呢？把所有東西都硬綁定的話會出什麼問題？"
+      ],
+      "a": [
+       "PCIe devices hang off one socket's root complex, so a NIC on socket 0 DMAing into buffers on socket 1 crosses the interconnect, and if its interrupts land on socket 1 cores the cache lines bounce too; keep the NIC queues, IRQ affinity, worker threads and buffers on the device's node (check /sys/class/net/eth0/device/numa_node, nvidia-smi topo -m). A GPU fed from pinned host memory on the far socket loses a noticeable share of host-to-device bandwidth. Hard binding has its own failure modes: --membind can trigger reclaim or OOM on one node while the other has free memory, pinning removes the scheduler's ability to rebalance, and BIOS options like sub-NUMA clustering or AMD NPS4 split a socket into more nodes, changing the topology you tuned for.",
+       "PCIe 裝置掛在某一個 socket 的 root complex 上，socket 0 的網卡 DMA 到 socket 1 的 buffer 就要跨互連，如果中斷又落在 socket 1 的核心，cache line 也會跟著彈跳；要讓網卡 queue、IRQ affinity、worker thread 和 buffer 都在裝置所在的 node（看 /sys/class/net/eth0/device/numa_node、nvidia-smi topo -m）。GPU 從另一個 socket 的 pinned host memory 取資料，host-to-device 頻寬會明顯損失。硬綁定也有自己的失效模式：--membind 可能讓某個 node 開始回收甚至 OOM，而另一個 node 還有空閒記憶體；綁核讓排程器無法重新平衡；BIOS 的 sub-NUMA clustering 或 AMD NPS4 會把一個 socket 再切成多個 node，改掉你當初調校的拓撲。"
+      ],
+      "key": [
+       "Extends locality to device, IRQ and buffer affinity, and names membind OOM and topology-changing BIOS settings as risks.",
+       "把本地化延伸到裝置、IRQ 和 buffer 的 affinity，並點出 membind OOM 與會改變拓撲的 BIOS 設定這些風險。"
+      ],
+      "trap": [
+       "Pinning CPUs but forgetting where the NIC or GPU is attached, so the data path still crosses sockets.",
+       "只綁 CPU 卻忘了網卡或 GPU 接在哪，資料路徑還是跨 socket。"
+      ]
+     },
+     {
+      "q": [
+       "Where is this heading, and how would you design for it?",
+       "這個問題未來往哪走？你會怎麼設計？"
+      ],
+      "a": [
+       "NUMA is getting deeper, not going away: chiplet CPUs have non-uniform latency inside one socket, and CXL-attached memory adds a far tier at roughly 170-250 ns of extra latency, so the kernel now has memory tiering that promotes hot pages to local DRAM and demotes cold ones. On the orchestration side, Kubernetes Topology Manager and similar schedulers align CPUs, memory, NICs and GPUs on one node. As an architect I would shard state per socket or per NUMA node, run one process per node where possible, treat device and memory affinity as part of the deployment spec, and track remote-access ratios in production so a bad placement shows up as a metric, not as a mystery 40%.",
+       "NUMA 只會越來越深，不會消失：chiplet CPU 在單一 socket 內就有不一致的延遲，CXL 接的記憶體又多一層遠端，延遲多大約 170-250 ns，所以 kernel 現在有 memory tiering，把熱頁升到本地 DRAM、冷頁降到遠端。在調度層，Kubernetes Topology Manager 這類排程器會把 CPU、記憶體、網卡、GPU 對齊在同一個 node。作為架構師，我會讓狀態依 socket 或 NUMA node 分片，能的話每個 node 一個 process，把裝置與記憶體 affinity 寫進部署規格，並在線上追蹤遠端存取比例，讓錯誤配置變成一個指標，而不是神秘的 40%。"
+      ],
+      "key": [
+       "Sees chiplets and CXL tiering making NUMA deeper, and makes topology part of the deployment contract and monitoring.",
+       "看到 chiplet 和 CXL 分層讓 NUMA 更深，並把拓撲納入部署規格和監控。"
+      ],
+      "trap": [
+       "Assuming bigger interconnects will make NUMA irrelevant, when the trend is more tiers, not fewer.",
+       "以為互連變快 NUMA 就不重要了，實際趨勢是層級越來越多。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "false-sharing",
+    "title": [
+     "Two threads each increment their own counter, with no shared variables, yet two threads run slower than one. Why?",
+     "兩個 thread 各自累加自己的計數器，沒有共享變數，結果兩個 thread 比一個還慢，為什麼？"
+    ],
+    "why": [
+     "It reveals whether you reason about coherence at cache-line granularity rather than at variable granularity.",
+     "看你是不是以 cache line 為單位思考一致性，而不是以變數為單位。"
+    ],
+    "wrap": [
+     "Coherence works on 64-byte lines, so two threads writing neighbouring variables bounce one line between cores at tens of nanoseconds each time, which can be 5-100x slower than padded code. Fix the layout, not the synchronization: pad hot per-thread fields, shard counters per core, verify with perf c2c, and make single-writer-per-line a design rule.",
+     "一致性以 64-byte line 為單位，兩個 thread 寫相鄰變數會讓同一條 line 在核心間彈跳，每次幾十 ns，可能比 pad 過的版本慢 5-100 倍。要修配置不是修同步：pad 每個 thread 的熱欄位、計數器依核心分片、用 perf c2c 驗證，並把「每條 line 一個寫入者」當作設計規則。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Two threads each increment their own counter, with no shared variables, yet two threads run slower than one. Why?",
+       "兩個 thread 各自累加自己的計數器，沒有共享變數，結果兩個 thread 比一個還慢，為什麼？"
+      ],
+      "a": [
+       "The counters almost certainly sit in the same 64-byte cache line, for example adjacent fields in a struct or array. Coherence works per line, not per variable: to write, a core needs the line in Modified or Exclusive state, so every increment on core A invalidates core B's copy and vice versa. The line ping-pongs between the two L1 caches at roughly 40-100 ns per transfer within a socket, compared with about 1 ns for an L1 hit. That is false sharing: no logical sharing, but physical sharing of the line.",
+       "兩個計數器幾乎可以確定落在同一條 64-byte cache line，例如 struct 裡相鄰的欄位或陣列相鄰元素。一致性是以 line 為單位，不是以變數：要寫入，核心必須讓那條 line 處於 Modified 或 Exclusive 狀態，所以 A 核每次累加都會讓 B 核的副本失效，反之亦然。這條 line 在兩個 L1 之間來回彈跳，socket 內每次轉移約 40-100 ns，相對 L1 hit 大約 1 ns。這就是 false sharing：邏輯上沒共享，物理上共用了同一條 line。"
+      ],
+      "key": [
+       "Coherence is per cache line; adjacent writes from different cores force the line to bounce.",
+       "一致性以 cache line 為單位；不同核心寫相鄰資料會逼這條 line 來回彈跳。"
+      ],
+      "trap": [
+       "Saying 'there is no sharing so it must be the OS scheduler' shows no model of cache coherence.",
+       "說「沒有共享所以一定是 OS 排程問題」，表示腦中沒有 cache coherence 的模型。"
+      ]
+     },
+     {
+      "q": [
+       "Would making the counters atomic or volatile fix it?",
+       "把計數器改成 atomic 或 volatile 能解決嗎？"
+      ],
+      "a": [
+       "No. volatile only stops the compiler from keeping the value in a register; it does not change memory layout, and it may make things worse by forcing a store on every iteration. Atomics add a locked read-modify-write that still needs exclusive ownership of the same line, so the bouncing stays and each operation gets more expensive. The fix is layout: give each counter its own line with alignas(64) or std::hardware_destructive_interference_size, and some teams pad to 128 bytes because Intel's adjacent-line prefetcher pulls pairs of lines. Even better, accumulate in a local variable and publish once at the end.",
+       "不行。volatile 只是讓編譯器不能把值留在暫存器，不會改變記憶體配置，反而可能因為每次迭代都強制 store 而更慢。atomic 加上 lock 的 read-modify-write 仍然需要對同一條 line 的獨佔權，彈跳還在，每次操作還更貴。解法是配置：用 alignas(64) 或 std::hardware_destructive_interference_size 讓每個計數器獨佔一條 line，有些團隊會 pad 到 128 bytes，因為 Intel 的 adjacent-line prefetcher 會成對抓兩條 line。更好的是先累加到區域變數，最後才寫回一次。"
+      ],
+      "key": [
+       "Fix the layout (pad or align, 64 or 128 bytes) or keep the hot value thread-local; atomics and volatile do not help.",
+       "修配置（pad 或 align 到 64 或 128 bytes）或讓熱資料留在 thread 本地；atomic 和 volatile 都沒用。"
+      ],
+      "trap": [
+       "Reaching for atomics because 'it is a concurrency bug' makes the code slower and leaves the cause in place.",
+       "以為「是並行 bug」就改 atomic，程式更慢，原因還在。"
+      ]
+     },
+     {
+      "q": [
+       "How big is the slowdown? Estimate it.",
+       "會慢多少？估一下。"
+      ],
+      "a": [
+       "A padded counter increment runs at roughly 1 ns or less per iteration, about 1 billion per second per thread, so two threads do about 2 billion per second. In the worst case with false sharing each increment needs a line migration of about 60 ns, and the two threads effectively serialize, giving about 1 / 60 ns = 16 million increments per second in total, a roughly 100x gap. In practice measurements are usually 5-20x, because a core often retires several increments from its store buffer while it holds the line. Either way, adding the second thread makes the total throughput drop below what one thread achieves alone.",
+       "pad 過的計數器每次累加約 1 ns 以內，每個 thread 每秒大約 10 億次，兩個 thread 約 20 億次。false sharing 最壞情況下每次累加都要一次約 60 ns 的 line 轉移，兩個 thread 實際上被序列化，總共大約 1 / 60 ns = 每秒 1600 萬次，差距約 100 倍。實測通常是 5-20 倍，因為核心持有 line 的期間常常可以從 store buffer 連續退休好幾次累加。不管哪個數字，加第二個 thread 都會讓總吞吐量低於單一 thread。"
+      ],
+      "key": [
+       "Derives ~100x worst case from the transfer latency and explains why measured numbers are 5-20x.",
+       "從 line 轉移延遲推出最壞約 100 倍，並解釋為什麼實測是 5-20 倍。"
+      ],
+      "trap": [
+       "Giving '2x slower' because there are two threads shows no sense of the coherence latency scale.",
+       "因為有兩個 thread 就說「慢 2 倍」，表示對一致性延遲的量級沒有概念。"
+      ]
+     },
+     {
+      "q": [
+       "So should we just pad everything, or use per-CPU counters everywhere? What breaks?",
+       "那是不是全部都 pad，或到處用 per-CPU counter？會壞在哪？"
+      ],
+      "a": [
+       "Padding costs memory and cache footprint: a million 8-byte objects padded to 64 bytes go from 8 MB to 64 MB, which can push the working set out of L3 and lose more than you gained, so pad only hot, written-by-different-threads fields. Per-CPU or sharded counters make writes local but reads O(number of CPUs), and Linux's percpu_counter trades accuracy for speed with a batch threshold, so a fast read can be off by roughly batch x nr_cpus. Per-CPU data in user space breaks when a thread migrates mid-update, which is why restartable sequences (rseq) or per-thread slots are used. And if the threads truly share one counter, that is true sharing: padding does nothing, only sharding or reducing update frequency helps. Find the real cases with perf c2c, which reports HITM loads on contended lines.",
+       "pad 會增加記憶體和快取佔用：一百萬個 8-byte 物件 pad 到 64 bytes，從 8 MB 變 64 MB，可能把 working set 擠出 L3，得不償失，所以只 pad 會被不同 thread 寫的熱欄位。per-CPU 或分片計數器讓寫入變本地，但讀取變成 O(CPU 數)，Linux 的 percpu_counter 用 batch 門檻拿精確度換速度，快速讀取可能誤差約 batch x nr_cpus。user space 的 per-CPU 資料在 thread 更新到一半被遷移時會出錯，所以才用 restartable sequences（rseq）或 per-thread 槽位。而如果 thread 真的共用同一個計數器，那是 true sharing，pad 沒用，只能分片或降低更新頻率。用 perf c2c 找出實際案例，它會列出競爭 line 上的 HITM load。"
+      ],
+      "key": [
+       "Balances padding footprint, per-CPU read cost and accuracy, migration hazards, and distinguishes true from false sharing; uses perf c2c.",
+       "權衡 pad 的佔用、per-CPU 的讀取成本與精確度、遷移風險，區分 true 與 false sharing，並會用 perf c2c。"
+      ],
+      "trap": [
+       "Recommending padding everything blindly, without measuring, trades a coherence problem for a capacity problem.",
+       "沒量測就建議全部 pad，只是把一致性問題換成容量問題。"
+      ]
+     },
+     {
+      "q": [
+       "How would you design a new high-core-count system so this does not keep coming back?",
+       "設計一個新的高核心數系統，要怎麼讓這問題不再一直回來？"
+      ],
+      "a": [
+       "Make ownership a layout rule: each cache line has one writer, which is the single-writer principle used in designs like the LMAX disruptor; group fields by which thread writes them, not by topic. Use per-core shards with periodic aggregation for statistics, and make perf c2c part of performance testing on large machines. Be aware hardware is shifting the constants: Apple M-series uses 128-byte lines, Arm LSE far atomics can execute contended updates at the shared cache instead of bouncing lines, and CXL-coherent devices make a cross-link line transfer cost far more than an on-die one. So I would encode the line size as a build-time constant rather than a hard-coded 64.",
+       "把擁有權變成配置規則：每條 cache line 只有一個寫入者，也就是 LMAX disruptor 這類設計用的 single-writer principle；欄位依「哪個 thread 寫」分組，不是依主題分組。統計資料用 per-core 分片加定期彙總，並把 perf c2c 納入大機器上的效能測試。也要知道硬體常數在變：Apple M 系列的 line 是 128 bytes，Arm LSE 的 far atomic 可以在共享快取端執行競爭更新而不是讓 line 彈跳，CXL 一致性裝置讓跨連結的 line 轉移比晶片內貴得多。所以我會把 line 大小做成編譯期常數，而不是寫死 64。"
+      ],
+      "key": [
+       "Proposes the single-writer layout rule, per-core sharding, c2c in CI, and a portable line-size constant.",
+       "提出 single-writer 配置規則、per-core 分片、把 c2c 放進測試，以及可移植的 line 大小常數。"
+      ],
+      "trap": [
+       "Treating false sharing as a one-off bug to patch, rather than a data layout policy, guarantees it returns.",
+       "把 false sharing 當一次性 bug 修，而不是資料配置政策，保證它會再回來。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "mem-order",
+    "title": [
+     "This lock-free handoff (write data, then set ready = 1; the reader spins on ready, then reads data) passed every test on x86 but fails on ARM. Why?",
+     "這個 lock-free 交接（先寫 data，再設 ready = 1；讀方 spin 等 ready 再讀 data）在 x86 測試全過，到 ARM 就出錯，為什麼？"
+    ],
+    "why": [
+     "It separates candidates who know hardware memory models and language atomics from those who think 'it works on my machine' is proof.",
+     "區分懂硬體 memory model 和語言 atomic 的人，以及把「在我機器上可以跑」當證明的人。"
+    ],
+    "wrap": [
+     "x86 TSO hides most reorderings, so a flag handoff with plain variables appears to work, but it is a data race and Arm will reorder it. Use release on the flag store and acquire on the load, which is free on x86 and STLR/LDAR on Arm; reserve seq_cst for store-load cases like Dekker, and test on real Arm hardware because x86 cannot reproduce the bug.",
+     "x86 TSO 把大部分重排藏起來，所以用一般變數做 flag 交接看起來能動，但它其實是 data race，Arm 會重排它。flag 的 store 用 release、load 用 acquire，在 x86 沒成本、在 Arm 是 STLR/LDAR；seq_cst 留給 Dekker 這種 store-load 情境，而且要在真的 Arm 硬體上測，因為 x86 重現不了。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "This lock-free handoff (write data, then set ready = 1; the reader spins on ready, then reads data) passed every test on x86 but fails on ARM. Why?",
+       "這個 lock-free 交接（先寫 data，再設 ready = 1；讀方 spin 等 ready 再讀 data）在 x86 測試全過，到 ARM 就出錯，為什麼？"
+      ],
+      "a": [
+       "x86 is TSO: stores become visible in program order and loads are not reordered with other loads, so the only allowed reordering is a later load passing an earlier store, and this pattern happens to survive. Arm is weakly ordered: the store to ready can become visible before the store to data, and the reader's load of data can be satisfied before its load of ready, so the reader sees ready == 1 with stale data. I would also correct the premise: it only works on x86 by luck, because with plain variables this is a data race and undefined behavior in C and C++, and the compiler may reorder the stores or hoist the ready load out of the loop.",
+       "x86 是 TSO：store 依程式順序變得可見，load 之間不會互相重排，唯一允許的是後面的 load 超過前面的 store，所以這個模式剛好能活。Arm 是弱序：對 ready 的 store 可能比對 data 的 store 先被看到，讀方對 data 的 load 也可能比對 ready 的 load 先完成，於是讀方看到 ready == 1 卻拿到舊 data。我也要修正前提：它在 x86 上能動只是運氣，因為用一般變數在 C 和 C++ 裡這是 data race、undefined behavior，編譯器可以重排 store，或把 ready 的 load 提到迴圈外。"
+      ],
+      "key": [
+       "Explains TSO vs weak ordering and notes the code is already a data race at the language level.",
+       "講清楚 TSO 和弱序的差別，並指出程式在語言層面本來就是 data race。"
+      ],
+      "trap": [
+       "Saying 'ARM has a cache coherence bug' confuses coherence (per address) with ordering (across addresses).",
+       "說「ARM 的快取一致性有問題」，是把一致性（單一位址）和順序（跨位址）搞混。"
+      ]
+     },
+     {
+      "q": [
+       "So I'll just mark both variables volatile. Good enough?",
+       "那我把兩個變數都加 volatile，這樣夠嗎？"
+      ],
+      "a": [
+       "No. volatile stops the compiler from caching or eliding accesses, but it does not emit any hardware barrier, so on Arm the CPU can still reorder, and in C++ volatile has no inter-thread semantics at all. The correct fix is std::atomic<int> ready with a release store and an acquire load: ready.store(1, std::memory_order_release); while (!ready.load(std::memory_order_acquire)); then read data. Release guarantees earlier writes are visible before the flag, acquire guarantees later reads happen after it. On Arm64 this compiles to STLR and LDAR; on x86 it compiles to plain MOVs plus a compiler barrier, so it costs nothing there.",
+       "不夠。volatile 讓編譯器不能快取或省略存取，但不會產生任何硬體 barrier，Arm 上 CPU 照樣能重排，而且在 C++ 裡 volatile 根本沒有跨 thread 的語意。正確做法是 std::atomic<int> ready，配 release store 和 acquire load：ready.store(1, std::memory_order_release); while (!ready.load(std::memory_order_acquire)); 然後才讀 data。release 保證之前的寫入在 flag 之前可見，acquire 保證之後的讀取發生在它之後。Arm64 上會編成 STLR 和 LDAR；x86 上就是一般 MOV 加 compiler barrier，完全沒成本。"
+      ],
+      "key": [
+       "Uses release/acquire atomics, knows they map to STLR/LDAR on Arm and are free on x86.",
+       "用 release/acquire atomic，知道在 Arm 對應 STLR/LDAR、在 x86 沒成本。"
+      ],
+      "trap": [
+       "Defending volatile as a threading primitive is a classic red flag for C/C++ concurrency.",
+       "把 volatile 當成 thread 同步原語，是 C/C++ 並行的經典紅旗。"
+      ]
+     },
+     {
+      "q": [
+       "Why not just use seq_cst or a full fence everywhere to be safe? What does that cost?",
+       "那為了保險全部用 seq_cst 或 full fence 不行嗎？代價多少？"
+      ],
+      "a": [
+       "On x86 a seq_cst store becomes XCHG or MOV plus MFENCE, which drains the store buffer and costs roughly 30-100 cycles, versus about zero for a release store; a LOCK-prefixed RMW is around 20 cycles uncontended. On Arm a DMB ISH costs tens of cycles and more if many stores are outstanding, while LDAR and STLR are cheaper. At 10 million handoffs per second, two fences of about 50 cycles each is 10M x 100 = 1 billion cycles per second, a third of a 3 GHz core, compared with nearly nothing for acquire/release. So 'seq_cst everywhere' is correct but can cost a meaningful slice of a core on hot paths.",
+       "x86 上 seq_cst store 會變成 XCHG 或 MOV 加 MFENCE，要清空 store buffer，大約 30-100 cycles，release store 則幾乎是 0；沒競爭的 LOCK RMW 大約 20 cycles。Arm 上 DMB ISH 要幾十 cycles，未完成 store 多時更貴，LDAR 和 STLR 比較便宜。每秒交接 1000 萬次、每次兩個約 50 cycles 的 fence，就是 10M x 100 = 每秒 10 億 cycles，等於 3 GHz 核心的三分之一，acquire/release 則幾乎沒成本。所以「全部 seq_cst」是正確的，但在熱路徑上可能吃掉相當比例的核心。"
+      ],
+      "key": [
+       "Quantifies fence cost in cycles and converts it into core fraction at a realistic rate.",
+       "用 cycles 量化 fence 成本，並在實際頻率下換算成核心比例。"
+      ],
+      "trap": [
+       "Claiming barriers cost 'a few nanoseconds, negligible' without considering call rate.",
+       "不考慮呼叫頻率就說 barrier「幾 ns 而已，可以忽略」。"
+      ]
+     },
+     {
+      "q": [
+       "When is acquire/release not enough, and how do you even test this?",
+       "什麼時候 acquire/release 不夠？這種東西要怎麼測？"
+      ],
+      "a": [
+       "Acquire/release orders a producer-consumer chain, but it does not stop a store from being reordered after a later load to a different address, so Dekker or Peterson style mutual exclusion (each thread writes its flag then reads the other's) needs seq_cst or an explicit full fence even on x86. memory_order_consume is effectively promoted to acquire by compilers, so do not rely on it. Testing is hard because failures can be one in millions of runs and depend on timing: use ThreadSanitizer for races, litmus tests with herd7 or model checkers like CDSChecker for the algorithm, and run stress tests on real Arm hardware in CI, since x86 simply cannot exhibit most of these reorderings.",
+       "acquire/release 能排序生產者-消費者鏈，但無法阻止一個 store 被重排到後面對不同位址的 load 之後，所以 Dekker 或 Peterson 這類互斥（各自先寫自己的 flag 再讀對方的）即使在 x86 也需要 seq_cst 或明確的 full fence。memory_order_consume 實際上會被編譯器升級成 acquire，不要依賴它。測試很難，因為錯誤可能百萬次才出現一次、而且跟時序有關：用 ThreadSanitizer 抓 race，用 herd7 的 litmus test 或 CDSChecker 這類 model checker 驗證演算法，並在 CI 裡用真的 Arm 硬體跑壓力測試，因為 x86 根本不會表現出大多數這類重排。"
+      ],
+      "key": [
+       "Knows store-load ordering needs seq_cst (Dekker case) and that x86 testing cannot expose Arm bugs.",
+       "知道 store-load 順序需要 seq_cst（Dekker 情境），也知道在 x86 上測不出 Arm 的 bug。"
+      ],
+      "trap": [
+       "Believing that a passing x86 stress test proves a lock-free algorithm correct.",
+       "相信 x86 壓力測試通過就能證明 lock-free 演算法正確。"
+      ]
+     },
+     {
+      "q": [
+       "As an architect for code that ships on x86 servers, Arm servers and Apple laptops, what is your policy?",
+       "如果你是架構師，程式要跑在 x86 伺服器、Arm 伺服器和 Apple 筆電上，你的政策是什麼？"
+      ],
+      "a": [
+       "The industry has moved: Graviton, Ampere, Grace and Apple Silicon mean a large share of code now runs on weakly ordered CPUs, and latent x86-only assumptions surface during ports. Apple even added a hardware TSO mode just so Rosetta can run x86 binaries correctly, and Armv8.3 added LDAPR for a cheaper acquire. My policy would be: no hand-written barriers or volatile for synchronization, only language atomics or well-reviewed primitives (mutexes, channels, RCU); every lock-free structure ships with a written ordering argument and a litmus or model-check test; and Arm runners are mandatory in CI, not optional.",
+       "產業已經變了：Graviton、Ampere、Grace 和 Apple Silicon 讓相當比例的程式跑在弱序 CPU 上，潛藏的 x86 假設會在移植時爆出來。Apple 甚至為了讓 Rosetta 正確執行 x86 binary 加了硬體 TSO 模式，Armv8.3 也加了 LDAPR 提供更便宜的 acquire。我的政策是：不准手寫 barrier 或用 volatile 做同步，只用語言 atomic 或審查過的原語（mutex、channel、RCU）；每個 lock-free 結構都要附上書面的順序論證和 litmus 或 model-check 測試；CI 一定要有 Arm runner，不是選配。"
+      ],
+      "key": [
+       "Ties the Arm server shift to concrete rules: language atomics only, documented ordering, Arm in CI.",
+       "把 Arm 伺服器趨勢連到具體規則：只用語言 atomic、順序要有文件、CI 要跑 Arm。"
+      ],
+      "trap": [
+       "Proposing 'compile with x86 TSO assumptions and fix bugs as they appear' ignores how rare and costly these bugs are.",
+       "提議「照 x86 TSO 寫，出 bug 再修」，忽略了這類 bug 有多罕見又多貴。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "spin-mutex",
+    "title": [
+     "Spinlock or mutex: how do you decide, and when does spinning actually win?",
+     "spinlock 還是 mutex：你怎麼選？什麼時候 spin 真的比較好？"
+    ],
+    "why": [
+     "It tests whether you can compare the cost of waiting against the cost of sleeping and know what modern locks already do for you.",
+     "看你能不能比較「等待成本」和「睡眠成本」，並知道現代 lock 已經幫你做了什麼。"
+    ],
+    "wrap": [
+     "Spin only when the expected wait is shorter than a sleep and wake, about 5 us, and the holder is running; otherwise sleep. In practice that means the default futex-based adaptive mutex in user space, queue spinlocks only in no-sleep kernel contexts with irqsave where ISRs share them, and most of the effort spent on removing contention through sharding, RCU and message passing.",
+     "只有在預期等待時間短於一次睡眠喚醒（約 5 us）而且持有者正在跑時才 spin，否則就睡。實務上就是 user space 用預設的 futex adaptive mutex，queue spinlock 只用在不能睡的 kernel context，與 ISR 共用時要 irqsave，主要功夫花在用分片、RCU、訊息傳遞來消除競爭。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Spinlock or mutex: how do you decide, and when does spinning actually win?",
+       "spinlock 還是 mutex：你怎麼選？什麼時候 spin 真的比較好？"
+      ],
+      "a": [
+       "A spinlock burns the CPU while waiting; a blocking mutex puts the waiter to sleep, which costs a syscall, two context switches and wake-up latency, a few microseconds in total. Spinning wins when the expected wait is shorter than that sleep-and-wake cost, which requires a short critical section and a lock holder that is actually running on another core. It loses when the holder is descheduled, when there are more runnable threads than cores, or on a single core, where spinning can never make progress.",
+       "spinlock 等待時燒 CPU；會 block 的 mutex 讓等待者睡覺，要付一次 syscall、兩次 context switch 和喚醒延遲，加起來幾 us。預期等待時間比這個睡眠加喚醒成本短的時候 spin 比較好，前提是 critical section 很短、而且持有者正在另一顆核心上執行。如果持有者被排程走、runnable thread 比核心多、或只有單核，spin 就會輸，單核上 spin 永遠等不到進展。"
+      ],
+      "key": [
+       "Frames the choice as expected wait time vs sleep/wake cost, conditional on the holder running.",
+       "把選擇框定為預期等待時間對比睡眠喚醒成本，並以持有者正在執行為前提。"
+      ],
+      "trap": [
+       "'Spinlocks are faster' as a blanket rule ignores holder preemption and oversubscription.",
+       "把「spinlock 比較快」當通則，忽略持有者被搶占和超額訂閱的情況。"
+      ]
+     },
+     {
+      "q": [
+       "Then why not spin in user space for every short critical section?",
+       "那 user space 裡短的 critical section 為什麼不全部用 spin？"
+      ],
+      "a": [
+       "Because in user space you cannot disable preemption: if the holder's time slice ends inside the critical section, every spinner wastes up to a full slice, milliseconds, spinning on a lock nobody is releasing. That is why the practical answer is an adaptive lock: spin briefly while the owner is running, then sleep. The Linux kernel mutex does optimistic spinning while the owner is on a CPU, glibc offers PTHREAD_MUTEX_ADAPTIVE_NP, and most modern runtime mutexes spin a little before parking. The futex design makes the uncontended path a single atomic in user space with no syscall, so a mutex is already cheap when there is no contention.",
+       "因為 user space 不能關閉搶占：持有者的時間片如果在 critical section 裡用完，每個 spin 的人都要白白浪費最多一整個時間片，也就是幾 ms，去等一個沒人會放的 lock。所以實務答案是 adaptive lock：持有者在跑時短暫 spin，然後睡覺。Linux kernel mutex 在持有者在 CPU 上時會做 optimistic spinning，glibc 有 PTHREAD_MUTEX_ADAPTIVE_NP，大多數現代 runtime 的 mutex 也會先 spin 一下再 park。futex 的設計讓沒競爭時只是 user space 裡一個 atomic、不進 syscall，所以沒競爭時 mutex 本來就很便宜。"
+      ],
+      "key": [
+       "Points out user-space spinners cannot prevent holder preemption, so adaptive spin-then-futex is the default answer.",
+       "指出 user space 的 spinner 無法阻止持有者被搶占，所以預設答案是先 spin 再 futex 的 adaptive lock。"
+      ],
+      "trap": [
+       "Assuming a mutex always makes a syscall, when futex keeps the uncontended path entirely in user space.",
+       "以為 mutex 每次都要 syscall，其實 futex 讓沒競爭的路徑完全在 user space。"
+      ]
+     },
+     {
+      "q": [
+       "Put numbers on the break-even point.",
+       "把損益平衡點用數字講出來。"
+      ],
+      "a": [
+       "An uncontended futex lock and unlock is two atomics, roughly 20-40 ns. A contended handoff through the kernel, futex_wait, context switch and futex_wake, typically costs 2-10 us end to end, call it 5 us. If the critical section is 200 ns, a spinner waits about 100-200 ns on average, so spinning is about 25x cheaper than sleeping. If the critical section is 50 us, each spinner burns 50 us of a core while sleeping would cost 5 us, so the mutex wins by 10x in CPU. The break-even sits around a few microseconds of hold time, which is exactly where adaptive locks set their spin budget.",
+       "沒競爭的 futex lock 加 unlock 是兩個 atomic，大約 20-40 ns。有競爭時經過 kernel 交接，也就是 futex_wait、context switch、futex_wake，端到端通常 2-10 us，取 5 us。如果 critical section 是 200 ns，spinner 平均等 100-200 ns，spin 比睡覺便宜約 25 倍。如果 critical section 是 50 us，每個 spinner 燒掉一顆核心 50 us，睡覺只要 5 us，mutex 在 CPU 上贏 10 倍。損益平衡點大約在持有時間幾 us，這正是 adaptive lock 設定 spin 預算的地方。"
+      ],
+      "key": [
+       "Places the break-even at a few microseconds of hold time from ~5 us sleep/wake cost.",
+       "從約 5 us 的睡眠喚醒成本，推出損益平衡在持有時間幾 us。"
+      ],
+      "trap": [
+       "Comparing against an uncontended mutex cost and concluding mutexes are always cheaper.",
+       "拿沒競爭的 mutex 成本來比，結論說 mutex 永遠比較便宜。"
+      ]
+     },
+     {
+      "q": [
+       "What goes wrong with spinlocks under heavy contention, with priorities, in VMs, or with interrupts?",
+       "spinlock 在高競爭、有優先權、在 VM 裡或碰到中斷時會出什麼問題？"
+      ],
+      "a": [
+       "A naive test-and-set lock has every waiter hammering the same cache line, so handoff time grows with waiter count; test-and-test-and-set, ticket locks and queue locks like MCS or Linux's qspinlock, where each waiter spins on its own line, fix that, and ticket locks also add fairness. With strict priorities, a high-priority thread spinning on the same core as a low-priority holder can livelock forever. In VMs, lock-holder preemption means a vCPU is descheduled while holding the lock, so other vCPUs spin uselessly; hardware PAUSE-loop exiting and paravirtual spinlocks mitigate it. In the kernel, a spinlock also taken in an ISR must use spin_lock_irqsave, or an interrupt on the holding CPU deadlocks against itself.",
+       "單純的 test-and-set lock 讓所有等待者猛打同一條 cache line，交接時間隨等待者數量增加；test-and-test-and-set、ticket lock，以及 MCS 或 Linux qspinlock 這類每個等待者 spin 在自己 line 上的 queue lock 能解決，ticket lock 還順便提供公平性。在嚴格優先權下，高優先權 thread 和低優先權持有者在同一顆核心上 spin，可能永遠 livelock。在 VM 裡會有 lock-holder preemption：持有 lock 的 vCPU 被排程走，其他 vCPU 白白 spin；硬體 PAUSE-loop exiting 和 paravirtual spinlock 可以緩解。在 kernel 裡，如果 ISR 也會拿同一個 spinlock，就必須用 spin_lock_irqsave，否則持有者那顆 CPU 來中斷就會自己跟自己 deadlock。"
+      ],
+      "key": [
+       "Covers cache-line contention and queue locks, priority livelock, lock-holder preemption in VMs, and irqsave.",
+       "涵蓋 cache line 競爭與 queue lock、優先權 livelock、VM 的 lock-holder preemption 以及 irqsave。"
+      ],
+      "trap": [
+       "Only discussing CPU waste and missing that spinlocks can deadlock or livelock outright.",
+       "只講 CPU 浪費，沒提到 spinlock 會直接 deadlock 或 livelock。"
+      ]
+     },
+     {
+      "q": [
+       "As the architect of a new high-throughput service, what is your locking strategy?",
+       "如果你是新高吞吐服務的架構師，你的 lock 策略是什麼？"
+      ],
+      "a": [
+       "Default to the platform mutex, which is already futex-based and adaptive; use raw spinlocks only where sleeping is impossible, such as kernel or interrupt context. Spend effort on avoiding contention rather than tuning the lock: shard state per core, use RCU or seqlocks for read-mostly data, and pass messages through lock-free queues between owner threads. Measure before changing anything with perf lock, lock_stat, or off-CPU profiling. The direction of the industry is the same: futex_waitv and NUMA-aware futex work in Linux, restartable sequences for per-CPU fast paths, and runtimes like Go and Tokio that park lightweight tasks instead of OS threads.",
+       "預設用平台的 mutex，它本來就是 futex 加 adaptive；只有在不能睡的地方才用原始 spinlock，例如 kernel 或中斷 context。功夫要花在避免競爭而不是調 lock：狀態依核心分片、讀多寫少用 RCU 或 seqlock、擁有者 thread 之間用 lock-free queue 傳訊息。改之前先量，用 perf lock、lock_stat 或 off-CPU profiling。產業方向也一致：Linux 的 futex_waitv 和 NUMA-aware futex、用 restartable sequences 做 per-CPU 快速路徑，以及 Go、Tokio 這類 park 輕量 task 而不是 OS thread 的 runtime。"
+      ],
+      "key": [
+       "Defaults to adaptive mutex, reserves spinlocks for no-sleep contexts, and focuses on eliminating contention, with measurement first.",
+       "預設 adaptive mutex，spinlock 只留給不能睡的 context，重點放在消除競爭，而且先量測。"
+      ],
+      "trap": [
+       "Hand-rolling a custom spinlock for speed without profiling usually loses to the library mutex.",
+       "沒 profiling 就為了速度自己寫 spinlock，通常會輸給函式庫的 mutex。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "prio-inversion",
+    "title": [
+     "What is priority inversion, and what actually happened on Mars Pathfinder?",
+     "什麼是 priority inversion？Mars Pathfinder 實際上發生了什麼事？"
+    ],
+    "why": [
+     "It checks whether you understand that real-time correctness depends on bounding blocking time, not just on assigning priorities.",
+     "看你懂不懂即時系統的正確性取決於能否限制 blocking 時間，而不只是分配優先權。"
+    ],
+    "wrap": [
+     "Priority inversion is unbounded blocking: a medium task preempts the low-priority lock holder the high task is waiting for, which is what reset Pathfinder until inheritance was turned on. Inheritance boosts on contention, ceiling boosts on acquire and bounds blocking to one section; budget it as C plus B in response-time analysis, use real mutexes not semaphores, trace on deadline misses, and design to avoid sharing locks across priorities.",
+     "priority inversion 是無上限 blocking：中優先權 task 搶占了高優先權 task 在等的低優先權 lock 持有者，這就是 Pathfinder 一直重置、直到打開 inheritance 的原因。inheritance 在競爭時提升，ceiling 在取得時提升並把 blocking 限制在一段；在 response time 分析裡以 C 加 B 預算它，用真正的 mutex 而不是 semaphore，deadline miss 時抓 trace，設計上避免跨優先權共用 lock。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "What is priority inversion, and what actually happened on Mars Pathfinder?",
+       "什麼是 priority inversion？Mars Pathfinder 實際上發生了什麼事？"
+      ],
+      "a": [
+       "Priority inversion is when a high-priority task waits on a resource held by a low-priority task, and a medium-priority task that needs nothing preempts the low one, so the high task is effectively blocked by unrelated medium work for an unbounded time. On Pathfinder in 1997, a high-priority information bus task waited on a mutex held by a low-priority meteorological data task, while medium-priority communications tasks ran. The bus task missed its deadline, a watchdog detected it and reset the whole system, repeatedly. The VxWorks mutex had been created with priority inheritance off; engineers reproduced it on the ground and uploaded a change that enabled it.",
+       "priority inversion 是高優先權 task 在等一個被低優先權 task 持有的資源，而一個什麼資源都不需要的中優先權 task 把低優先權 task 搶占掉，結果高優先權 task 實際上被無關的中優先權工作擋住，時間沒有上限。1997 年 Pathfinder 上，一個高優先權的 information bus task 在等低優先權氣象資料 task 持有的 mutex，同時中優先權的通訊 task 一直在跑。bus task 錯過 deadline，watchdog 偵測到後重置整個系統，而且反覆發生。那個 VxWorks mutex 建立時沒開 priority inheritance；工程師在地面重現問題後上傳修改把它打開。"
+      ],
+      "key": [
+       "Defines inversion as unbounded blocking via a medium task and tells the Pathfinder story accurately, including the watchdog resets and the fix.",
+       "把 inversion 定義為因中優先權 task 造成的無上限 blocking，並正確描述 Pathfinder：watchdog 重置和修正方式。"
+      ],
+      "trap": [
+       "Describing it as simply 'low priority holds a lock the high one needs' misses that the medium task is what makes it unbounded.",
+       "只說「低優先權拿著高優先權要的 lock」，漏掉了是中優先權 task 讓它變成無上限。"
+      ]
+     },
+     {
+      "q": [
+       "Why not just raise the low-priority task's priority permanently?",
+       "那為什麼不乾脆永久提高低優先權 task 的優先權？"
+      ],
+      "a": [
+       "That breaks the schedule you designed, for example a rate-monotonic assignment, and makes that task delay everything below it all the time, not only while it holds the lock. The two standard protocols raise priority only when needed. Priority inheritance boosts the holder to the highest priority of any task waiting on that lock, only while it is held. Priority ceiling, in its immediate form, raises any task that takes the lock to a precomputed ceiling, the highest priority of any task that ever uses it, as soon as it locks; this prevents deadlock among those locks and limits a task to being blocked by at most one lower-priority critical section.",
+       "這會破壞你設計的排程，例如 rate-monotonic 的優先權分配，而且讓那個 task 一直延遲比它低的所有工作，不只在持有 lock 的時候。兩種標準協定都只在需要時才提高優先權。priority inheritance 只在持有期間，把持有者提高到所有等待這個 lock 的 task 中最高的優先權。priority ceiling（immediate 形式）則是任何 task 一拿到 lock 就提高到預先算好的 ceiling，也就是所有會用到這個 lock 的 task 中最高的優先權；這可以防止這些 lock 之間的 deadlock，並讓一個 task 最多只會被一段低優先權 critical section 擋住。"
+      ],
+      "key": [
+       "Distinguishes inheritance (boost on contention) from ceiling (boost on acquire, bounds blocking to one section, prevents deadlock).",
+       "區分 inheritance（有競爭才提升）和 ceiling（一拿到就提升，blocking 限制為一段、防 deadlock）。"
+      ],
+      "trap": [
+       "Proposing static priority changes shows no understanding of schedulability analysis.",
+       "提議靜態改優先權，表示不懂可排程性分析。"
+      ]
+     },
+     {
+      "q": [
+       "Show me with numbers why inheritance matters for a deadline.",
+       "用數字說明為什麼 inheritance 對 deadline 很重要。"
+      ],
+      "a": [
+       "Take a high task with 1 ms of execution and a 10 ms deadline, a low task whose critical section is 200 us, and a medium task that can run a 50 ms burst. With inheritance, the worst-case blocking is the 200 us critical section, so response time is about 1 + 0.2 = 1.2 ms, well inside 10 ms. Without it, the medium burst slots in while the low task is preempted, so response time can be 1 + 0.2 + 50 = 51.2 ms, a deadline miss by 5x, which is exactly the kind of overrun a watchdog turns into a reset. With plain inheritance and several locks, blocking can chain to the sum of several critical sections; under the ceiling protocol it is bounded by the single longest one.",
+       "假設高優先權 task 執行 1 ms、deadline 10 ms，低優先權 task 的 critical section 是 200 us，中優先權 task 可能跑 50 ms 的 burst。有 inheritance 時最壞 blocking 就是 200 us 的 critical section，response time 約 1 + 0.2 = 1.2 ms，遠在 10 ms 內。沒有的話，中優先權 burst 會在低優先權被搶占時插進來，response time 可能是 1 + 0.2 + 50 = 51.2 ms，超過 deadline 5 倍，正是 watchdog 會變成重置的那種超時。單純 inheritance 遇到多個 lock 時，blocking 可能串成好幾段 critical section 的總和；ceiling 協定下則以最長的那一段為上限。"
+      ],
+      "key": [
+       "Uses response time = C + B to show bounded vs unbounded blocking, and contrasts chained blocking with ceiling's single-section bound.",
+       "用 response time = C + B 顯示有界與無界 blocking 的差別，並比較 chained blocking 和 ceiling 的單段上限。"
+      ],
+      "trap": [
+       "Giving no deadline arithmetic and just saying 'it would be late'.",
+       "沒有 deadline 算式，只說「會遲到」。"
+      ]
+     },
+     {
+      "q": [
+       "What are the costs and pitfalls of these protocols, and how do you detect inversion in a real system?",
+       "這些協定有什麼成本和陷阱？實際系統裡怎麼偵測 inversion？"
+      ],
+      "a": [
+       "Inheritance adds work on every contended lock to propagate boosts through chains, does not prevent deadlock, and still allows chained blocking. Ceiling needs a static map of which tasks use which lock, and it boosts even without contention, so it can delay medium tasks unnecessarily. A classic pitfall in FreeRTOS is using a binary semaphore as a lock: mutexes have inheritance, semaphores do not. On Linux, you need PTHREAD_PRIO_INHERIT explicitly, and PREEMPT_RT turns most kernel spinlocks into rt_mutexes with inheritance. To detect it, trace the scheduler, with ftrace sched_switch or a tool like Tracealyzer, and look for a high-priority task in the blocked state on a lock while a medium task runs, and alarm on deadline misses with a trace snapshot rather than just resetting.",
+       "inheritance 在每個有競爭的 lock 上都要沿著鏈傳遞提升，有額外成本，不能防 deadlock，也還是會 chained blocking。ceiling 需要靜態知道哪些 task 用哪個 lock，而且沒競爭也會提升，可能不必要地延遲中優先權 task。FreeRTOS 的經典陷阱是拿 binary semaphore 當 lock：mutex 有 inheritance，semaphore 沒有。Linux 上要明確設 PTHREAD_PRIO_INHERIT，PREEMPT_RT 則把大部分 kernel spinlock 變成有 inheritance 的 rt_mutex。偵測方面，用 ftrace sched_switch 或 Tracealyzer 這類工具追排程，找出高優先權 task 卡在 lock 上、而中優先權 task 在跑的區段，並在 deadline miss 時觸發告警加 trace 快照，而不只是重置。"
+      ],
+      "key": [
+       "Knows the semaphore-vs-mutex pitfall, explicit PI attributes, and trace-based detection triggered on deadline misses.",
+       "知道 semaphore 和 mutex 的陷阱、要明確設定 PI 屬性，以及在 deadline miss 時觸發的 trace 偵測。"
+      ],
+      "trap": [
+       "Saying 'just enable inheritance and you are done' ignores deadlock, chaining and the semaphore trap.",
+       "說「打開 inheritance 就好」，忽略了 deadlock、chaining 和 semaphore 陷阱。"
+      ]
+     },
+     {
+      "q": [
+       "How does this change on multicore and modern Linux, and how would you architect a new real-time system?",
+       "在多核心和現代 Linux 上這件事有什麼變化？你會怎麼設計新的即時系統？"
+      ],
+      "a": [
+       "Multicore makes it harder: a waiter on one core may be blocked by a holder on another core that is preempted locally, so uniprocessor protocols are not enough, and multiprocessor variants such as MPCP or MrsP, or simply partitioning tasks so shared locks stay on one core, are used. On Linux, PREEMPT_RT was merged into mainline in 6.12, and proxy execution is being developed so a blocked high-priority task can lend its scheduling context to the lock holder. As an architect I would minimise locks shared across priority levels, prefer message queues owned by one task, mandate a mutex type with inheritance or ceiling through a code rule, analyse worst-case blocking as part of the schedulability review, and keep a deadline watchdog that captures a trace before it resets.",
+       "多核心更難：一顆核心上的等待者，可能被另一顆核心上被本地搶占的持有者擋住，單核協定不夠用，所以會用 MPCP、MrsP 這類多處理器協定，或乾脆分割 task，讓共用 lock 留在同一顆核心。Linux 方面，PREEMPT_RT 在 6.12 併入主線，proxy execution 也在開發中，讓被擋住的高優先權 task 把排程 context 借給 lock 持有者。作為架構師，我會盡量減少跨優先權層級共用的 lock，偏好由單一 task 擁有的 message queue，用程式規範強制使用有 inheritance 或 ceiling 的 mutex 型別，把最壞 blocking 分析納入可排程性審查，並保留在重置前會先擷取 trace 的 deadline watchdog。"
+      ],
+      "key": [
+       "Mentions multiprocessor protocols, PREEMPT_RT in mainline and proxy execution, and designs to avoid cross-priority sharing.",
+       "提到多處理器協定、PREEMPT_RT 進主線和 proxy execution，並以避免跨優先權共享為設計原則。"
+      ],
+      "trap": [
+       "Assuming uniprocessor inheritance automatically carries over to multicore scheduling.",
+       "以為單核的 inheritance 會自動適用到多核排程。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "io-uring",
+    "title": [
+     "We need millions of 4K random reads per second from NVMe. Would you use epoll, io_uring, or SPDK?",
+     "我們需要每秒從 NVMe 做數百萬次 4K 隨機讀取。你會用 epoll、io_uring 還是 SPDK？"
+    ],
+    "why": [
+     "It checks whether you understand where per-I/O CPU cost comes from once the device is faster than the software stack.",
+     "看你懂不懂當裝置比軟體堆疊還快時，每次 I/O 的 CPU 成本從哪裡來。"
+    ],
+    "wrap": [
+     "At a million IOPS per core you have about 1 us per I/O, so syscalls and the block layer become the bottleneck. epoll does not apply to files; io_uring batches submissions through shared rings and reaches millions of IOPS per core; SPDK bypasses the kernel for roughly 10M at the cost of dedicated cores and lost tooling. Use io_uring with restrictions in multi-tenant hosts, given its attack surface, and SPDK only on boxes you fully own.",
+     "每核 100 萬 IOPS 等於每次 I/O 只有約 1 us，syscall 和 block layer 就成了瓶頸。epoll 不適用於檔案；io_uring 透過共享 ring 批次送出，可達每核數百萬 IOPS；SPDK 繞過 kernel 到約千萬，代價是專用核心和失去工具鏈。考量攻擊面，多租戶主機用加限制的 io_uring，SPDK 只用在完全自有的機器上。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "We need millions of 4K random reads per second from NVMe. Would you use epoll, io_uring, or SPDK?",
+       "我們需要每秒從 NVMe 做數百萬次 4K 隨機讀取。你會用 epoll、io_uring 還是 SPDK？"
+      ],
+      "a": [
+       "A single PCIe Gen4 NVMe drive does around 1 million 4K random reads per second and Gen5 drives go well beyond that, so the bottleneck moves to the CPU cost per I/O. I would start with io_uring: submission and completion queues are rings shared between user space and the kernel, so one io_uring_enter can submit and reap dozens of I/Os, and with registered files and buffers and polled completion the per-I/O overhead drops sharply. SPDK goes further by unbinding the drive from the kernel and driving it from a user-space polling driver, which is the fastest option but gives up a lot. epoll is not really a candidate for this, which I can explain.",
+       "一顆 PCIe Gen4 NVMe 大約每秒 100 萬次 4K 隨機讀取，Gen5 遠超過這個數字，所以瓶頸轉移到每次 I/O 的 CPU 成本。我會從 io_uring 開始：submission 和 completion queue 是 user space 和 kernel 共享的 ring，一次 io_uring_enter 就能送出並收割幾十個 I/O，再加上 registered file、registered buffer 和 polled completion，每次 I/O 的開銷大幅下降。SPDK 更進一步，把硬碟從 kernel 解綁，用 user space 的 polling driver 直接驅動，是最快的選項但放棄很多東西。epoll 其實不在候選名單上，理由我可以說明。"
+      ],
+      "key": [
+       "Recognises the device out-runs the syscall path and picks io_uring first, SPDK as the extreme.",
+       "看出裝置比 syscall 路徑還快，先選 io_uring，SPDK 當極端選項。"
+      ],
+      "trap": [
+       "Picking the fastest-sounding option (SPDK) without discussing what it costs operationally.",
+       "直接選聽起來最快的 SPDK，沒討論它的維運代價。"
+      ]
+     },
+     {
+      "q": [
+       "Why not epoll? It handles a million connections fine.",
+       "為什麼不用 epoll？它處理百萬連線都沒問題啊。"
+      ],
+      "a": [
+       "epoll is readiness notification, which suits sockets, but regular files are always reported as ready, so epoll tells you nothing and the read still blocks on a page-cache miss. Even for sockets, epoll costs one syscall to wait plus one read or write syscall per operation after readiness. io_uring is completion-based, like Windows IOCP: you hand the kernel the operation and the buffer, and it tells you when the data is there, for files and sockets alike. Before io_uring the file answer on Linux was libaio, which only worked asynchronously with O_DIRECT and could still block in submission.",
+       "epoll 是 readiness 通知，適合 socket，但一般檔案永遠被回報為 ready，所以 epoll 什麼都沒告訴你，read 遇到 page cache miss 照樣 block。即使是 socket，epoll 也要一次 syscall 等待，ready 之後每個操作再一次 read 或 write syscall。io_uring 是 completion-based，跟 Windows 的 IOCP 類似：你把操作和 buffer 交給 kernel，資料到了它再通知你，檔案和 socket 都一樣。在 io_uring 之前，Linux 上檔案的答案是 libaio，只有搭配 O_DIRECT 才是真的非同步，而且 submission 時還是可能 block。"
+      ],
+      "key": [
+       "Corrects the premise: readiness does not apply to files; completion-based I/O does.",
+       "修正前提：readiness 模型不適用檔案，completion-based I/O 才適用。"
+      ],
+      "trap": [
+       "Assuming epoll's socket scalability transfers to disk I/O.",
+       "以為 epoll 在 socket 上的擴展性可以套用到磁碟 I/O。"
+      ]
+     },
+     {
+      "q": [
+       "Estimate the per-I/O CPU budget and how each approach fits.",
+       "估算每次 I/O 的 CPU 預算，看各方案能不能塞得進去。"
+      ],
+      "a": [
+       "To do 1 million IOPS on one core, you have 1 us of CPU per I/O, about 3,000 cycles at 3 GHz, for everything. A plain pread costs a syscall entry and exit, roughly 0.1-0.5 us depending on mitigations, plus filesystem and block-layer work, so a synchronous thread-per-I/O design lands around 300-400K IOPS per core and needs many threads. With io_uring submitting 32 I/Os per enter, the syscall cost amortises to about 10-15 ns each, and with registered buffers and polled completion kernel developers have shown several million IOPS per core. SPDK removes the kernel entirely and published benchmarks reach on the order of 10 million IOPS per core, at the price of a core spinning at 100% even when idle.",
+       "要單核做到每秒 100 萬 IOPS，每次 I/O 只有 1 us 的 CPU，3 GHz 下約 3,000 cycles，全部包含在內。普通 pread 要一次 syscall 進出，依 mitigation 大約 0.1-0.5 us，再加上檔案系統和 block layer 的工作，所以同步、一個 I/O 一個 thread 的設計大約每核 30-40 萬 IOPS，需要很多 thread。io_uring 每次 enter 送 32 個 I/O，syscall 成本攤到每個約 10-15 ns，加上 registered buffer 和 polled completion，kernel 開發者已經展示過每核數百萬 IOPS。SPDK 完全繞過 kernel，公開 benchmark 大約每核千萬 IOPS 等級，代價是一顆核心即使沒事也 100% 在 spin。"
+      ],
+      "key": [
+       "Converts the IOPS target into a cycles-per-I/O budget and shows batching amortises the syscall cost.",
+       "把 IOPS 目標換算成每次 I/O 的 cycle 預算，並說明 batching 如何攤平 syscall 成本。"
+      ],
+      "trap": [
+       "Quoting a vendor IOPS number without a CPU-per-I/O budget gives no basis for a design choice.",
+       "只引用廠商 IOPS 數字、沒有每次 I/O 的 CPU 預算，無法支撐設計決策。"
+      ]
+     },
+     {
+      "q": [
+       "What do you give up with SPDK, and what are the security concerns with io_uring?",
+       "SPDK 會犧牲什麼？io_uring 的安全疑慮是什麼？"
+      ],
+      "a": [
+       "SPDK takes the device away from the kernel through vfio, so there is no filesystem, no page cache, no standard tools like iostat, it needs huge pages and dedicated polling cores, and you must build your own isolation, recovery and multi-tenant sharing. io_uring's issue is attack surface: it is a large, fast-moving kernel subsystem with a long CVE history; Google reported that about 60% of kernel exploits submitted to its bug bounty in 2022 targeted io_uring and disabled it on ChromeOS, Android apps and production servers, and Docker's default seccomp profile blocks it. Since Linux 6.6 there is a kernel.io_uring_disabled sysctl. It also weakens syscall-based observability and filtering, because operations inside the ring are not individual syscalls that seccomp or strace can see; SQPOLL additionally burns a kernel thread polling.",
+       "SPDK 透過 vfio 把裝置從 kernel 拿走，所以沒有檔案系統、沒有 page cache、沒有 iostat 這類標準工具，需要 huge page 和專用的 polling 核心，隔離、復原和多租戶共享都要自己做。io_uring 的問題是攻擊面：它是一個龐大、變動快的 kernel 子系統，CVE 紀錄很長；Google 說 2022 年提交到其漏洞獎勵計畫的 kernel exploit 約 60% 針對 io_uring，並在 ChromeOS、Android app 和正式環境伺服器上停用它，Docker 預設的 seccomp profile 也擋掉它。Linux 6.6 起有 kernel.io_uring_disabled sysctl。它也削弱以 syscall 為基礎的觀測和過濾，因為 ring 裡的操作不是 seccomp 或 strace 看得到的個別 syscall；SQPOLL 還會多燒一個 kernel thread 在 polling。"
+      ],
+      "key": [
+       "Lists SPDK's operational losses and io_uring's attack surface, seccomp blind spot and the disable knobs.",
+       "列出 SPDK 的維運損失，以及 io_uring 的攻擊面、seccomp 盲點和停用開關。"
+      ],
+      "trap": [
+       "Treating io_uring as purely a performance feature with no security trade-off.",
+       "把 io_uring 當成純效能功能，沒有任何安全取捨。"
+      ]
+     },
+     {
+      "q": [
+       "Where is this going, and what would you choose for a multi-tenant cloud storage node versus a dedicated appliance?",
+       "這個領域往哪走？多租戶雲端儲存節點和專用儲存設備，你各會怎麼選？"
+      ],
+      "a": [
+       "io_uring keeps absorbing more: NVMe passthrough via uring_cmd, zero-copy receive for networking, and ublk for user-space block devices, so the gap to full bypass keeps narrowing while keeping the kernel's tooling. On a multi-tenant node I would use io_uring in the storage daemon only, with batching, registered files and buffers, IORING_REGISTER_RESTRICTIONS to limit allowed ops, and keep it blocked for tenant workloads via seccomp. On a dedicated appliance where we own every core and need several million IOPS per core, SPDK is justified, with the device and polling cores fully dedicated. Either way I would decide from a measured cycles-per-I/O budget, not from peak benchmark numbers.",
+       "io_uring 持續吸收更多功能：透過 uring_cmd 做 NVMe passthrough、網路 zero-copy receive、用 ublk 做 user space block device，所以和完全 bypass 的差距一直縮小，同時保留 kernel 的工具鏈。多租戶節點上，我只在儲存 daemon 裡用 io_uring，搭配 batching、registered file 和 buffer，用 IORING_REGISTER_RESTRICTIONS 限制可用操作，並用 seccomp 對租戶工作負載封鎖它。專用設備上我們擁有所有核心、需要每核數百萬 IOPS，SPDK 就值得，裝置和 polling 核心全部專用。不論哪種，我都會依量測出的每次 I/O cycle 預算決定，而不是看峰值 benchmark。"
+      ],
+      "key": [
+       "Chooses by deployment context: io_uring with restrictions for multi-tenant, SPDK for owned appliances.",
+       "依部署情境選擇：多租戶用加限制的 io_uring，自有設備用 SPDK。"
+      ],
+      "trap": [
+       "One answer for every environment ignores that security and operability constraints differ.",
+       "所有環境同一個答案，忽略了安全和維運限制的差異。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "tail-latency",
+    "title": [
+     "Our service has a p50 of 2 ms but a p99 of 80 ms. Where would you look, and why should we care?",
+     "我們服務的 p50 是 2 ms，p99 卻是 80 ms。你會從哪裡查？為什麼要在意？"
+    ],
+    "why": [
+     "It tests whether you understand that tails come from rare system events and get amplified by fan-out, rather than being averages gone wrong.",
+     "看你懂不懂尾端延遲來自罕見的系統事件、會被 fan-out 放大，而不是平均值算錯。"
+    ],
+    "wrap": [
+     "A 40x gap between p50 and p99 comes from rare events: GC, throttling, queueing bursts, neighbours, C-states, retransmits. Fan-out makes it matter: with 100 backends, 63% of user requests hit someone's p99, so backends need p99.99. Keep utilisation headroom, fix throttling and GC, hedge carefully with a budget, propagate deadlines, and measure with open-loop tools to avoid coordinated omission.",
+     "p50 和 p99 差 40 倍來自罕見事件：GC、throttling、排隊爆量、鄰居、C-state、重傳。fan-out 讓它變重要：100 個後端時 63% 的使用者請求會碰到某個 p99，所以後端要做到 p99.99。保留使用率餘裕，修好 throttling 和 GC，有預算地謹慎 hedge，傳遞 deadline，並用 open-loop 工具量測以避免 coordinated omission。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Our service has a p50 of 2 ms but a p99 of 80 ms. Where would you look, and why should we care?",
+       "我們服務的 p50 是 2 ms，p99 卻是 80 ms。你會從哪裡查？為什麼要在意？"
+      ],
+      "a": [
+       "A 40x gap means the tail is driven by occasional events, not by the normal code path. My checklist: garbage collection pauses; queueing bursts when arrivals cluster; lock contention; background work like compaction or log rotation; cgroup CPU quota throttling, which with the default 100 ms CFS period can freeze a container for tens of milliseconds, a classic cause of exactly this 80 ms shape; noisy neighbours on shared cores, caches or disks; deep C-states and frequency ramps; page faults or swap; and TCP retransmits, where the minimum retransmission timeout is about 200 ms. I would correlate slow requests with those events using tracing and off-CPU profiling rather than guess.",
+       "差 40 倍表示尾端是由偶發事件決定，不是正常程式路徑。我的清單：GC 停頓；請求集中抵達造成的排隊爆量；lock 競爭；compaction 或 log rotation 這類背景工作；cgroup CPU quota throttling，預設 100 ms 的 CFS 週期可以讓容器凍結幾十 ms，正是這種 80 ms 形狀的經典原因；共用核心、快取或磁碟的 noisy neighbor；深層 C-state 和頻率爬升；page fault 或 swap；還有 TCP 重傳，最小重傳逾時約 200 ms。我會用 tracing 和 off-CPU profiling 把慢請求和這些事件對起來，而不是用猜的。"
+      ],
+      "key": [
+       "Lists concrete tail sources including cgroup throttling and retransmits, and proposes correlating slow requests with events.",
+       "列出具體尾端來源，包含 cgroup throttling 和重傳，並提議把慢請求和事件對照。"
+      ],
+      "trap": [
+       "Optimising the average code path (the 2 ms) when the problem lives in rare events.",
+       "去優化平均路徑（那 2 ms），但問題其實出在罕見事件。"
+      ]
+     },
+     {
+      "q": [
+       "But p99 is only 1% of requests. Isn't it fine to ignore it?",
+       "可是 p99 只有 1% 的請求，忽略它不行嗎？"
+      ],
+      "a": [
+       "Only if every user request touches exactly one backend call, which is rarely true. If a page fans out to 100 backends and waits for all of them, the chance none of them hits its p99 is 0.99^100, about 0.366, so roughly 63% of user requests experience at least one 80 ms backend. The backend p99 becomes the user's median. Users also make many requests per session, so nearly every user sees the tail regularly.",
+       "只有在每個使用者請求只打一個後端時才可以，而這很少成立。如果一個頁面 fan-out 到 100 個後端並等全部回來，全部都沒碰到 p99 的機率是 0.99^100，約 0.366，所以大約 63% 的使用者請求至少會遇到一個 80 ms 的後端。後端的 p99 變成了使用者的中位數。使用者一個 session 又會發很多請求，幾乎每個人都會經常碰到尾端。"
+      ],
+      "key": [
+       "Uses 1 - 0.99^100 = 63% to show fan-out turns a backend p99 into the user-facing median.",
+       "用 1 - 0.99^100 = 63% 說明 fan-out 會把後端 p99 變成使用者看到的中位數。"
+      ],
+      "trap": [
+       "Agreeing that 1% can be ignored shows no awareness of fan-out amplification.",
+       "同意 1% 可以忽略，表示不知道 fan-out 放大效應。"
+      ]
+     },
+     {
+      "q": [
+       "So what backend percentile do we need, and how much does load contribute? Give me the math.",
+       "那後端要做到哪個百分位？負載又貢獻多少？算給我看。"
+      ],
+      "a": [
+       "For the user request at fan-out 100 to meet p99, each backend needs p such that p^100 = 0.99, so p = 0.99^(1/100), about 0.9999: the backend must hit its latency target at p99.99. Queueing alone also inflates tails fast: in an M/M/1 model with 1 ms service time, mean response is S / (1 - rho), and the p99 response is about ln(100) = 4.6 times the mean. At 80% utilisation the mean is 5 ms and p99 about 23 ms; at 90% the mean is 10 ms and p99 about 46 ms. So pushing utilisation from 80% to 90% roughly doubles the tail before any GC or throttling is added.",
+       "要讓 fan-out 100 的使用者請求達到 p99，每個後端需要 p 滿足 p^100 = 0.99，所以 p = 0.99^(1/100)，約 0.9999：後端要在 p99.99 達到延遲目標。光是排隊也會讓尾端快速膨脹：M/M/1 模型、服務時間 1 ms，平均回應時間是 S / (1 - rho)，p99 回應時間約是平均的 ln(100) = 4.6 倍。使用率 80% 時平均 5 ms、p99 約 23 ms；90% 時平均 10 ms、p99 約 46 ms。所以使用率從 80% 推到 90%，在還沒算 GC 或 throttling 之前尾端就大約翻倍。"
+      ],
+      "key": [
+       "Derives the p99.99 backend requirement and uses M/M/1 to show how utilisation inflates p99.",
+       "推導出後端要 p99.99，並用 M/M/1 說明使用率如何膨脹 p99。"
+      ],
+      "trap": [
+       "Assuming latency grows linearly with load misses the 1 / (1 - rho) blow-up near saturation.",
+       "以為延遲隨負載線性成長，忽略了接近飽和時 1 / (1 - rho) 的爆增。"
+      ]
+     },
+     {
+      "q": [
+       "Can hedged requests fix it? What are the risks?",
+       "hedged request 能解決嗎？有什麼風險？"
+      ],
+      "a": [
+       "Hedging sends a second copy of a request to another replica if the first has not answered by about the p95 latency, and takes whichever returns first; it costs only around 5% extra load. Dean and Barroso's 'The Tail at Scale' reported a Bigtable benchmark where hedging after 10 ms cut p99.9 from about 1,800 ms to 74 ms with roughly 2% more requests. The risks: it only helps if slowness is independent across replicas, it does nothing for requests that are slow everywhere, non-idempotent operations cannot be hedged safely, and under overload hedges add load exactly when the system can least afford it, so you need cancellation, a hedge budget and a cap. It also hides root causes like throttling, which you should still fix.",
+       "hedging 是第一個請求在約 p95 延遲還沒回應時，送第二份到另一個 replica，取先回來的那個；只多大約 5% 的負載。Dean 和 Barroso 的〈The Tail at Scale〉報告一個 Bigtable benchmark，10 ms 後 hedge，讓 p99.9 從約 1,800 ms 降到 74 ms，只多約 2% 的請求。風險是：只有在各 replica 的慢是互相獨立時才有用，對到處都慢的請求沒幫助；非冪等操作不能安全地 hedge；系統過載時 hedge 正好在最承受不起的時候加負載，所以需要取消機制、hedge 預算和上限。它也會掩蓋 throttling 這類根本原因，那些還是要修。"
+      ],
+      "key": [
+       "Explains hedging at ~p95 delay for ~5% load, cites the Tail at Scale result, and names overload, idempotency and correlation limits.",
+       "說明在約 p95 延遲時 hedge、多約 5% 負載，引用 Tail at Scale 結果，並指出過載、冪等性和相關性限制。"
+      ],
+      "trap": [
+       "Proposing 'just retry with a short timeout' without a budget creates retry storms under load.",
+       "提議「短 timeout 重試就好」而沒有預算，負載高時會造成重試風暴。"
+      ]
+     },
+     {
+      "q": [
+       "As the architect, how do you build a system with good tails from the start?",
+       "作為架構師，你會怎麼從一開始就設計出尾端延遲好的系統？"
+      ],
+      "a": [
+       "Set SLOs on the user-facing p99 and derive per-tier budgets from the fan-out, then keep fan-out small through replication and coarser partitions. Run below about 70% utilisation on latency-critical tiers, use cpusets instead of tight CFS quotas, low-pause GCs like ZGC, and isolate background work. Propagate deadlines so downstream services drop work nobody is waiting for, shed load early, and balance with least-outstanding-requests or power-of-two-choices instead of round-robin. Measure correctly: closed-loop load generators suffer coordinated omission and understate tails, so use open-loop tools like wrk2 and HdrHistogram, plus per-request tracing and eBPF off-CPU analysis in production.",
+       "以使用者端 p99 設 SLO，依 fan-out 推出各層預算，再用 replication 和較粗的分區把 fan-out 壓小。延遲關鍵層的使用率維持在約 70% 以下，用 cpuset 取代緊的 CFS quota，用 ZGC 這類低停頓 GC，並隔離背景工作。傳遞 deadline，讓下游丟掉沒人在等的工作，及早 load shedding，負載平衡用 least-outstanding-requests 或 power-of-two-choices，不用 round-robin。量測要正確：closed-loop 壓測工具有 coordinated omission 問題，會低估尾端，所以要用 wrk2 這類 open-loop 工具和 HdrHistogram，正式環境再加上 per-request tracing 和 eBPF off-CPU 分析。"
+      ],
+      "key": [
+       "Combines fan-out-derived budgets, utilisation headroom, deadline propagation, smart load balancing and correct measurement (coordinated omission).",
+       "結合依 fan-out 推出的預算、使用率餘裕、deadline 傳遞、聰明的負載平衡和正確量測（coordinated omission）。"
+      ],
+      "trap": [
+       "Relying only on more hardware without changing utilisation targets, balancing or measurement.",
+       "只靠加硬體，不改使用率目標、負載平衡或量測方式。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "ota-ab",
+    "title": [
+     "Design a firmware OTA update for a million field devices that can never brick, even if power is cut mid-update.",
+     "為一百萬台現場裝置設計韌體 OTA 更新，就算更新到一半斷電也絕對不能變磚。"
+    ],
+    "why": [
+     "It tests whether you think in terms of an always-valid boot path, atomic state transitions and trust, rather than just downloading and flashing.",
+     "看你是否以「永遠有可開機路徑」、原子狀態轉換和信任鏈來思考，而不只是下載再燒錄。"
+    ],
+    "wrap": [
+     "Never-brick means there is always a valid image to boot: write to the inactive slot, verify a signature anchored in ROM, flip an atomic dual-copy pointer, boot in trial mode, and fall back after three failed boots. Only confirm when the new image can reach the update server, only bump anti-rollback after confirmation, and roll out 1%, 10%, 100% with an automatic halt.",
+     "不變磚的意思是永遠有一個可開機的有效映像：寫到非使用中的 slot、驗證錨定在 ROM 的簽章、原子地切換雙份 metadata 指標、以試用模式開機、三次失敗就回退。只有新映像能連上更新伺服器才確認，確認後才遞增 anti-rollback，並以 1%、10%、100% 搭配自動暫停 rollout。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Design a firmware OTA update for a million field devices that can never brick, even if power is cut mid-update.",
+       "為一百萬台現場裝置設計韌體 OTA 更新，就算更新到一半斷電也絕對不能變磚。"
+      ],
+      "a": [
+       "The invariant is that a known-good bootable image exists at every instant. With A/B slots, the device runs from slot A while the new image is written to slot B; power loss during the write leaves A untouched. After the write, the image is verified by hash and signature, then a single small metadata update marks B as 'try next boot'. The bootloader boots B in trial mode with a boot counter; the application must confirm health and mark B successful, otherwise after N failed attempts, typically 3, the bootloader falls back to A.",
+       "不變式是任何時刻都存在一個已知可開機的映像。用 A/B slot 時，裝置從 A 執行，新映像寫入 B；寫入中斷電，A 完全不受影響。寫完後用 hash 和簽章驗證映像，再做一次很小的 metadata 更新把 B 標成「下次開機嘗試」。bootloader 以試用模式開 B 並帶 boot counter；應用程式必須確認健康狀態並把 B 標記為成功，否則嘗試 N 次（通常 3 次）失敗後，bootloader 回退到 A。"
+      ],
+      "key": [
+       "States the always-bootable invariant and the try, confirm, fallback state machine.",
+       "說出「永遠可開機」的不變式，以及試用、確認、回退的狀態機。"
+      ],
+      "trap": [
+       "Describing only download, verify, flash, reboot, with no plan for failure after the reboot.",
+       "只描述下載、驗證、燒錄、重開，沒有重開後失敗的處理。"
+      ]
+     },
+     {
+      "q": [
+       "A/B doubles flash cost. Isn't a single partition with a CRC check and a recovery mode enough?",
+       "A/B 讓 flash 成本加倍。單一分區加 CRC 檢查和 recovery mode 不夠嗎？"
+      ],
+      "a": [
+       "It can work, but it is weaker in two ways. During the update window the main image is invalid, so you depend entirely on the recovery image being intact and capable of re-downloading, and recovery images are rarely updated and poorly tested. Second, a CRC only detects corruption; it is not authentication, so anyone can produce a matching CRC. You need a signature, such as ECDSA P-256 or Ed25519, verified by a bootloader whose public key hash is anchored in ROM or OTP. On small MCUs where doubling flash is too expensive, MCUboot's swap mode with a scratch area or an overwrite-with-staging scheme are the usual compromises, but they lengthen the vulnerable window and need careful power-loss handling.",
+       "可以運作，但有兩個弱點。更新期間主映像是無效的，你完全依賴 recovery 映像完好而且能重新下載，而 recovery 映像很少更新、也很少被測試。第二，CRC 只能偵測損壞，不是認證，任何人都能做出相符的 CRC。你需要簽章，例如 ECDSA P-256 或 Ed25519，由 bootloader 驗證，而它的公鑰 hash 錨定在 ROM 或 OTP。在 flash 加倍太貴的小型 MCU 上，常見折衷是 MCUboot 的 swap 模式搭配 scratch 區，或先暫存再覆寫的方案，但這會拉長脆弱窗口，需要小心處理斷電。"
+      ],
+      "key": [
+       "Corrects CRC as integrity-only, requires signatures anchored in ROM, and names MCUboot swap as the flash-constrained alternative.",
+       "指出 CRC 只有完整性、沒有認證，要求錨定 ROM 的簽章，並提出 MCUboot swap 作為 flash 受限時的替代方案。"
+      ],
+      "trap": [
+       "Accepting CRC as a security check.",
+       "把 CRC 當成安全檢查。"
+      ]
+     },
+     {
+      "q": [
+       "Give me the numbers: flash size, update time, and what a staged rollout looks like for a million devices.",
+       "給我數字：flash 大小、更新時間，以及一百萬台裝置的分階段 rollout 長什麼樣。"
+      ],
+      "a": [
+       "With an 8 MB image, A/B needs 16 MB plus a bootloader and two copies of metadata, so a 32 MB QSPI NOR part is comfortable. Downloading 8 MB over a 1 Mbit/s cellular link takes about 64 s. Writing NOR: 128 sectors of 64 KB at about 0.3 s erase each is roughly 38 s, plus programming at around 0.5 MB/s is 16 s, so about one minute of flash work in the background. For rollout, a 0.1% failure rate on a million devices is 1,000 truck rolls, so go 1% (10,000 devices), then 10%, then 100%, with automatic halt if health check failure or rollback rate exceeds a threshold such as 0.05%.",
+       "映像 8 MB 時，A/B 需要 16 MB，加上 bootloader 和兩份 metadata，用 32 MB 的 QSPI NOR 綽綽有餘。用 1 Mbit/s 行動網路下載 8 MB 大約 64 秒。寫 NOR：128 個 64 KB sector、每個抹除約 0.3 秒，約 38 秒，再加上約 0.5 MB/s 的寫入 16 秒，背景大約一分鐘的 flash 工作。rollout 方面，一百萬台裝置 0.1% 失敗率就是 1,000 次到場維修，所以先 1%（1 萬台），再 10%，再 100%，若健康檢查失敗或回退率超過門檻（例如 0.05%）就自動暫停。"
+      ],
+      "key": [
+       "Sizes flash and update time with arithmetic and turns failure rate into a staged rollout with a halt threshold.",
+       "用算式估算 flash 和更新時間，並把失敗率轉成有暫停門檻的分階段 rollout。"
+      ],
+      "trap": [
+       "Pushing to the whole fleet at once because the update was tested in the lab.",
+       "因為在實驗室測過就一次推給整個 fleet。"
+      ]
+     },
+     {
+      "q": [
+       "What are the subtle failure modes that still brick devices or open security holes?",
+       "還有哪些細微的失效模式會讓裝置變磚或產生安全漏洞？"
+      ],
+      "a": [
+       "The slot-switch metadata must itself be atomic: keep two copies with a sequence number and CRC and write the new copy before invalidating the old, so a torn write leaves a valid older record. Rollback attacks: an attacker reinstalls an old signed but vulnerable image, so use an anti-rollback counter in eFuse, OTP or RPMB, but only bump it after the new image is confirmed, or you lose the ability to fall back to A. Confirming too early is a soft brick: if the app marks success before proving it can reach the update server, a bug that kills networking leaves a device that boots but can never be fixed. Data migrations must be backward compatible so the old image can still read user data after rollback. And refuse to start flashing on low battery, for example below 30%, to avoid brownout writes.",
+       "切換 slot 的 metadata 本身必須是原子的：保留兩份、各帶序號和 CRC，先寫新的再讓舊的失效，寫到一半斷電還會留下一份有效的舊紀錄。rollback 攻擊：攻擊者重裝一個有簽章但有漏洞的舊映像，所以要用 eFuse、OTP 或 RPMB 的 anti-rollback counter，但只能在新映像確認成功後才遞增，否則就失去回退到 A 的能力。太早確認會變成軟磚：如果應用程式在證明能連上更新伺服器之前就標記成功，一個讓網路掛掉的 bug 會讓裝置能開機卻永遠修不好。資料遷移必須向後相容，回退後舊映像仍能讀使用者資料。另外電量低時（例如低於 30%）拒絕開始燒錄，避免 brownout 寫入。"
+      ],
+      "key": [
+       "Covers atomic metadata, deferred anti-rollback bump, health check that includes update reachability, and reversible data migrations.",
+       "涵蓋原子 metadata、延後遞增 anti-rollback、包含更新可達性的健康檢查，以及可逆的資料遷移。"
+      ],
+      "trap": [
+       "Burning the anti-rollback fuse at install time, which removes the safety net A/B was supposed to provide.",
+       "安裝時就燒 anti-rollback fuse，等於拆掉 A/B 原本要提供的安全網。"
+      ]
+     },
+     {
+      "q": [
+       "Where is the industry going, and what does your final architecture look like?",
+       "產業往哪裡走？你最終的架構長什麼樣？"
+      ],
+      "a": [
+       "Android moved to Virtual A/B, using snapshots and compressed copy-on-write to get A/B safety without doubling every partition, and delta updates cut download size substantially. Embedded Linux has RAUC, SWUpdate and Mender; MCUs have MCUboot; automotive uses Uptane with separate signing roles, and regulations like UN R156 and the EU Cyber Resilience Act make secure, maintained update channels mandatory. My architecture: immutable ROM stage verifying a signed bootloader, A/B or Virtual A/B application slots, signatures from an HSM-held key with a rotation plan, a health check defined as 'can fetch the next update', deferred anti-rollback, staged rollout with automatic halt, and telemetry on boot attempts and fallbacks.",
+       "Android 改用 Virtual A/B，用 snapshot 和壓縮的 copy-on-write，在不加倍每個分區的情況下得到 A/B 的安全性，delta 更新也大幅縮小下載量。Embedded Linux 有 RAUC、SWUpdate、Mender；MCU 有 MCUboot；車用則用 Uptane，簽章角色分離，而 UN R156 和歐盟 Cyber Resilience Act 等法規讓安全、持續維護的更新管道成為強制要求。我的架構：不可變的 ROM 階段驗證有簽章的 bootloader，A/B 或 Virtual A/B 應用程式 slot，由 HSM 保管金鑰簽章並有輪替計畫，健康檢查定義為「能抓到下一個更新」，延後的 anti-rollback，有自動暫停的分階段 rollout，以及開機嘗試和回退的遙測。"
+      ],
+      "key": [
+       "Names Virtual A/B, delta updates, Uptane and regulation, and assembles a full chain from ROM to fleet telemetry.",
+       "提到 Virtual A/B、delta 更新、Uptane 和法規，並組出從 ROM 到 fleet 遙測的完整鏈。"
+      ],
+      "trap": [
+       "Focusing only on the device side and ignoring key management, rollout control and telemetry.",
+       "只看裝置端，忽略金鑰管理、rollout 控制和遙測。"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "zero-copy",
+    "title": [
+     "Why does zero-copy matter, and what does sendfile actually save compared with read plus write?",
+     "zero-copy 為什麼重要？sendfile 和 read 加 write 比起來到底省了什麼？"
+    ],
+    "why": [
+     "It checks whether you count memory bandwidth and CPU per byte, and whether you know when avoiding a copy costs more than the copy.",
+     "看你會不會計算每個 byte 的記憶體頻寬和 CPU 成本，以及知不知道什麼時候避免複製反而比複製更貴。"
+    ],
+    "wrap": [
+     "Each copy costs CPU and twice its size in DRAM bandwidth; at 100 Gb/s two copies burn about 2 cores and 50 GB/s, and at 400 Gb/s memory bandwidth becomes the wall, which is why sendfile and TLS offload matter. mmap is not automatically better, and below roughly 10 KB copying beats zero-copy's pinning and completion overhead. Use zero-copy, up to GPUDirect, on the bulk path and plain copies on the control path.",
+     "每次複製都要花 CPU 和兩倍資料量的 DRAM 頻寬；100 Gb/s 下兩次複製燒掉約 2 顆核心和 50 GB/s，400 Gb/s 時記憶體頻寬就是瓶頸，所以 sendfile 和 TLS offload 才重要。mmap 不會自動比較好，大約 10 KB 以下複製勝過 zero-copy 的 pin 和完成通知成本。大量路徑用 zero-copy（一路到 GPUDirect），控制路徑用一般複製。"
+    ],
+    "layers": [
+     {
+      "q": [
+       "Why does zero-copy matter, and what does sendfile actually save compared with read plus write?",
+       "zero-copy 為什麼重要？sendfile 和 read 加 write 比起來到底省了什麼？"
+      ],
+      "a": [
+       "Serving a file with read then write moves the data four times: the disk DMAs into the page cache, the CPU copies it into the user buffer, the CPU copies it again into the socket buffer, and the NIC DMAs it out, with two syscalls per chunk. sendfile keeps the data in the kernel and, with a scatter-gather NIC, the NIC DMAs straight from the page cache, so both CPU copies disappear. What you save is CPU cycles, memory bandwidth, since each copy both reads and writes DRAM, and cache pollution from streaming data that you never look at.",
+       "用 read 再 write 送一個檔案，資料要搬四次：磁碟 DMA 到 page cache、CPU 複製到 user buffer、CPU 再複製到 socket buffer、網卡 DMA 送出，每一塊還要兩次 syscall。sendfile 讓資料留在 kernel，配合支援 scatter-gather 的網卡，網卡直接從 page cache DMA，兩次 CPU 複製都不見了。省下的是 CPU cycle、記憶體頻寬（每次複製都要讀一次又寫一次 DRAM），以及串流資料對快取的污染，而那些資料你根本不會看。"
+      ],
+      "key": [
+       "Counts the copies and names bandwidth and cache pollution, not just CPU, as the savings.",
+       "數出複製次數，並指出省下的不只 CPU，還有頻寬和快取污染。"
+      ],
+      "trap": [
+       "Saying zero-copy means 'no data movement at all', ignoring that DMA still moves the bytes.",
+       "說 zero-copy 是「完全沒有資料搬移」，忽略了 DMA 仍然在搬 byte。"
+      ]
+     },
+     {
+      "q": [
+       "So mmap is zero-copy too. Should we just mmap everything?",
+       "那 mmap 也是 zero-copy，是不是全部都 mmap 就好？"
+      ],
+      "a": [
+       "Not as a rule. mmap avoids the copy into a user buffer, but each first touch of a 4 KB page is a page fault costing around a microsecond, unmapping triggers TLB shootdowns on multithreaded processes, I/O stalls happen invisibly inside ordinary loads, and a file truncated by someone else raises SIGBUS. For sequential streaming, read with a large buffer and readahead is often just as fast and more predictable. And if the goal is sending a file to a socket, mmap then write still does one CPU copy into the socket buffer, so sendfile or splice is better.",
+       "不能當通則。mmap 省掉複製到 user buffer，但每個 4 KB 頁第一次存取就是一次 page fault，約 1 us；多執行緒 process unmap 時會觸發 TLB shootdown；I/O 停頓隱藏在一般的 load 裡看不到；檔案被別人截斷會收到 SIGBUS。循序串流時，用大 buffer 的 read 配合 readahead 通常一樣快而且更可預測。如果目的是把檔案送到 socket，mmap 再 write 仍然有一次複製到 socket buffer 的 CPU copy，所以 sendfile 或 splice 比較好。"
+      ],
+      "key": [
+       "Corrects 'mmap is always better', listing faults, shootdowns, hidden stalls, SIGBUS and the remaining socket copy.",
+       "修正「mmap 一定比較好」，列出 page fault、shootdown、隱藏停頓、SIGBUS 和仍存在的 socket 複製。"
+      ],
+      "trap": [
+       "Equating mmap with free I/O without considering page fault and unmap cost.",
+       "把 mmap 當成免費 I/O，沒考慮 page fault 和 unmap 成本。"
+      ]
+     },
+     {
+      "q": [
+       "Quantify it: what does copying cost a server pushing 100 Gb/s, and at 400 Gb/s?",
+       "量化一下：一台推 100 Gb/s 的伺服器，複製要花多少？400 Gb/s 呢？"
+      ],
+      "a": [
+       "100 Gb/s is 12.5 GB/s of payload. Two CPU copies is 25 GB/s of memcpy, and a single core copies roughly 10-20 GB/s when data is not cache-resident, so about 2 cores do nothing but copy. Each copy reads and writes DRAM, so DRAM traffic is about 2 x 2 x 12.5 = 50 GB/s on top of the DMA traffic, a significant slice of a socket's roughly 300 GB/s. At 400 Gb/s the payload is 50 GB/s and the copies alone generate about 200 GB/s of DRAM traffic, which with DMA would saturate memory bandwidth. That is why Netflix's FreeBSD CDN boxes reached around 400 Gb/s and later 800 Gb/s per server only with sendfile plus kernel or NIC TLS offload.",
+       "100 Gb/s 是每秒 12.5 GB 的資料。兩次 CPU 複製就是每秒 25 GB 的 memcpy，資料不在快取時單核大約每秒 10-20 GB，所以約 2 顆核心什麼都不做、只在複製。每次複製都要讀寫 DRAM，所以 DRAM 流量約 2 x 2 x 12.5 = 每秒 50 GB，再加上 DMA 的流量，佔一個 socket 約 300 GB/s 的相當比例。400 Gb/s 時資料是每秒 50 GB，光複製就產生約每秒 200 GB 的 DRAM 流量，再加 DMA 就會把記憶體頻寬吃滿。這就是為什麼 Netflix 的 FreeBSD CDN 機器要靠 sendfile 加 kernel 或網卡 TLS offload，才做到每台約 400 Gb/s、後來 800 Gb/s。"
+      ],
+      "key": [
+       "Computes cores and DRAM bandwidth per copy, and shows memory bandwidth becomes the wall at 400 Gb/s.",
+       "算出每次複製需要的核心數和 DRAM 頻寬，並說明在 400 Gb/s 時記憶體頻寬成為瓶頸。"
+      ],
+      "trap": [
+       "Counting only CPU cycles and forgetting each copy also consumes double its size in DRAM bandwidth.",
+       "只算 CPU cycle，忘了每次複製還會消耗兩倍資料量的 DRAM 頻寬。"
+      ]
+     },
+     {
+      "q": [
+       "When is copying actually cheaper than zero-copy?",
+       "什麼時候複製其實比 zero-copy 更便宜？"
+      ],
+      "a": [
+       "For small messages. Zero-copy send must pin pages, take references, possibly program IOMMU mappings, and deliver a completion so you know when the buffer can be reused; with MSG_ZEROCOPY that is an error-queue notification. A memcpy of 1 KB from cache costs tens of nanoseconds, so below roughly 10 KB, the threshold the Linux MSG_ZEROCOPY documentation itself suggests, copying usually wins. Zero-copy also complicates buffer lifetimes, since you cannot reuse or free the buffer until the completion arrives, and shared buffers open time-of-check to time-of-use bugs if another party can modify data after validation. And if you must touch every byte anyway, for TLS encryption without offload, checksums or parsing, the copy can be folded into that pass almost for free.",
+       "小訊息的時候。zero-copy 發送要 pin 頁面、取參考、可能還要設定 IOMMU 映射，並且要有完成通知讓你知道 buffer 何時可以重用；MSG_ZEROCOPY 是透過 error queue 通知。從快取 memcpy 1 KB 只要幾十 ns，所以大約 10 KB 以下（這也是 Linux MSG_ZEROCOPY 文件本身建議的門檻）通常是複製比較划算。zero-copy 也讓 buffer 生命週期變複雜，完成通知來之前不能重用或釋放，而且共享 buffer 會帶來 TOCTOU 問題：驗證完之後別人還能改資料。如果你本來就得碰每個 byte，例如沒有 offload 的 TLS 加密、checksum 或解析，複製幾乎可以免費併進那一趟。"
+      ],
+      "key": [
+       "Gives the ~10 KB crossover with the pinning and completion costs, plus lifetime, TOCTOU and touch-anyway cases.",
+       "給出約 10 KB 的交叉點和 pin、完成通知成本，以及生命週期、TOCTOU 和本來就要碰資料的情況。"
+      ],
+      "trap": [
+       "Claiming zero-copy is always faster regardless of message size.",
+       "不管訊息大小都說 zero-copy 一定比較快。"
+      ]
+     },
+     {
+      "q": [
+       "Where is this going with GPUs and accelerators, and how would you decide as an architect?",
+       "在 GPU 和加速器這邊會往哪走？作為架構師你會怎麼決定？"
+      ],
+      "a": [
+       "The frontier is removing the host CPU and host DRAM from the data path entirely: GPUDirect RDMA lets the NIC DMA straight into GPU memory, GPUDirect Storage lets NVMe DMA into GPU memory without a bounce buffer, and Linux added device-memory TCP and io_uring zero-copy receive so payloads land directly where they will be consumed. DPUs and CXL push further by placing data movement in smart devices. As an architect I would use zero-copy on the bulk data path, large transfers, file serving, training data loading, and plain copies on the control path and small messages, and I would decide with measurements of memory bandwidth and CPU per byte, not just throughput, keeping NIC, GPU and buffers on the same NUMA node and PCIe switch.",
+       "前沿是把 host CPU 和 host DRAM 完全移出資料路徑：GPUDirect RDMA 讓網卡直接 DMA 到 GPU 記憶體，GPUDirect Storage 讓 NVMe 不經 bounce buffer 直接 DMA 到 GPU 記憶體，Linux 也加入 device-memory TCP 和 io_uring zero-copy receive，讓資料直接落在要使用它的地方。DPU 和 CXL 更進一步，把資料搬移放到智慧裝置裡。作為架構師，我會在大量資料路徑（大型傳輸、檔案服務、訓練資料載入）用 zero-copy，在控制路徑和小訊息用一般複製，並用每 byte 的記憶體頻寬和 CPU 量測來決定，而不只看吞吐量，同時讓網卡、GPU 和 buffer 在同一個 NUMA node 和 PCIe switch 下。"
+      ],
+      "key": [
+       "Knows GPUDirect, devmem TCP and zero-copy receive, and splits the design into zero-copy bulk path and copy-based control path.",
+       "知道 GPUDirect、devmem TCP 和 zero-copy receive，並把設計切成 zero-copy 的大量路徑和使用複製的控制路徑。"
+      ],
+      "trap": [
+       "Mandating zero-copy everywhere as a principle, which adds complexity where it loses performance.",
+       "把全面 zero-copy 當原則，在效能反而變差的地方徒增複雜度。"
+      ]
+     }
+    ]
    }
   ];
 })();
