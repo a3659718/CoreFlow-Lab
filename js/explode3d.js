@@ -9,6 +9,7 @@
  *   w, h   footprint; t = height
  *   z0     resting height when assembled
  *   lvl    how far it moves when exploded (× gap); dir = unit direction
+ * Model: { gap, fit (layout width), max (scale cap), mob? (phone fit factor, default 1.3), note, boxes() }
  * ===================================================================== */
 (() => {
   'use strict';
@@ -103,7 +104,7 @@
         B('g_touch', 232, 40, 6, 170, 22, 52, 0.9, 'pink', { dir: [1, 0, 0] }),
         B('g_button', 215, -90, 20, 14, 6, 80, 1.9, 'pink'),
         B('g_case', 0, 270, 220, 90, 40, -20, -0.5, 'amber', { label: L('charging case', '充電盒') })] },
-    hdd: { gap: 50, fit: 760, max: 0.66, note: L('Bottom → top: logic board (SoC, DRAM, flash, motor controller, RV sensors, SATA) · base casting · spindle, VCM, ramp, filter · 4 platters, each with its own arm and head · helium-sealed cover. The platters spin.', '由下到上：邏輯板（SoC、DRAM、快閃、馬達控制、RV 感測器、SATA）· 底座鑄件 · 主軸、VCM、坡道、過濾器 · 4 片碟片，每片都有自己的手臂與磁頭 · 氦氣密封上蓋。碟片會轉。'),
+    hdd: { gap: 50, fit: 760, max: 0.66, mob: 1.65, note: L('Bottom → top: logic board (SoC, DRAM, flash, motor controller, RV sensors, SATA) · base casting · spindle, VCM, ramp, filter · 4 platters, each with its own arm and head · helium-sealed cover. The platters spin.', '由下到上：邏輯板（SoC、DRAM、快閃、馬達控制、RV 感測器、SATA）· 底座鑄件 · 主軸、VCM、坡道、過濾器 · 4 片碟片，每片都有自己的手臂與磁頭 · 氦氣密封上蓋。碟片會轉。'),
       boxes: () => {
         const b = [
           B('h_pcb', 0, 0, 280, 400, 3, 0, 0, 'pink', { label: 'PCBA' }),
@@ -129,7 +130,7 @@
           b.push(B('h_head', 12, -56, 14, 12, 4, 42 + k * 9, 2.95 + k * 0.8, 'amber'));
         }
         return b; } },
-    edge: { gap: 64, fit: 700, max: 0.8, note: L('Bottom → top: sealed housing · SoC + 4 LPDDR5, UFS, safety MCU, CAN-FD, PMIC, deserializers, Ethernet switch · thermal pad · heatsink lid with fins. Camera connectors pull out to the left, the vehicle connector to the right.', '由下到上：密封外殼 · SoC + 4 顆 LPDDR5、UFS、安全 MCU、CAN-FD、PMIC、解串器、乙太交換器 · 導熱墊 · 帶鰭片的散熱上蓋。鏡頭接頭往左拉出，車輛連接器往右拉出。'),
+    edge: { gap: 64, fit: 700, max: 0.8, mob: 1.45, note: L('Bottom → top: sealed housing · SoC + 4 LPDDR5, UFS, safety MCU, CAN-FD, PMIC, deserializers, Ethernet switch · thermal pad · heatsink lid with fins. Camera connectors pull out to the left, the vehicle connector to the right.', '由下到上：密封外殼 · SoC + 4 顆 LPDDR5、UFS、安全 MCU、CAN-FD、PMIC、解串器、乙太交換器 · 導熱墊 · 帶鰭片的散熱上蓋。鏡頭接頭往左拉出，車輛連接器往右拉出。'),
       boxes: () => {
         const b = [
           B('e_case', 0, 0, 440, 320, 22, 0, 0, 'steel', { label: L('sealed housing', '密封外殼') }),
@@ -195,7 +196,7 @@
           b.push(B('o_fau', fx, fy, d[0] ? 14 : 40, d[0] ? 40 : 14, 8, 8, 1.2, 'gray', { dir: d }));
         });
         return b; } },
-    lidar: { gap: 40, fit: 640, max: 0.78, note: L('Bottom → top: base (motor + encoder, T1 PHY + PTP, power) · rotary coupler · spinning head with lasers, GaN driver, TX / RX lenses, SPAD + TDC and the FPGA · heated window lifting away. Right: an FMCW silicon-photonics chip for comparison. The head spins.', '由下到上：底座（馬達 + 編碼器、T1 PHY + PTP、電源）· 旋轉耦合器 · 旋轉光學頭：雷射、GaN 驅動、TX / RX 透鏡、SPAD + TDC 與 FPGA · 加熱窗口往外拉開。右邊是對照用的 FMCW 矽光子晶片。光學頭會轉。'),
+    lidar: { gap: 40, fit: 640, max: 0.78, mob: 1.4, note: L('Bottom → top: base (motor + encoder, T1 PHY + PTP, power) · rotary coupler · spinning head with lasers, GaN driver, TX / RX lenses, SPAD + TDC and the FPGA · heated window lifting away. Right: an FMCW silicon-photonics chip for comparison. The head spins.', '由下到上：底座（馬達 + 編碼器、T1 PHY + PTP、電源）· 旋轉耦合器 · 旋轉光學頭：雷射、GaN 驅動、TX / RX 透鏡、SPAD + TDC 與 FPGA · 加熱窗口往外拉開。右邊是對照用的 FMCW 矽光子晶片。光學頭會轉。'),
       boxes: () => [
         B('l_base', 0, 0, 260, 260, 40, 0, 0, 'steel', { label: L('base', '底座') }),
         B('l_motor', 0, 0, 120, 120, 14, 40, 0.8, 'amber', { round: true }),
@@ -212,9 +213,39 @@
         B('l_fpga', 0, 60, 130, 40, 8, 70, 3.2, 'cyan', { label: 'FPGA' }),
         B('l_window', 0, 0, 250, 250, 8, 120, 7, 'cyan', { glass: true, label: L('window', '窗口'), dir: [0, -0.2, 1] }),
         B('l_fmcw', 320, 0, 90, 70, 6, 0, 0, 'violet', { label: 'FMCW' })] },
+    av: { gap: 40, fit: 700, max: 0.9, note: L('Front of the car points right. Floor pan with wheels · trunk electronics (compute, backup compute, TSN switch, logger, 2× LV power) and by-wire unit up front · glass body shell lifting off · roof dome with cameras and the spinning lidar on top. Perimeter lidar, radar, EARs and cleaning nozzles pull outward.', '車頭朝右。底盤與輪胎 · 後車廂電子（主運算、備援運算、TSN 交換器、記錄器、雙低壓電源），車頭是線控單元 · 玻璃車殼往上拉開 · 車頂感測罩與相機，最上面是會轉的光達。周邊光達、雷達、EARs 與清潔噴嘴往外拉。'),
+      boxes: () => {
+        const UP = [0.5, -0.45, 0.74]; // the shell and roof sensors lift up and toward the front, so the trunk electronics stay visible
+        const b = [
+          B('a_vehicle', 0, 0, 470, 220, 10, 0, 0, 'steel', { label: L('floor pan', '底盤') }),
+          B('a_compute', -165, -30, 74, 92, 22, 10, 1, 'cyan', { label: L('compute', '主運算') }),
+          B('a_storage', -165, 62, 74, 30, 10, 10, 1, 'violet', { label: 'SSD' }),
+          B('a_switch', -90, -55, 56, 34, 12, 10, 1, 'green', { label: 'TSN' }),
+          B('a_fallback', -90, -4, 56, 40, 16, 10, 1, 'violet', { label: L('backup', '備援') }),
+          B('a_power', -90, 55, 56, 44, 16, 10, 1, 'amber', { label: '2× LV' }),
+          B('a_gnss', 20, -62, 50, 28, 8, 10, 1, 'green', { label: 'GNSS' }),
+          B('a_modem', 20, 62, 50, 28, 8, 10, 1, 'green', { label: '5G' }),
+          B('a_dbw', 140, 0, 64, 120, 18, 10, 1, 'amber', { label: L('by-wire', '線控') }),
+          B('a_vehicle', 0, 0, 380, 206, 44, 10, 4.6, 'cyan', { glass: true, label: L('body shell', '車殼'), dir: UP }),
+          B('a_dome', 0, 0, 110, 110, 16, 54, 5.4, 'steel', { round: true, dir: UP }),
+          B('a_clean', 46, 0, 10, 26, 8, 70, 5.4, 'blue', { dir: UP }),
+          B('a_lidar_top', 0, 0, 62, 62, 26, 70, 6.6, 'pink', { round: true, deco: 'platter', dir: UP }),
+          B('a_lidar_peri', 245, 0, 22, 44, 22, 20, 1.6, 'pink', { dir: [1, 0, 0] }),
+          B('a_lidar_peri', -245, -70, 22, 40, 22, 20, 1.6, 'pink', { dir: [-1, 0, 0] }),
+          B('a_lidar_peri', -245, 70, 22, 40, 22, 20, 1.6, 'pink', { dir: [-1, 0, 0] }),
+          B('a_clean', 258, 34, 8, 20, 10, 24, 1.6, 'blue', { dir: [1, 0, 0] })];
+        [[-150, -118], [150, -118], [-150, 118], [150, 118]].forEach(([x, y]) => b.push(B('a_vehicle', x, y, 74, 16, 34, -10, 0, 'gray')));
+        // roof cameras around the dome (lift with it), plus front / rear / side body cameras
+        [[0, -64, 0, -1], [0, 64, 0, 1], [-64, 0, -1, 0], [64, 0, 1, 0]].forEach(([x, y, dx, dy]) => b.push(B('a_cam', x, y, 14, 14, 12, 58, 5.4, 'pink', { dir: UP })));
+        [[200, -60, 1, 0], [200, 60, 1, 0], [-200, 0, -1, 0], [60, -108, 0, -1], [60, 108, 0, 1]].forEach(([x, y, dx, dy]) => b.push(B('a_cam', x, y, 12, 12, 10, 40, 1.4, 'pink', { dir: [dx, dy, 0] })));
+        // radar on the four corners and the mirrors
+        [[226, -100, 0.7, -0.7], [226, 100, 0.7, 0.7], [-226, -100, -0.7, -0.7], [-226, 100, -0.7, 0.7], [100, -116, 0, -1], [100, 116, 0, 1]].forEach(([x, y, dx, dy]) => b.push(B('a_radar', x, y, 22, 14, 12, 26, 1.6, 'blue', { dir: [dx, dy, 0] })));
+        // external audio receivers
+        [[-60, -108, -1], [-60, 108, 1], [160, -108, -1], [160, 108, 1]].forEach(([x, y, d]) => b.push(B('a_ear', x, y, 12, 12, 8, 48, 1.2, 'pink', { round: true, dir: [0, d, 0] })));
+        return b; } },
   };
   /** Which 2D view gets which 3D model. */
-  const FOR_VIEW = { touch: 'touch', gpu: 'gpu', ssd: 'ssd', rack: 'rack', tray: 'tray', hdd: 'hdd', edge: 'edge', glasses: 'glasses', glassesflow: 'glasses', cpo: 'cpo', lidar: 'lidar' };
+  const FOR_VIEW = { touch: 'touch', gpu: 'gpu', ssd: 'ssd', rack: 'rack', tray: 'tray', hdd: 'hdd', edge: 'edge', glasses: 'glasses', glassesflow: 'glasses', cpo: 'cpo', lidar: 'lidar', av: 'av', avflow: 'av' };
 
   /* ---------------- rendering ---------------- */
   const state = { rx: 58, rz: -32, explode: 0.65, cur: 0, model: null, world: null, view: null, onPick: null, boxes: [] };
@@ -238,17 +269,20 @@
     el.setAttribute('aria-label', name);
     el.setAttribute('data-tip-text', `${name} · ${tr('click for details', '點擊看詳細')}`);
     Object.assign(el.style, { left: `${b.x - b.w / 2}px`, top: `${b.y - b.h / 2}px`, width: `${b.w}px`, height: `${b.h}px` });
-    const top = TONE[b.tone], fill = FILL[b.tone], side = SIDE[b.tone];
+    // glass parts are see-through on every face, so what sits under them stays visible from above
+    const top = TONE[b.tone], fill = FILL[b.tone], side = b.glass ? 'rgba(34, 211, 238, .05)' : SIDE[b.tone];
     const bd = `1px solid ${top}`;
     const round = b.round ? { borderRadius: '50%' } : {};
-    face('s3-bottom', { inset: '0', background: side, border: bd, ...round }, el);
+    // glass: the big top / bottom faces let clicks through to the parts underneath; the rim (sides) still selects it
+    const thru = b.glass ? { pointerEvents: 'none' } : {};
+    face('s3-bottom', { inset: '0', background: side, border: bd, ...round, ...thru }, el);
     if (!b.round) {
     face('s3-side', { left: '0', top: `${b.h}px`, width: `${b.w}px`, height: `${b.t}px`, transformOrigin: 'top', transform: 'rotateX(90deg)', background: side, border: bd }, el);
     face('s3-side', { left: '0', top: `${-b.t}px`, width: `${b.w}px`, height: `${b.t}px`, transformOrigin: 'bottom', transform: 'rotateX(-90deg)', background: side, border: bd }, el);
     face('s3-side', { left: `${b.w}px`, top: '0', width: `${b.t}px`, height: `${b.h}px`, transformOrigin: 'left', transform: 'rotateY(-90deg)', background: side, border: bd }, el);
     face('s3-side', { left: `${-b.t}px`, top: '0', width: `${b.t}px`, height: `${b.h}px`, transformOrigin: 'right', transform: 'rotateY(90deg)', background: side, border: bd }, el);
     }
-    const tf = face(`s3-top${b.glass ? ' s3-glass' : ''}`, { inset: '0', transform: `translateZ(${b.t}px)`, background: fill, border: bd, ...round }, el);
+    const tf = face(`s3-top${b.glass ? ' s3-glass' : ''}`, { inset: '0', transform: `translateZ(${b.t}px)`, background: fill, border: bd, ...round, ...thru }, el);
     if (b.deco === 'platter') { const sp = document.createElement('i'); sp.className = 's3-spin'; tf.append(sp); }
     if (b.deco === 'grid') tf.classList.add('s3-grid');
     if (b.deco === 'lines') tf.classList.add('s3-lines');
@@ -278,7 +312,7 @@
   function orient() {
     if (!state.world) return;
     const w = state.view.clientWidth || 600;
-    const s = Math.min(state.model.max || 1, Math.max(0.2, (w - 20) / (state.model.fit * (w < 560 ? 1.7 : 1.2))));
+    const s = Math.min(state.model.max || 1, Math.max(0.2, (w - 20) / (state.model.fit * (w < 560 ? (state.model.mob || 1.3) : 1.2))));
     // keep the exploded stack vertically centred: shift by the middle height
     const g = state.model.gap;
     let lo = Infinity, hi = -Infinity;
@@ -334,6 +368,10 @@
     });
     // drag to rotate (mouse: both axes; touch: horizontal, vertical drags still scroll the page)
     let drag = null;
+    // one set of window listeners at a time: drop the previous render's before adding these
+    if (state.off) state.off.abort();
+    state.off = new AbortController();
+    const sig = { signal: state.off.signal };
     view.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, rx: state.rx, rz: state.rz, moved: false }; });
     window.addEventListener('pointermove', (e) => {
       if (!drag || !view.isConnected) return;
@@ -342,10 +380,10 @@
       state.rz = drag.rz + dx * 0.45;
       if (e.pointerType === 'mouse') { state.rx = Math.max(0, Math.min(85, drag.rx - dy * 0.35)); tilt.value = state.rx; }
       orient();
-    });
+    }, sig);
     const end = () => { if (drag && drag.moved) { view.addEventListener('click', (ev) => ev.stopPropagation(), { capture: true, once: true }); } drag = null; view.classList.remove('dragging'); };
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
+    window.addEventListener('pointerup', end, sig);
+    window.addEventListener('pointercancel', end, sig);
     const note = document.createElement('p');
     note.className = 'hint s3-note';
     note.textContent = `${tr('Drag to rotate · click a part for details · ', '拖曳旋轉 · 點元件看說明 · ')}${T(M.note)}`;

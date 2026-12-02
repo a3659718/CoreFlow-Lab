@@ -743,6 +743,8 @@
     ['glasses', L('👓 Smart glasses', '👓 智慧眼鏡'), L('camera AI smart glasses', '相機 AI 智慧眼鏡'), [['glasses', L('👓 Layout', '👓 結構配置'), sceneGlasses], ['glassesflow', L('🔀 System flow', '🔀 系統資料流'), sceneGlassesFlow]]],
     ['av', L('🚕 Robotaxi sensors', '🚕 自駕車感測'), L('robotaxi sensor & compute system (Waymo-class)', '自駕車感測系統（Waymo 類）'), [['av', L('🚕 Vehicle layout', '🚕 車輛配置'), sceneAv], ['lidar', L('🔦 Lidar teardown', '🔦 光達拆解'), sceneLidar], ['avflow', L('🔀 System flow', '🔀 系統資料流'), sceneAvFlow]]]];
   const VIEWS = PRODUCTS.flatMap(([pid, , , vs]) => vs.map((v) => [v[0], v[1], v[2], pid]));
+  const layerLbl = {};
+  let pauseBtn = null;
   const LAYERS = [['water', L('💧 coolant', '💧 液冷')], ['air', L('🌬 air', '🌬 氣流')], ['power', L('⚡ power', '⚡ 電力')], ['data', L('🔗 data', '🔗 資料')]];
 
   /* ---------------- UI ---------------- */
@@ -794,6 +796,9 @@
     if (!s) return;
     LAYERS.forEach(([k]) => s.classList.toggle(`hide-${k}`, !layerOn[k]));
     s.classList.toggle('px-paused', paused);
+    // only offer the layer toggles (and pause) that this picture actually has
+    LAYERS.forEach(([k]) => { if (layerLbl[k]) layerLbl[k].hidden = !s.querySelector(`.layer-${k}`); });
+    if (pauseBtn) pauseBtn.hidden = !s.querySelector('.px-flow, .px-spin');
   }
   function compsInView() { return [...new Set([...stage.querySelectorAll('[data-comp]')].map((e) => e.dataset.comp))]; }
   function bindSvg() {
@@ -893,24 +898,44 @@
   /* ---------------- quiz: find the part ---------------- */
   let quizBar;
   function startQuiz() {
-    quiz = { score: 0, total: 0, target: null };
+    quiz = { score: 0, total: 0, target: null, wait: false, run: 0 };
     selected = null; markSelected();
     nextQuiz();
   }
   function stopQuiz() { quiz = null; quizBar.hidden = true; stage.querySelectorAll('[data-comp]').forEach((g) => g.classList.remove('ok', 'bad', 'hint-me')); renderDetail(); }
   function nextQuiz() {
-    const pool = compsInView().filter((id) => P.C[id] && !['rack', 'traychassis', 'board', 'm_pcb', 's_pcb', 'h_seal', 'h_pcb', 'e_case', 'g_frame', 'a_vehicle', 'l_base', 'l_scan', 'o_osfp'].includes(id) && id !== (quiz && quiz.target));
+    if (!quiz) return;
+    quiz.wait = false;
+    quiz.run++;
+    const pool = compsInView().filter((id) => P.C[id] && !['rack', 'traychassis', 'board', 'm_pcb', 's_pcb', 'h_seal', 'h_pcb', 'e_case', 'g_frame', 'a_vehicle', 'l_base', 'l_scan', 'o_osfp'].includes(id) && id !== quiz.target);
+    if (!pool.length) { stopQuiz(); return; }
     quiz.target = pool[Math.floor(Math.random() * pool.length)];
     quizBar.hidden = false;
     quizBar.replaceChildren();
     quizBar.append(htmlEl('b', null, `🎯 ${tr('Find:', '請點出：')} ${T(P.C[quiz.target].name)}`), htmlEl('span', { class: 'hint' }, `${tr('score', '得分')} ${quiz.score} / ${quiz.total}`));
     const skip = htmlEl('button', { type: 'button', class: 'btn ghost' }, tr('Show me', '告訴我'));
-    skip.addEventListener('click', () => { stage.querySelectorAll(`[data-comp="${quiz.target}"]`).forEach((g) => g.classList.add('hint-me')); quiz.total++; setTimeout(() => { stage.querySelectorAll('.hint-me').forEach((g) => g.classList.remove('hint-me')); nextQuiz(); }, 1500); });
+    skip.addEventListener('click', () => {
+      if (!quiz || quiz.wait) return;
+      quiz.wait = true;
+      stage.querySelectorAll(`[data-comp="${quiz.target}"]`).forEach((g) => g.classList.add('hint-me'));
+      quiz.total++;
+      later(1500);
+    });
     const stop = htmlEl('button', { type: 'button', class: 'btn ghost' }, tr('Stop', '結束'));
     stop.addEventListener('click', stopQuiz);
     quizBar.append(skip, stop);
   }
+  /** After feedback, clear the marks and ask the next part, unless the quiz was stopped or moved on meanwhile. */
+  function later(ms) {
+    const run = quiz.run;
+    setTimeout(() => {
+      stage.querySelectorAll('[data-comp]').forEach((g) => g.classList.remove('ok', 'bad', 'hint-me'));
+      if (quiz && quiz.run === run) nextQuiz();
+    }, ms);
+  }
   function answer(id) {
+    if (quiz.wait) return; // still showing the last answer: ignore extra clicks
+    quiz.wait = true;
     quiz.total++;
     const ok = id === quiz.target;
     if (ok) quiz.score++;
@@ -918,7 +943,7 @@
     if (!ok) stage.querySelectorAll(`[data-comp="${quiz.target}"]`).forEach((g) => g.classList.add('hint-me'));
     selected = quiz.target;
     renderDetail();
-    setTimeout(() => { stage.querySelectorAll('[data-comp]').forEach((g) => g.classList.remove('ok', 'bad', 'hint-me')); if (quiz) nextQuiz(); }, ok ? 700 : 1600);
+    later(ok ? 700 : 1600);
   }
 
   function build() {
@@ -947,9 +972,11 @@
       cb.checked = true;
       cb.addEventListener('change', () => { layerOn[k] = cb.checked; applyLayers(); });
       l.append(cb, document.createTextNode(T(lab)));
+      layerLbl[k] = l;
       layers.append(l);
     });
     const pause = htmlEl('button', { type: 'button', class: 'btn ghost px-pause' }, tr('⏸ Pause flow', '⏸ 暫停流動'));
+    pauseBtn = pause;
     pause.addEventListener('click', () => { paused = !paused; pause.textContent = paused ? tr('▶ Play flow', '▶ 播放流動') : tr('⏸ Pause flow', '⏸ 暫停流動'); applyLayers(); });
     const qb = htmlEl('button', { type: 'button', class: 'btn challenge-btn' }, tr('🎯 Find-the-part quiz', '🎯 辨識練習'));
     qb.addEventListener('click', () => (quiz ? stopQuiz() : startQuiz()));

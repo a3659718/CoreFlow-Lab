@@ -2048,7 +2048,7 @@ void add4(float *d, const float *a, const float *b, int n)
     if (t.boot && CF.bootFlow) { document.getElementById('bootPanel').scrollIntoView({ behavior: 'smooth' }); return; }
     if (t.px && CF.productExplorer) {
       CF.productExplorer.setView(t.px);
-      if (t.part) CF.productExplorer.pick(t.part);
+      if (t.part) CF.productExplorer.find(t.part); // find() also ends a running quiz and falls back to 2D if the part has no 3D box
       document.getElementById('explorerPanel').scrollIntoView({ behavior: 'smooth' });
       return;
     }

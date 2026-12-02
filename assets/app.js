@@ -2322,7 +2322,7 @@
   function ready(fn) { if (booted) fn(); else readyQueue.push(fn); }
 
   window.CoreFlow = {
-    version: '2.7.0',
+    version: '2.8.0',
     S, PRODUCTS, FAULTS, NAND, HDD, C, calc, CATALOG,
     util: { clamp, rand, randInt, fmtSI, fmtRate, fmtUs, hex, txt, roundRect, wrapLines, htmlEl, svgEl, gauss, smooth, erfc, MONO, SANS, TAU },
     viz: { WaveViz, BusViz, i2cOps, drawHdd, drawNand },

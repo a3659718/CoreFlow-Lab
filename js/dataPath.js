@@ -291,7 +291,7 @@
     ctl.append(prev, playBtn, next, htmlEl('span', { class: 'dp-count hint' }), htmlEl('span', { class: 'hint dp-legend' }, tr('the matching block lights up in the diagram', '方塊圖上對應的元件會亮起')));
     listEl = htmlEl('ol', { class: 'dp-list' });
     const sumEl = htmlEl('p', { class: 'dp-sum' });
-    const lg = htmlEl('details', { class: 'dp-ledger', open: true });
+    const lg = htmlEl('details', { class: 'dp-ledger' }); // closed by default: keeps the OS column about as tall as the left column
     lg.append(htmlEl('summary', null, tr('📦 How many times is the data moved? How to optimise it', '📦 資料被搬了幾次？怎麼優化')));
     ledgerEl = htmlEl('div', { class: 'lg-body' });
     lg.append(ledgerEl);

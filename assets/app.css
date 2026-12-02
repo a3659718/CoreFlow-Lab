@@ -236,6 +236,29 @@ button, input, select { font: inherit; color: inherit; }
 .footer { text-align: center; color: var(--dim); font-size: 11px; padding: 6px 12px 16px; }
 .noscript { text-align: center; color: var(--amber); }
 
+/* Desktop: the OS driver stack (with the data path) is much taller than the visualizer next to it,
+   so let it span the visualizer, fault-lab and event-log rows instead of stretching them. */
+@media (min-width: 1151px) {
+  /* Rows above the full-width panels are explicit so the OS panel can span the visualizer, fault-lab and
+     event-log rows; its leftover height goes to the event-log row (1fr), not into gaps between panels.
+     With the getting-started tips (row 1) everything moves down one row. */
+  .dashboard { grid-template-rows: auto auto auto 1fr; }
+  .diagram-panel, .control-panel { grid-row: 1; }
+  .viz-panel { grid-column: 1; grid-row: 2; }
+  .fault-panel { grid-column: 1; grid-row: 3; }
+  .log-panel { grid-column: 1; grid-row: 4; display: flex; flex-direction: column; }
+  .os-panel { grid-column: 2; grid-row: 2 / span 3; }
+  .dashboard:has(> .tips) { grid-template-rows: auto auto auto auto 1fr; }
+  .dashboard > .tips { grid-row: 1; }
+  .dashboard:has(> .tips) > .diagram-panel, .dashboard:has(> .tips) > .control-panel { grid-row: 2; }
+  .dashboard:has(> .tips) > .viz-panel { grid-row: 3; }
+  .dashboard:has(> .tips) > .fault-panel { grid-row: 4; }
+  .dashboard:has(> .tips) > .log-panel { grid-row: 5; }
+  .dashboard:has(> .tips) > .os-panel { grid-row: 3 / span 3; }
+  .log-panel .event-log { flex: 1 1 0; min-height: 180px; max-height: none; }
+  body.focus-mode .dashboard > section.focus-target { grid-row: auto; }
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 1150px) {
   .dashboard { grid-template-columns: minmax(0, 1fr); }
@@ -911,7 +934,7 @@ path.px-flow { fill: none; }
 .s3-slider input { width: 140px; accent-color: var(--cyan); }
 .s3-note { margin: 0; font-size: 12px; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .s3-box, .s3-world { transition: none; } }
-@media (max-width: 640px) { .s3-view { height: 360px; } .s3-slider input { width: 110px; } }
+@media (max-width: 640px) { .s3-view { height: 350px; } .s3-slider input { width: 110px; } }
 
 /* v2.5: phone polish: product strip fade, bottom-sheet details */
 .px-products-wrap { position: relative; }
