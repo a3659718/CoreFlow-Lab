@@ -1646,6 +1646,245 @@ angle = k * (angle + gyro_rate * dt) + (1.0f - k) * atan2f(acc_y, acc_z);`,
         L('Good questions to ask: how is the team\'s work measured, what does the first 6 months look like, how are bugs triaged between HW and SW, what is the on-call / bring-up load, how are design decisions made.', '好的反問題：團隊工作怎麼被衡量、前 6 個月會做什麼、硬體與軟體之間的 bug 怎麼分派、on-call / bring-up 的負擔如何、設計決策怎麼做出來的。'),
         L('Close with a one-line summary of why you fit, tied to something you learned in the interview.', '最後用一句話總結你為什麼適合，並連結到你在面試中聽到的內容。')],
       followups: [L('What would you want to have accomplished after one year here?', '進來一年後，你希望完成什麼？')] }),
+    /* ---------------- OS / architecture fundamentals (textbook interview set) ---------------- */
+    xcard({ cat: 'os', title: L('ISR rules, interrupt kinds and nesting', 'ISR 規則、中斷種類與巢狀中斷'),
+      points: [
+        L('Flow: save context → look up the vector table → run the ISR → clear the interrupt flag → restore context → return.', '流程：保存現場 → 查中斷向量表 → 執行 ISR → 清中斷旗標 → 還原現場 → 返回。'),
+        L('Inside an ISR: no blocking calls (sleep, mutex, waiting on I²C / SPI), no long computation, no non-reentrant functions (printf, malloc); no arguments, no return value.', 'ISR 內：不能呼叫會阻塞的函式（sleep、mutex、等 I²C / SPI 傳完）、不做耗時運算、不用不可重入函式（printf、malloc）；沒有參數也沒有回傳值。'),
+        L('Variables shared with main() must be volatile (and access must be atomic or done with interrupts masked).', '和 main() 共用的變數要宣告 volatile（而且存取要是原子的，或在遮蔽中斷時進行）。'),
+        L('A new interrupt during an ISR: higher priority + nesting allowed → preempts; lower / masked → pends until the ISR ends; equal priority → hardware order.', 'ISR 執行中又來新中斷：優先權較高且允許巢狀 → 搶占；較低或被遮蔽 → 等 ISR 結束；同優先權 → 依硬體預設順序。')],
+      table: [[L('Kind', '種類'), L('Source', '來源'), L('Timing', '時機'), L('Example', '例子')],
+        [tr('External interrupt', '外部中斷'), tr('peripheral outside the CPU', 'CPU 外的周邊'), tr('asynchronous', '非同步'), tr('I/O complete, timer, GPIO', 'I/O 完成、計時器、GPIO')],
+        ['Fault', tr('the CPU, recoverable', 'CPU，可修復'), tr('synchronous', '同步'), tr('page fault → retry the instruction', 'page fault → 重新執行該指令')],
+        ['Trap', tr('the CPU, on purpose', 'CPU，刻意觸發'), tr('synchronous', '同步'), tr('system call, breakpoint', '系統呼叫、中斷點')],
+        ['Abort', tr('the CPU, unrecoverable', 'CPU，無法修復'), tr('synchronous', '同步'), tr('machine check, double fault', 'machine check、double fault')]],
+      code: `volatile uint32_t ticks;              /* shared with main(): volatile */
+
+void TIM2_IRQHandler(void)
+{
+    if (TIM2->SR & TIM_SR_UIF) {
+        TIM2->SR = ~TIM_SR_UIF;           /* 1. clear the flag first */
+        ticks++;                          /* 2. minimal work */
+        BaseType_t woken = pdFALSE;
+        vTaskNotifyGiveFromISR(worker, &woken);   /* 3. defer the rest */
+        portYIELD_FROM_ISR(woken);
+    }
+}`,
+      followups: [L('What happens if you forget to clear the interrupt flag?', '忘記清中斷旗標會發生什麼事？'), L('Why is printf() inside an ISR dangerous?', '為什麼在 ISR 裡呼叫 printf() 很危險？')], tryIt: { tier: 'touch', iface: 'int', fault: 'touchIntStorm' } }),
+    xcard({ cat: 'os', title: L('Polling vs interrupt-driven I/O vs DMA', 'Polling vs 中斷驅動 I/O vs DMA'),
+      points: [
+        L('Polling: the CPU keeps reading a status register. Simple and lowest latency, but it burns CPU while waiting.', 'Polling：CPU 一直讀狀態暫存器。簡單、延遲最低，但等待時一直佔用 CPU。'),
+        L('Interrupt-driven: the device signals when it needs service. No busy-waiting, but one interrupt per byte / packet does not scale.', '中斷驅動：裝置需要服務時才通知。不用忙等，但每個 byte / 封包都中斷就撐不住。'),
+        L('DMA: a controller moves the whole block; the CPU only sets it up and handles one completion interrupt. Watch cache coherency.', 'DMA：由控制器搬整塊資料；CPU 只負責設定與處理一次完成中斷。要注意快取一致性。'),
+        L('Real drivers mix them: DMA for data, interrupts for completion, polling when the event rate is very high (NAPI, io_uring polling).', '實際驅動會混用：資料用 DMA、完成用中斷，事件率非常高時改輪詢（NAPI、io_uring polling）。')],
+      table: [[L('Method', '方式'), L('CPU cost', 'CPU 成本'), L('Latency', '延遲'), L('Best for', '適用')],
+        ['Polling', tr('100% while waiting', '等待時 100%'), tr('lowest', '最低'), tr('µs-latency, very high event rates, boot code', 'µs 延遲、極高事件率、開機程式')],
+        [tr('Interrupt', '中斷'), tr('per event (~µs each)', '每個事件（每次約 µs）'), tr('low', '低'), tr('occasional events, small transfers', '偶發事件、小量傳輸')],
+        ['DMA', tr('setup + 1 IRQ per block', '設定 + 每塊一次中斷'), tr('block time', '一整塊的時間'), tr('bulk data: audio, video, storage, network', '大量資料：音訊、影像、儲存、網路')]],
+      followups: [L('A UART at 3 Mbit/s drops bytes with interrupt-per-byte. What do you change?', 'UART 3 Mbit/s 用每 byte 中斷會掉資料，你會改什麼？')], tryIt: { tier: 'mcu', iface: 'spi', fault: 'spiOverrun' } }),
+    xcard({ cat: 'os', title: L('Process states, queues and schedulers', '行程狀態、佇列與排程器'),
+      points: [
+        L('States: New → Ready → Running → Waiting (blocked on I/O / lock) → Ready … → Terminated.', '狀態：New → Ready → Running → Waiting（等 I/O / 鎖）→ Ready … → Terminated。'),
+        L('Queues: job queue (all processes), ready queue (in memory, waiting for CPU), device queues (waiting for I/O).', '佇列：job queue（所有行程）、ready queue（已在記憶體、等 CPU）、device queue（等 I/O）。'),
+        L('Short-term scheduler picks the next ready process (very often); long-term decides admission (degree of multiprogramming); medium-term swaps processes out and in.', '短期排程器挑下一個要執行的行程（非常頻繁）；長期排程器決定誰能進來（多工程度）；中期排程器負責換出 / 換入。'),
+        L('Preemptive decisions happen on Running → Ready and Waiting → Ready; non-preemptive only on Running → Waiting and termination.', '搶占式決策發生在 Running → Ready 與 Waiting → Ready；非搶占式只在 Running → Waiting 與結束時。')],
+      followups: [L('What is the difference between a mode switch and a context switch?', 'mode switch 和 context switch 有什麼差別？')], tryIt: { staff: 'pi' } }),
+    xcard({ cat: 'os', diagram: 'memlayout', title: L('Process memory layout: text, data, bss, heap, stack', '行程記憶體配置：text、data、bss、heap、stack'),
+      points: [
+        L('.text (code, read-only) · .rodata (constants) · .data (initialised globals) · .bss (zero / uninitialised globals) · heap (grows up) · stack (grows down).', '.text（程式碼、唯讀）· .rodata（常數）· .data（有初值全域）· .bss（零 / 未初始化全域）· heap（往上長）· stack（往下長）。'),
+        L('.bss takes no space in the executable: the loader (or MCU startup code) just zeroes it.', '.bss 在執行檔中不佔空間：載入器（或 MCU 的啟動程式）直接把它清零。'),
+        L('Writing to .text or .rodata faults (segmentation fault / MPU fault).', '寫入 .text 或 .rodata 會出錯（segmentation fault / MPU fault）。'),
+        L('Every process can use the same virtual addresses because the MMU maps them to different physical frames.', '每個行程都能用相同的虛擬位址，因為 MMU 會把它們映射到不同的實體頁框。')],
+      code: `$ size firmware.elf
+   text    data     bss     dec     hex filename
+  48212    1024   20480   69716   11054 firmware.elf
+# flash used = text + data ; RAM used = data + bss (+ heap + stack)`,
+      followups: [L('Where do a static local variable, a string literal and a malloc\'d block live?', 'static 區域變數、字串常數、malloc 出來的記憶體各放在哪？'), L('Why do stack and heap grow toward each other?', '為什麼 stack 和 heap 要相向生長？')] }),
+    xcard({ cat: 'os', title: L('Classic CPU scheduling algorithms', '經典 CPU 排程演算法'),
+      points: [
+        L('FCFS: simple, but the convoy effect (short jobs stuck behind a long one) gives long waits.', 'FCFS：簡單，但有護送效應（短工作卡在長工作後面），等待時間長。'),
+        L('SJF gives the minimum average waiting time; its preemptive form is SRTF. It needs burst-length prediction.', 'SJF 平均等待時間最短；搶占式版本是 SRTF。需要預測 CPU burst 長度。'),
+        L('Priority scheduling can starve low priorities: fix with aging.', '優先權排程可能讓低優先權餓死：用 aging 解決。'),
+        L('Round Robin: time quantum q; small q → better response but more context switches. Multilevel (feedback) queues separate interactive and batch work.', 'Round Robin：時間片 q；q 小 → 反應快但切換多。多層（回饋）佇列把互動與批次工作分開。'),
+        L('Criteria: CPU utilisation, throughput, turnaround, waiting and response time.', '評估準則：CPU 使用率、吞吐量、周轉時間、等待時間、反應時間。')],
+      calc: { inputs: [
+        { k: 'a', label: L('P1 burst (ms)', 'P1 burst（ms）'), v: 24, min: 1, max: 1000, step: 1 },
+        { k: 'b', label: L('P2 burst (ms)', 'P2 burst（ms）'), v: 3, min: 1, max: 1000, step: 1 },
+        { k: 'c', label: L('P3 burst (ms)', 'P3 burst（ms）'), v: 3, min: 1, max: 1000, step: 1 },
+        { k: 'd', label: L('P4 burst (ms)', 'P4 burst（ms）'), v: 7, min: 1, max: 1000, step: 1 },
+        { k: 'q', label: L('RR quantum (ms)', 'RR 時間片（ms）'), v: 4, min: 1, max: 1000, step: 1 }],
+        out: (v) => {
+          const bursts = [v.a, v.b, v.c, v.d].map(Math.round);
+          const avgWait = (order) => { let t = 0, w = 0; order.forEach((b) => { w += t; t += b; }); return w / order.length; };
+          const fcfs = avgWait(bursts);
+          const sjf = avgWait([...bursts].sort((x, y) => x - y));
+          const rem = [...bursts], fin = [0, 0, 0, 0];
+          let t = 0, switches = 0, guard = 0;
+          while (rem.some((r) => r > 0) && guard++ < 100000) for (let i = 0; i < 4; i++) if (rem[i] > 0) { const run = Math.min(Math.round(v.q), rem[i]); t += run; rem[i] -= run; switches++; if (!rem[i]) fin[i] = t; }
+          const rr = fin.reduce((a, f, i) => a + f - bursts[i], 0) / 4;
+          return [[L('FCFS avg waiting (P1→P4)', 'FCFS 平均等待（P1→P4）'), `${fcfs.toFixed(2)} ms`, fcfs > sjf * 1.5 ? 'warn' : ''], [L('SJF avg waiting', 'SJF 平均等待'), `${sjf.toFixed(2)} ms`, 'ok'],
+            [L('RR avg waiting', 'RR 平均等待'), `${rr.toFixed(2)} ms`], [L('RR time slices used', 'RR 使用的時間片數'), String(switches)]];
+        } },
+      followups: [L('Why is SJF optimal for average waiting time, and why is it hard to implement?', '為什麼 SJF 的平均等待時間最佳？為什麼難以實作？')] }),
+    xcard({ cat: 'os', title: L('Critical-section problem: 3 conditions, Peterson, TAS / CAS', '臨界區問題：三個條件、Peterson、TAS / CAS'),
+      points: [
+        L('A correct solution needs mutual exclusion, progress (no needless blocking when it is free) and bounded waiting (no starvation).', '正確的解法要滿足：互斥、進展（沒人用時不能無故擋人）、有限等待（不會餓死）。'),
+        L('Unprotected critical section → race condition → data inconsistency.', '臨界區沒保護 → race condition → 資料不一致。'),
+        L('Software: Peterson\'s algorithm (two threads, needs sequential consistency, so real CPUs need barriers). Hardware: test-and-set, compare-and-swap, or masking interrupts on a single core.', '軟體：Peterson 演算法（兩個執行緒，需要順序一致性，所以真實 CPU 要加屏障）。硬體：test-and-set、compare-and-swap，或單核上關中斷。'),
+        L('OS tools: mutex (sleeps, has an owner), spinlock (busy-waits, short sections), semaphore (counter, no owner), RCU (read-mostly), monitor (lock + condition variables).', 'OS 工具：mutex（會睡、有擁有者）、spinlock（忙等、短臨界區）、semaphore（計數器、沒有擁有者）、RCU（多讀少寫）、monitor（鎖 + 條件變數）。')],
+      code: `/* Peterson's algorithm for threads 0 and 1 */
+volatile int flag[2], turn;
+
+void lock(int i)
+{
+    int j = 1 - i;
+    flag[i] = 1;
+    turn = j;
+    __sync_synchronize();          /* full barrier: needed on real CPUs */
+    while (flag[j] && turn == j)
+        ;                          /* busy wait */
+}
+
+void unlock(int i) { flag[i] = 0; }`,
+      followups: [L('Show which of the three conditions a simple "if (!locked) locked = 1;" violates.', '說明簡單的「if (!locked) locked = 1;」違反三個條件中的哪一個。')], tryIt: { staff: 'rb' } }),
+    xcard({ cat: 'os', title: L('Deadlock avoidance: the Banker\'s algorithm', '死結避免：銀行家演算法'),
+      points: [
+        L('Four ways to handle deadlock: prevention (break a Coffman condition), avoidance (stay in a safe state), detection (wait-for graph cycles) and recovery (kill or preempt).', '處理死結的四種方式：預防（破壞一個 Coffman 條件）、避免（保持在安全狀態）、偵測（等待圖找環）、恢復（終止或搶占）。'),
+        L('Banker\'s: each process declares its maximum need; a request is granted only if the system stays in a safe state (some order lets everyone finish).', '銀行家：每個行程事先宣告最大需求；只有在系統仍處於安全狀態（存在一個讓所有人都能完成的順序）時才核准請求。'),
+        L('Resource-allocation graph: no cycle → no deadlock; a cycle with single-instance resources → deadlock; with multiple instances → maybe.', '資源分配圖：沒有環 → 一定沒死結；單一實例資源有環 → 一定死結；多實例 → 可能死結。'),
+        L('In firmware the practical tools are lock ordering, try-lock with timeouts and a watchdog as the last line of defence.', '韌體實務上用的是：固定上鎖順序、有逾時的 try-lock，以及最後一道防線 watchdog。')],
+      calc: { inputs: [
+        { k: 't', label: L('total instances', '資源總數'), v: 12, min: 1, max: 1000, step: 1 },
+        { k: 'a1', label: L('P1 allocated', 'P1 已配置'), v: 5, min: 0, max: 1000, step: 1 }, { k: 'm1', label: L('P1 max', 'P1 最大需求'), v: 10, min: 0, max: 1000, step: 1 },
+        { k: 'a2', label: L('P2 allocated', 'P2 已配置'), v: 2, min: 0, max: 1000, step: 1 }, { k: 'm2', label: L('P2 max', 'P2 最大需求'), v: 4, min: 0, max: 1000, step: 1 },
+        { k: 'a3', label: L('P3 allocated', 'P3 已配置'), v: 2, min: 0, max: 1000, step: 1 }, { k: 'm3', label: L('P3 max', 'P3 最大需求'), v: 9, min: 0, max: 1000, step: 1 }],
+        out: (v) => {
+          const A = [v.a1, v.a2, v.a3].map(Math.round), M = [v.m1, v.m2, v.m3].map(Math.round);
+          if (A.some((a, i) => a > M[i])) return [[L('error', '錯誤'), tr('allocated exceeds max', '已配置超過最大需求'), 'bad']];
+          let avail = Math.round(v.t) - A.reduce((x, y) => x + y, 0);
+          if (avail < 0) return [[L('error', '錯誤'), tr('more allocated than exists', '配置量超過資源總數'), 'bad']];
+          const need = M.map((m, i) => m - A[i]), done = [false, false, false], seq = [];
+          const start = avail;
+          for (let round = 0; round < 3; round++) {
+            const i = [0, 1, 2].find((k) => !done[k] && need[k] <= avail);
+            if (i == null) break;
+            done[i] = true; seq.push(`P${i + 1}`); avail += A[i];
+          }
+          const safe = seq.length === 3;
+          return [[L('available now', '目前可用'), String(start)], [L('need (P1, P2, P3)', '仍需（P1、P2、P3）'), need.join(', ')],
+            [L('state', '狀態'), safe ? tr(`SAFE: ${seq.join(' → ')}`, `安全：${seq.join(' → ')}`) : tr('UNSAFE: no order lets everyone finish', '不安全：找不到讓所有人完成的順序'), safe ? 'ok' : 'bad']];
+        } },
+      followups: [L('Why is the Banker\'s algorithm rarely used in real operating systems?', '為什麼真實作業系統很少使用銀行家演算法？')] }),
+    xcard({ cat: 'os', title: L('From source code to a running program', '從原始碼到執行中的程式'),
+      points: [
+        L('Preprocess (#include, #define) → compile (to assembly, .s) → assemble (object file, .o) → link (resolve symbols, place sections) → load (map into memory, jump to the entry point).', '預處理（#include、#define）→ 編譯（組合語言 .s）→ 組譯（目的檔 .o）→ 連結（解析符號、安排區段）→ 載入（映射進記憶體、跳到進入點）。'),
+        L('Static linking copies the library into the executable; dynamic linking resolves it at load / run time (.so / .dll) so it can be shared and updated.', '靜態連結把函式庫複製進執行檔；動態連結在載入 / 執行時才解析（.so / .dll），可以共用與單獨更新。'),
+        L('Address binding: compile time (absolute code), load time (relocatable), execution time (with an MMU, the modern case).', '位址綁定：編譯時（絕對位址碼）、載入時（可重定位）、執行時（有 MMU，現代主流）。'),
+        L('On an MCU the linker script places sections in flash / SRAM and the reset handler does the "loader" job: copy .data, zero .bss, call main().', 'MCU 上由 linker script 把區段放進 flash / SRAM，reset handler 負責「載入器」的工作：複製 .data、清 .bss、呼叫 main()。')],
+      code: `gcc -E main.c -o main.i        # preprocess
+gcc -S main.i -o main.s        # compile to assembly
+gcc -c main.s -o main.o        # assemble
+gcc main.o -o app -lm          # link (dynamic libm by default)
+readelf -S app ; nm app ; ldd app ; objdump -d app`,
+      followups: [L('An "undefined reference" error: which stage reports it and why?', '出現「undefined reference」錯誤是哪個階段報的？為什麼？')] }),
+    xcard({ cat: 'os', title: L('Paging, demand paging and the page-fault path', '分頁、需求分頁與 page fault 流程'),
+      points: [
+        L('Paging uses fixed-size pages / frames (no external fragmentation, some internal); segmentation uses variable logical segments (external fragmentation). Modern systems page underneath.', '分頁用固定大小的頁 / 頁框（沒有外部碎片、有一點內部碎片）；分段用不定長度的邏輯段（有外部碎片）。現代系統底層都是分頁。'),
+        L('Demand paging loads a page only when it is first touched; the valid bit in the page table tells the MMU whether the page is resident.', '需求分頁只在第一次存取時才載入；頁表的 valid 位元告訴 MMU 這頁是否在記憶體中。'),
+        L('Copy-on-write: after fork both processes share read-only pages; the first write faults and copies only that page.', 'Copy-on-write：fork 之後兩個行程共用唯讀頁；第一次寫入時觸發 fault，只複製那一頁。'),
+        L('Thrashing: too little memory for the working sets → constant paging. Fix: fewer processes, page-fault-frequency control, working-set model.', 'Thrashing：記憶體不足以容納工作集 → 不停換頁。解法：減少行程數、控制 page fault 頻率、工作集模型。')],
+      steps: [
+        [L('The CPU touches an address whose page is not resident. What happens?', 'CPU 存取的位址所在頁不在記憶體中，會發生什麼？'), L('The MMU walks the page table (after a TLB miss), finds the valid bit clear and raises a page-fault exception.', 'MMU（TLB miss 後）走訪頁表，發現 valid 位元為 0，觸發 page fault 例外。')],
+        [L('What does the kernel check first?', '核心先檢查什麼？'), L('Whether the access is legal (inside a mapped region with the right permissions). If not → SIGSEGV / access violation.', '存取是否合法（在已映射的區域且權限正確）。不合法 → SIGSEGV / access violation。')],
+        [L('Legal but not in memory. Next?', '合法但不在記憶體中，下一步？'), L('Find a free frame (or evict a victim with the replacement policy, writing it back if dirty), then read the page from disk / swap with DMA.', '找一個空頁框（或用置換策略挑一個犧牲頁，若是髒頁就先寫回），再用 DMA 從磁碟 / swap 讀進來。')],
+        [L('And then?', '然後呢？'), L('Update the page table (valid = 1), and restart the faulting instruction as if nothing happened.', '更新頁表（valid = 1），重新執行剛才觸發 fault 的那條指令，就像沒發生過一樣。')]],
+      followups: [L('Minor vs major page fault: what is the difference and how do you count them?', 'minor 與 major page fault 差在哪？怎麼統計？')] }),
+    xcard({ cat: 'os', title: L('Page replacement: FIFO, LRU, OPT and Belady\'s anomaly', '頁面置換：FIFO、LRU、OPT 與 Belady 異常'),
+      points: [
+        L('FIFO evicts the oldest page; OPT evicts the page used furthest in the future (optimal, needs the future); LRU evicts the least recently used (good approximation of OPT); LFU evicts the least frequently used.', 'FIFO 換掉最早進來的頁；OPT 換掉未來最久才會用到的頁（最佳，但需要知道未來）；LRU 換掉最久沒用的頁（OPT 的好近似）；LFU 換掉使用次數最少的頁。'),
+        L('Belady\'s anomaly: with FIFO, more frames can cause MORE faults. LRU and OPT (stack algorithms) never do.', 'Belady 異常：FIFO 增加頁框數反而可能讓 fault 變多。LRU 與 OPT（stack 演算法）不會。'),
+        L('Real kernels approximate LRU with the clock / second-chance algorithm using the accessed bit.', '真實核心用 clock / second-chance 演算法搭配 accessed 位元來近似 LRU。')],
+      calc: { inputs: [{ k: 'f', label: L('frames', '頁框數'), v: 3, min: 1, max: 8, step: 1 }],
+        out: (v) => {
+          const f = Math.round(v.f);
+          const A = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1];
+          const B = [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5];
+          const fifo = (r, n) => { const m = []; let x = 0; r.forEach((p) => { if (!m.includes(p)) { x++; if (m.length >= n) m.shift(); m.push(p); } }); return x; };
+          const lru = (r, n) => { const m = []; let x = 0; r.forEach((p) => { const i = m.indexOf(p); if (i >= 0) m.splice(i, 1); else { x++; if (m.length >= n) m.shift(); } m.push(p); }); return x; };
+          const opt = (r, n) => { const m = []; let x = 0; r.forEach((p, t) => { if (m.includes(p)) return; x++; if (m.length < n) { m.push(p); return; } let vi = 0, far = -1; m.forEach((q, i) => { const nx = r.indexOf(q, t + 1); const d = nx < 0 ? Infinity : nx; if (d > far) { far = d; vi = i; } }); m[vi] = p; }); return x; };
+          const b1 = fifo(B, f), b2 = fifo(B, f + 1);
+          return [[L('string A (20 refs): FIFO / LRU / OPT faults', '字串 A（20 次參考）：FIFO / LRU / OPT fault 數'), `${fifo(A, f)} / ${lru(A, f)} / ${opt(A, f)}`],
+            [L(`string B: FIFO with ${f} vs ${f + 1} frames`, `字串 B：FIFO ${f} 個 vs ${f + 1} 個頁框`), `${b1} → ${b2}`, b2 > b1 ? 'bad' : ''],
+            [L('Belady\'s anomaly?', 'Belady 異常？'), b2 > b1 ? tr('yes: more frames, more faults', '是：頁框變多 fault 反而變多') : tr('not at this frame count (try 3)', '這個頁框數沒有（試試 3）'), b2 > b1 ? 'bad' : 'ok']];
+        } },
+      followups: [L('Run the textbook string by hand with 3 frames under LRU and check the calculator.', '用 3 個頁框手算課本字串的 LRU，再用試算機對答案。')] }),
+    xcard({ cat: 'arch', diagram: 'harvard', title: L('Von Neumann vs Harvard (and modified Harvard)', '馮紐曼 vs 哈佛（與修改型哈佛）'),
+      points: [
+        L('Von Neumann: instructions and data share one memory and one bus → the von Neumann bottleneck.', '馮紐曼：指令與資料共用一塊記憶體與一條匯流排 → 馮紐曼瓶頸。'),
+        L('Harvard: separate instruction and data memories and buses → fetch and load / store in the same cycle; used by MCUs and DSPs.', '哈佛：指令與資料的記憶體、匯流排分開 → 同一週期可以取指令又讀寫資料；MCU 與 DSP 常用。'),
+        L('Modern CPUs are modified Harvard: split L1 I / D caches inside, unified memory outside. Self-modifying or JIT code needs I-cache maintenance.', '現代 CPU 是修改型哈佛：內部 L1 I / D 快取分開、外部記憶體統一。自我修改或 JIT 程式需要做 I-cache 維護。')],
+      followups: [L('Which pipeline hazard does a Harvard design remove?', '哈佛架構消除了哪一種管線 hazard？')] }),
+    xcard({ cat: 'arch', title: L('ISA basics: RISC vs CISC, formats, addressing modes', 'ISA 基礎：RISC vs CISC、指令格式、定址模式'),
+      points: [
+        L('The ISA is the hardware / software contract: instructions, registers, addressing modes, data types, memory model (alignment, endianness).', 'ISA 是軟硬體之間的合約：指令、暫存器、定址模式、資料型別、記憶體模型（對齊、endianness）。'),
+        L('RISC (ARM, RISC-V): fixed-length simple instructions, load / store architecture, many registers, pipeline-friendly. CISC (x86): variable-length complex instructions, decoded into RISC-like micro-ops inside.', 'RISC（ARM、RISC-V）：固定長度的簡單指令、load / store 架構、暫存器多、適合管線。CISC（x86）：可變長度的複雜指令，內部再解碼成類 RISC 的 micro-op。'),
+        L('MIPS / RISC-V formats: R-type (register ops), I-type (immediates, loads), S / B / J-type (stores, branches, jumps). x0 is hard-wired to zero.', 'MIPS / RISC-V 格式：R-type（暫存器運算）、I-type（立即值、載入）、S / B / J-type（儲存、分支、跳躍）。x0 固定為 0。')],
+      table: [[L('Addressing mode', '定址模式'), L('Example', '例子'), L('Operand is…', '運算元是…')],
+        [tr('Immediate', '立即'), 'addi x1, x2, 4', tr('a constant inside the instruction', '指令內的常數')],
+        [tr('Register', '暫存器'), 'add x1, x2, x3', tr('a register', '一個暫存器')],
+        [tr('Base + displacement', '基底 + 位移'), 'lw x1, 100(x2)', tr('memory at x2 + 100', '位址 x2 + 100 的記憶體')],
+        [tr('PC-relative', 'PC 相對'), 'beq x1, x2, label', tr('target = PC + offset', '目標 = PC + 偏移')]],
+      followups: [L('Why can a RISC pipeline decode faster than an x86 front end?', '為什麼 RISC 管線的解碼比 x86 前端快？')] }),
+    xcard({ cat: 'arch', title: L('Calling convention (ABI): caller- vs callee-saved', '呼叫慣例（ABI）：caller-saved vs callee-saved'),
+      points: [
+        L('The ABI fixes which registers carry arguments and return values, who preserves which registers, and how the stack is aligned.', 'ABI 規定哪些暫存器放參數與回傳值、誰負責保存哪些暫存器，以及堆疊如何對齊。'),
+        L('Caller-saved (temporaries): the callee may overwrite them, so the caller saves them if it needs them after the call.', 'Caller-saved（暫存用）：被呼叫者可以覆寫，所以呼叫者若之後還要用，就要自己先存。'),
+        L('Callee-saved: a function that uses them must save them in its prologue and restore them in its epilogue.', 'Callee-saved：函式若要使用，必須在開頭（prologue）保存、結尾（epilogue）還原。'),
+        L('The split lets small leaf functions run without touching the stack at all.', '這樣劃分讓簡單的葉函式完全不用碰堆疊。')],
+      table: [[L('ABI', 'ABI'), L('Arguments / return', '參數 / 回傳'), 'Caller-saved', 'Callee-saved'],
+        ['RISC-V', 'a0–a7 / a0–a1', 't0–t6, a0–a7, ra', 's0–s11, sp'],
+        ['ARM AAPCS (32-bit)', 'r0–r3 / r0–r1', 'r0–r3, r12, lr', 'r4–r11, sp'],
+        ['AArch64', 'x0–x7 / x0', 'x0–x18', 'x19–x29, sp'],
+        ['x86-64 System V', 'rdi, rsi, rdx, rcx, r8, r9 / rax', 'rax, rcx, rdx, rsi, rdi, r8–r11', 'rbx, rbp, r12–r15']],
+      code: `# RISC-V: a non-leaf function that keeps a value across a call
+foo:  addi sp, sp, -16
+      sw   ra, 12(sp)        # return address (caller-saved, but we call bar)
+      sw   s0,  8(sp)        # callee-saved: we must preserve it
+      mv   s0, a0            # keep the argument across the call
+      call bar
+      add  a0, a0, s0
+      lw   s0,  8(sp)
+      lw   ra, 12(sp)
+      addi sp, sp, 16
+      ret`,
+      followups: [L('What does an ISR have to save that a normal function does not?', 'ISR 需要保存哪些一般函式不用保存的東西？')] }),
+    xcard({ cat: 'arch', title: L('Parallelism: ILP, DLP, TLP (SIMD, SMT, multi-core)', '平行處理：ILP、DLP、TLP（SIMD、SMT、多核）'),
+      points: [
+        L('ILP: overlap instructions in one core: pipelining, superscalar issue, out-of-order execution.', 'ILP：在單一核心內讓指令重疊：管線化、超純量發射、亂序執行。'),
+        L('DLP: one instruction on many data elements: SIMD (SSE / AVX, NEON / SVE) and, at the extreme, GPUs.', 'DLP：一條指令處理多筆資料：SIMD（SSE / AVX、NEON / SVE），極致就是 GPU。'),
+        L('TLP: different threads in parallel: multi-core, and SMT / Hyper-Threading (two register sets share one core’s units).', 'TLP：不同執行緒平行：多核心，以及 SMT / Hyper-Threading（兩組暫存器共用一個核心的執行單元）。'),
+        L('Patterson & Hennessy’s great ideas: make the common case fast, parallelism, pipelining, prediction, memory hierarchy, redundancy, abstraction.', 'Patterson & Hennessy 的設計理念：讓常態情況變快、平行化、管線化、預測、記憶體階層、冗餘、抽象化。')],
+      code: `/* DLP with ARM NEON: add 4 floats per instruction */
+#include <arm_neon.h>
+void add4(float *d, const float *a, const float *b, int n)
+{
+    for (int i = 0; i < n; i += 4)
+        vst1q_f32(d + i, vaddq_f32(vld1q_f32(a + i), vld1q_f32(b + i)));
+}`,
+      followups: [L('Why did clock frequency stop scaling, pushing designs toward multi-core?', '為什麼時脈不再上升，迫使設計轉向多核心？')] }),
+    xcard({ cat: 'arch', diagram: 'pipeline', title: L('Five-stage datapath: from single-cycle to pipelined', '五級資料路徑：從單週期到管線化'),
+      points: [
+        L('IF → ID → EX → MEM → WB. A single-cycle CPU does all five in one long cycle sized for the slowest instruction (lw).', 'IF → ID → EX → MEM → WB。單週期 CPU 在一個長週期內做完五步，週期長度由最慢的指令（lw）決定。'),
+        L('Pipelining overlaps five instructions; pipeline registers hold each one’s state; throughput approaches one instruction per cycle.', '管線化讓五條指令重疊；管線暫存器保存各自的狀態；吞吐量接近每週期一條指令。'),
+        L('Hazards: structural (one memory port → Harvard / split caches), data (forwarding, stall for load-use), control (prediction, flush).', 'Hazard：結構（單一記憶體埠 → 哈佛 / 分開快取）、資料（forwarding、load-use 要停頓）、控制（預測、清除）。')],
+      followups: [L('Count the cycles for the four instructions in the diagram with and without forwarding.', '算出圖中四條指令在有與沒有 forwarding 時各需要幾個週期。')] }),
+    xcard({ cat: 'embedded', diagram: 'nvme', title: L('Inside an SSD: firmware interrupts vs host interrupts', 'SSD 內部：韌體中斷 vs 主機中斷'),
+      points: [
+        L('Local (inside the SoC): an IP block finishes something (PCIe DMA done, NVMe command parsed) and interrupts a firmware core through the SoC interrupt controller; very low latency.', '本地（SoC 內部）：某個 IP 完成工作（PCIe DMA 完成、NVMe 命令解析完）後，經 SoC 中斷控制器中斷韌體核心；延遲極低。'),
+        L('Host → SSD: the host writes the SQ doorbell; that write triggers the NVMe IP, which interrupts firmware: "new commands in the SQ".', '主機 → SSD：主機寫 SQ 門鈴；這個寫入觸發 NVMe IP，再中斷韌體：「SQ 有新命令」。'),
+        L('SSD → host: when the command is done, firmware has the PCIe IP send an MSI-X message, which crosses the link and becomes a host CPU interrupt.', 'SSD → 主機：命令完成後，韌體讓 PCIe IP 送出 MSI-X 訊息，經過連結變成主機 CPU 的中斷。'),
+        L('Firmware often polls hot queues instead of taking an interrupt per command, just like the host does at high IOPS.', '韌體常對繁忙的佇列改用輪詢，不再每個命令都中斷，就像主機在高 IOPS 時一樣。')],
+      followups: [L('Where would you add a timestamp to measure command latency inside the drive?', '要量測碟內命令延遲，你會在哪裡加時間戳？')], tryIt: { tier: 'ssd', iface: 'dma' } }),
   ];
 
   /* ---------------- UI ---------------- */

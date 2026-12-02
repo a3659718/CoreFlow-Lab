@@ -414,7 +414,103 @@
     return s;
   }
 
-  const BUILDERS = { mcu, gpu, soc, hier, iostack, nvme, boot, irq, pcie, dma, linuxdrv, wdm, rtos };
+  /* ---------------- process memory layout ---------------- */
+  function memlayout() {
+    const W = 780, H = 432, s = root(W, H, 'Process memory layout');
+    const segs = [['gray', L('Kernel space', '核心空間'), L('not accessible from user mode', '使用者模式不能存取'), 40],
+      ['cyan', 'Stack ↓', L('locals, return addresses, saved registers', '區域變數、返回位址、保存的暫存器'), 52],
+      ['gray', L('(free gap: stack and heap grow toward each other)', '（空白區：stack 與 heap 互相靠近）'), null, 30],
+      ['blue', L('mmap: shared libraries, file mappings', 'mmap：共享函式庫、檔案映射'), null, 30],
+      ['green', 'Heap ↑', 'malloc / new · brk / mmap', 46],
+      ['amber', '.bss', L('globals that are 0 / uninitialised (no space in the file)', '值為 0 或未初始化的全域變數（檔案中不佔空間）'), 42],
+      ['amber', '.data', L('initialised globals and statics', '有初始值的全域與 static 變數'), 42],
+      ['violet', '.rodata', L('string literals, const tables', '字串常數、const 表'), 42],
+      ['violet', '.text', L('machine code (read-only, executable)', '機器碼（唯讀、可執行）'), 42]];
+    let y = 14;
+    text(s, 236, y + 4, L('high address', '高位址'), { fs: 10, anchor: 'end' });
+    segs.forEach(([tone, t, sub, h]) => {
+      box(s, 244, y, 290, h, null, null, tone, { r: 4 });
+      text(s, 254, y + (sub ? 17 : h / 2 + 4), t, { fs: 12, fill: '#e6edf8', fw: 700 });
+      if (sub) text(s, 254, y + 32, sub, { fs: 10 });
+      y += h + 4;
+    });
+    text(s, 236, y - 4, L('low address', '低位址'), { fs: 10, anchor: 'end' });
+    // example placements
+    text(s, 552, 30, L('Where does it go?', '放在哪一段？'), { fs: 12, fill: '#e6edf8', fw: 700 });
+    [['int counter = 5;', '.data'], ['int buf[1024];', '.bss'], ['static int n;', '.bss'], ['const int T[4] = {…};', '.rodata'], ['char *p = "hi";', L('"hi" → .rodata, p → .data', '"hi" → .rodata、p → .data')],
+      ['p = malloc(64);', 'heap'], ['int local;  (in a function)', 'stack'], ['main() code', '.text']]
+      .forEach(([c, where], i) => { text(s, 552, 54 + i * 20, c, { fs: 10.5, fill: '#a5f3fc' }); text(s, 766, 54 + i * 20, where, { fs: 10.5, fill: '#fde68a', anchor: 'end' }); });
+    box(s, 548, 240, 218, 170, L('On an MCU (no MMU)', 'MCU 上（沒有 MMU）'), [L('Flash: .text · .rodata ·', 'Flash：.text · .rodata ·'), L('       initial image of .data', '       .data 的初始值'), L('SRAM: .data · .bss · heap · stack', 'SRAM：.data · .bss · heap · stack'), L('Reset handler copies .data', 'Reset handler 把 .data'), L('from flash and zeroes .bss', '從 flash 複製過來並把 .bss 清零'), L('Linker script decides addresses', '位址由 linker script 決定')], 'pink', { sfs: 10 });
+    text(s, 14, 60, L('Each process sees', '每個行程看到的'), { fs: 10.5 });
+    text(s, 14, 76, L('the same virtual', '都是同一套虛擬'), { fs: 10.5 });
+    text(s, 14, 92, L('layout; the MMU maps', '位址配置；MMU 把它'), { fs: 10.5 });
+    text(s, 14, 108, L('it to different', '映射到不同的'), { fs: 10.5 });
+    text(s, 14, 124, L('physical frames.', '實體頁框。'), { fs: 10.5 });
+    text(s, 14, 160, L('Stack overflow:', 'Stack overflow：'), { fs: 10.5, fill: '#fecaca', fw: 700 });
+    text(s, 14, 176, L('deep recursion, big', '遞迴太深、區域陣列'), { fs: 10.5 });
+    text(s, 14, 192, L('local arrays → guard', '太大 → guard page'), { fs: 10.5 });
+    text(s, 14, 208, L('page / MPU fault', '或 MPU fault'), { fs: 10.5 });
+    return s;
+  }
+
+  /* ---------------- von Neumann vs Harvard ---------------- */
+  function harvard() {
+    const W = 780, H = 330, s = root(W, H, 'Von Neumann vs Harvard');
+    text(s, 190, 26, L('Von Neumann', '馮紐曼架構'), { anchor: 'middle', fs: 13, fill: '#e6edf8', fw: 700 });
+    box(s, 110, 40, 160, 50, 'CPU', L('fetch OR load / store', '取指令 或 讀寫資料'), 'cyan', { center: true });
+    arrow(s, 190, 90, 190, 140, 'amber', { both: true, label: L('one shared bus', '共用一條匯流排'), dx: 50, dy: 4 });
+    box(s, 80, 140, 220, 60, L('Unified memory', '統一記憶體'), L('instructions + data together', '指令與資料放在一起'), 'violet', { center: true });
+    text(s, 190, 222, L('Bottleneck: instruction fetch and data access', '瓶頸：取指令與存取資料'), { anchor: 'middle', fs: 10.5, fill: '#fecaca' });
+    text(s, 190, 238, L('take turns on the same bus', '要輪流使用同一條匯流排'), { anchor: 'middle', fs: 10.5, fill: '#fecaca' });
+    text(s, 590, 26, L('Harvard', '哈佛架構'), { anchor: 'middle', fs: 13, fill: '#e6edf8', fw: 700 });
+    box(s, 510, 40, 160, 50, 'CPU', L('fetch AND load / store', '同時取指令 與 讀寫資料'), 'cyan', { center: true });
+    arrow(s, 550, 90, 480, 140, 'green', { both: true, label: 'I-bus', dx: -20, dy: 0 });
+    arrow(s, 630, 90, 700, 140, 'amber', { both: true, label: 'D-bus', dx: 22, dy: 0 });
+    box(s, 400, 140, 160, 60, L('Instruction memory', '指令記憶體'), 'Flash', 'green', { center: true });
+    box(s, 620, 140, 146, 60, L('Data memory', '資料記憶體'), 'SRAM', 'amber', { center: true });
+    text(s, 590, 222, L('Used by MCUs and DSPs; costs two buses', '用於 MCU 與 DSP；代價是兩組匯流排'), { anchor: 'middle', fs: 10.5, fill: '#bbf7d0' });
+    box(s, 14, 256, 752, 62, L('Modified Harvard: what real CPUs do', '修改型哈佛：實際 CPU 的做法'), [L('Split L1 I-cache / D-cache (Harvard inside the core) over a unified L2 / DRAM (von Neumann outside).', '核心內是分開的 L1 I-cache / D-cache（哈佛），外面是統一的 L2 / DRAM（馮紐曼）。'), L('Cortex-M: I-Code, D-Code and System buses on one 4 GB address map; self-modifying code needs cache / barrier maintenance.', 'Cortex-M：I-Code、D-Code、System 三組匯流排共用一個 4 GB 位址空間；會自我修改的程式需要快取與屏障維護。')], 'blue', { sfs: 10 });
+    return s;
+  }
+
+  /* ---------------- five-stage pipeline datapath ---------------- */
+  function pipeline() {
+    const W = 780, H = 400, s = root(W, H, 'Five-stage pipeline');
+    const st = [['IF', L('fetch', '取指'), 'cyan'], ['ID', L('decode + read regs', '解碼 + 讀暫存器'), 'blue'], ['EX', 'ALU', 'amber'], ['MEM', L('load / store', '讀寫記憶體'), 'violet'], ['WB', L('write back', '寫回'), 'green']];
+    st.forEach(([n, sub, tone], i) => {
+      const x = 24 + i * 150;
+      box(s, x, 40, 112, 60, n, sub, tone, { fs: 14, center: true, sfs: 10 });
+      if (i < 4) {
+        el(s, 'rect', { x: x + 120, y: 34, width: 10, height: 72, rx: 2, fill: '#1c2a46', stroke: '#2a3a5e' });
+        arrow(s, x + 112, 70, x + 120, 70, tone);
+        arrow(s, x + 130, 70, x + 150, 70, tone);
+      }
+    });
+    text(s, 24, 24, L('pipeline registers (IF/ID, ID/EX, EX/MEM, MEM/WB) hold each instruction’s state between stages', '管線暫存器（IF/ID、ID/EX、EX/MEM、MEM/WB）在各階段之間保存每條指令的狀態'), { fs: 10.5 });
+    el(s, 'path', { d: 'M 449 106 C 449 150, 336 150, 336 106', fill: 'none', stroke: TONE.red, 'stroke-width': 1.6, 'stroke-dasharray': '5 4' });
+    el(s, 'path', { d: 'M 336 104 l -4 8 l 8 0 z', fill: TONE.red });
+    text(s, 392, 162, L('forwarding: EX/MEM → ALU input', 'forwarding：EX/MEM → ALU 輸入'), { anchor: 'middle', fs: 10.5, fill: TONE.red, fw: 600 });
+    // timing grid
+    const rows = [['lw  x1, 0(x2)', ['IF', 'ID', 'EX', 'MEM', 'WB']], ['add x3, x1, x4', ['', 'IF', 'ID', '·', 'EX', 'MEM', 'WB']], ['sub x5, x6, x7', ['', '', 'IF', '·', 'ID', 'EX', 'MEM', 'WB']], ['beq x5, x0, L', ['', '', '', '', 'IF', 'ID', 'EX', 'MEM', 'WB']]];
+    const gx = 170, gy = 186, cw = 64, rh = 30;
+    for (let c = 0; c < 9; c++) text(s, gx + c * cw + cw / 2, gy - 8, `c${c + 1}`, { anchor: 'middle', fs: 10, fill: '#5b6782' });
+    rows.forEach(([ins, cells], r) => {
+      text(s, 24, gy + r * rh + 20, ins, { fs: 11, fill: '#a5f3fc' });
+      cells.forEach((v, c) => {
+        if (!v) return;
+        const bubble = v === '·';
+        const tone = { IF: 'cyan', ID: 'blue', EX: 'amber', MEM: 'violet', WB: 'green' }[v] || 'red';
+        el(s, 'rect', { x: gx + c * cw + 2, y: gy + r * rh, width: cw - 4, height: rh - 4, rx: 4, fill: bubble ? '#2a0f14' : FILL[tone], stroke: bubble ? TONE.red : TONE[tone] });
+        text(s, gx + c * cw + cw / 2, gy + r * rh + 18, bubble ? L('stall', '停頓') : v, { anchor: 'middle', fs: 10.5, fill: bubble ? '#fecaca' : '#e6edf8', fw: 600 });
+      });
+    });
+    text(s, 24, 330, L('Load-use hazard: add needs x1 from lw → one bubble even with forwarding (data arrives after MEM).', 'Load-use hazard：add 需要 lw 的 x1 → 即使有 forwarding 仍要停一拍（資料在 MEM 之後才出來）。'), { fs: 10.5, fill: '#fde68a' });
+    text(s, 24, 348, L('Control hazard: beq resolves in EX; a mispredict flushes the instructions fetched after it.', '控制 hazard：beq 在 EX 才知道結果；預測錯誤要清掉之後取進來的指令。'), { fs: 10.5, fill: '#fde68a' });
+    text(s, 24, 366, L('Single-cycle CPU: every instruction takes one long cycle set by the slowest (lw) → CPI 1 but a slow clock.', '單週期 CPU：每條指令一個長週期，長度由最慢的 lw 決定 → CPI 為 1 但時脈很慢。'), { fs: 10.5 });
+    return s;
+  }
+
+  const BUILDERS = { mcu, gpu, soc, hier, iostack, nvme, boot, irq, pcie, dma, linuxdrv, wdm, rtos, memlayout, harvard, pipeline };
 
   /** Knowledge-base cards that are mainly a diagram ("Architecture diagrams" category). */
   const cards = [
@@ -478,6 +574,16 @@
         L('Blocking (queue, semaphore, delay) is what lets lower priorities run, so a task that never blocks starves everything below it.', '阻塞（queue、semaphore、delay）是讓低優先權得以執行的關鍵，從不阻塞的任務會餓死它以下的所有任務。'),
         L('ISRs never block: they use FromISR APIs and request a context switch on exit.', 'ISR 不能阻塞：要用 FromISR API，並在離開時請求切換。')],
       followups: [L('Draw what happens when an ISR gives a semaphore that a higher-priority task is waiting on.', '畫出 ISR 給出某個高優先權任務正在等的 semaphore 時，會發生什麼事。')], tryIt: { staff: 'pi' } },
+    { cat: 'visual', diagram: 'memlayout', title: L('Process memory layout (and the MCU version)', '行程記憶體配置（以及 MCU 版本）'),
+      points: [L('Code and constants at the bottom, globals above them, heap growing up, stack growing down, kernel on top.', '程式碼與常數在最下面，全域變數在上面，heap 往上長、stack 往下長，最上面是核心。'),
+        L('On an MCU the same sections are split between flash and SRAM by the linker script.', 'MCU 上同樣的區段由 linker script 分配到 flash 與 SRAM。')],
+      followups: [L('Point to where each variable in the example lands and explain why.', '指出範例中每個變數放在哪一段並說明原因。')] },
+    { cat: 'visual', diagram: 'harvard', title: L('Von Neumann vs Harvard', '馮紐曼 vs 哈佛'),
+      points: [L('One shared memory and bus vs separate instruction and data paths; real CPUs mix both (modified Harvard).', '一套共用的記憶體與匯流排 vs 分開的指令與資料路徑；實際 CPU 兩者混用（修改型哈佛）。')],
+      followups: [L('Why do MCUs and DSPs favour Harvard?', '為什麼 MCU 與 DSP 偏好哈佛架構？')] },
+    { cat: 'visual', diagram: 'pipeline', title: L('Five-stage pipeline, forwarding and hazards', '五級管線、forwarding 與 hazard'),
+      points: [L('The timing grid shows a load-use stall that forwarding cannot remove.', '時序圖展示 forwarding 也無法消除的 load-use 停頓。')],
+      followups: [L('Where would a branch misprediction show up in this grid?', '分支預測錯誤會出現在這張圖的哪裡？')] },
   ];
 
   /** Existing cards (by English title) that also get a diagram (one key or a list). */

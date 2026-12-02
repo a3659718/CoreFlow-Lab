@@ -716,3 +716,54 @@ body.focus-mode .dashboard > section.focus-target { grid-column: 1 / -1; }
 .tip-actions .btn { font-size: 11.5px; padding: 4px 8px; }
 .tip-hint { margin: 6px 0 0; font-size: 10.5px; color: var(--dim); }
 @media (max-width: 640px) { .tooltip.rich { max-width: calc(100vw - 16px); max-height: 70vh; overflow: auto; } }
+
+/* =====================================================================
+ * v2.1: end-to-end data path (OS panel)
+ * ===================================================================== */
+.datapath { margin-top: 10px; border: 1px solid #1e5266; border-radius: 10px; padding: 8px 10px; background: linear-gradient(180deg, #0b1a26, #0c1426); }
+.datapath > summary { cursor: pointer; font-weight: 700; font-size: 12.5px; color: var(--cyan); }
+.dp-title { margin: 6px 0 8px; font-size: 12px; color: var(--muted); }
+.dp-lanes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+.dp-lane { position: relative; text-align: center; font-size: 10.5px; color: var(--dim); border: 1px solid var(--line); border-radius: 6px; padding: 6px 2px; background: #0a1120; transition: all .25s; }
+.dp-lane.past { color: var(--muted); border-color: #23405a; }
+.dp-lane.on { color: #06101f; background: var(--cyan); border-color: var(--cyan); font-weight: 700; box-shadow: 0 0 12px rgba(34, 211, 238, .35); }
+.dp-lane:not(:last-child)::after { content: '→'; position: absolute; right: -9px; top: 50%; transform: translateY(-50%); color: var(--dim); font-size: 10px; }
+.dp-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.dp-legend { margin-left: auto; font-size: 10.5px; }
+.dp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.dp-step { border: 1px solid var(--line); border-radius: 7px; background: #0a1120; }
+.dp-step.done { opacity: .75; }
+.dp-step.on { border-color: var(--cyan); background: #0c1d2c; box-shadow: inset 3px 0 0 var(--cyan); }
+.dp-head { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; background: transparent; border: 0; color: var(--text); padding: 6px 8px; cursor: pointer; text-align: left; font-size: 12px; }
+.dp-n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 600 10.5px var(--mono); background: #13213a; color: var(--muted); }
+.dp-step.on .dp-n { background: var(--cyan); color: #06101f; }
+.dp-step.done .dp-n { background: #123a30; color: var(--green); }
+.dp-how { font: 600 10px var(--mono); padding: 1px 7px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.dp-how.tone-green { color: var(--green); border-color: #1f5a46; }
+.dp-how.tone-amber { color: var(--amber); border-color: #6b5313; }
+.dp-how.tone-red { color: var(--red); border-color: #7a2730; }
+.dp-how.tone-cyan { color: var(--cyan); border-color: #1e5266; }
+.dp-how.tone-violet { color: var(--violet); border-color: #3d3470; }
+.dp-how.tone-pink { color: var(--pink); border-color: #6b2450; }
+.dp-how.tone-gray { color: var(--muted); border-color: var(--line-2); }
+.dp-body { padding: 0 10px 8px 38px; font-size: 12px; }
+.dp-body p { margin: 0 0 6px; line-height: 1.5; }
+.dp-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; font-size: 11.5px; }
+.dp-meta dt { color: var(--muted); }
+.dp-meta dd { margin: 0; font-family: var(--mono); font-size: 11px; color: #c4b5fd; overflow-wrap: anywhere; }
+.dp-access { margin-top: 8px; }
+.dp-access > summary { cursor: pointer; font-size: 11.5px; color: var(--muted); }
+.dp-acc-grid { display: grid; gap: 6px; margin-top: 6px; }
+.dp-acc { border-left: 2px solid #1e5266; padding: 2px 0 2px 8px; }
+.dp-acc b { font-size: 12px; }
+.dp-acc p { margin: 2px 0; font-size: 11.5px; color: var(--muted); }
+.dp-acc code { display: block; font: 11px var(--mono); color: #a5f3fc; overflow-wrap: anywhere; }
+.dp-acc small { display: block; font-size: 10.5px; color: var(--dim); }
+#diagram .node.path-hl rect.box { stroke: var(--cyan); stroke-width: 2.6; filter: drop-shadow(0 0 8px rgba(34, 211, 238, .7)); }
+#diagram .link.path-hl .wire { stroke-width: 4; filter: drop-shadow(0 0 6px rgba(34, 211, 238, .8)); }
+#diagram .tag.path-hl rect { stroke: var(--cyan); stroke-width: 2; }
+@media (max-width: 640px) {
+  .dp-lane { font-size: 9.5px; padding: 5px 1px; }
+  .dp-legend { display: none; }
+  .dp-body { padding-left: 10px; }
+}
